@@ -193,6 +193,7 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 # window. Reset both scroll roots before measuring the welcome
                 # heading so the assertion checks layout, not a stale chat scroll.
                 page.evaluate("""() => {
+                    document.activeElement?.blur();
                     window.scrollTo(0, 0);
                     const roots = [
                         document.scrollingElement,
