@@ -497,3 +497,18 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **P0-001 döntés:** a `5572e9a` HEAD-en a funkcionális sidebar open/close, 390/320px szélesség/overflow tesztek, login és minden böngészős teszt CI-ben zöld; de a vizuális review egy 320px-es maradványhibát talált, ezért a P0-001 végleges lezárása a `34178fc` HEAD új CI-jének és új screenshot artifactjának ellenőrzéséig nyitott.
 - **Release:** a CI/security/coverage kapuk a `5572e9a` HEAD-en teljesültek, de a teljes release továbbra is NO-GO: az új CSS fix ellenőrzése függőben, production host/UI smoke nincs, PR #38/#39 OPEN/DRAFT és UNMERGED, nincs production deploy vagy migráció.
 - **Műveleti határ:** GitHub munkabranchen célzott UI CSS módosítás; nincs helyi tesztfuttatás, production DB művelet, live Auth workflow, deploy, PR merge, scheduler/worker indítás, e-mailküldés vagy fizetős staging/hosting.
+
+
+
+## 28. 2026-11-29 – P0-001: a 34178fc mobil CSS-javítás CI- és screenshot-ellenőrzése
+
+- **Ellenőrzött HEAD:** `2a485c687249603ff954d31c5b06d8843decfcdc` (a `34178fc` CSS-javítást tartalmazó branch HEAD, a CI-állapotot rögzítő dokumentációs commit).
+- **JARVIS CI:** run `46302159036` SUCCESS; mindhárom job SUCCESS: `test`, `company-research-postgres-integration`, `backup-restore-integration`.
+- **Security:** CodeQL run `46302155403` SUCCESS; dependency vulnerability audit run `46302155401` SUCCESS, ugyanazon a HEAD-en.
+- **Teszt és coverage:** a test job logja `1372 passed, 3 skipped` eredményt rögzít. A coverage.xml artifact (`15326049606`) közvetlen ellenőrzése: 7168/8606 sor, line-rate **83.29%**, a 82%-os küszöb teljesül.
+- **Screenshot artifact:** `15326273558`, 36 PNG mindhárom böngészőből (Chromium, Firefox, WebKit), chat/login/analytics nézetekkel.
+- **Vizuális review:** a 320px-es `chat-small-mobile.png` képeket mindhárom böngészőben átnéztük. A korábban bal alsó sarokban kilógó, bezárt sidebar státuszpanel-maradvány már nem látható. A 390px-es chat képek is ellenőrizve; a chat welcome tartalom és az input a viewporton belül marad. Ez CI Playwright screenshot review, nem production böngészős smoke.
+- **Javítás értékelése:** a `34178fc` mobil CSS-módosítása a vizsgált screenshotok alapján elhárította a konkrét 320px-es sidebar-maradványhibát. A CI teljes tesztje és a két security workflow is zöld.
+- **PR állapot:** #38 OPEN/DRAFT, UNMERGED; #39 OPEN/DRAFT, UNMERGED. A #39 base továbbra is a #38 audit branch, nem a main.
+- **Release döntés:** a branch CI/security/coverage és a célzott 320/390px CI screenshot review kapuja PASS ezen a HEAD-en. A teljes release továbbra is **NO-GO**, mert nincs igazolt JARVIS production host és production UI smoke; a runbook/migrációs release gate és a P0-007 fennmaradó tételek is külön lezárást igényelnek.
+- **Műveleti határ:** nincs production DB-módosítás, migráció, deploy, PR merge, scheduler/worker indítás, e-mailküldés, helyi tesztfuttatás vagy fizetős staging/hosting.
