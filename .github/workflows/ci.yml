@@ -812,6 +812,67 @@ jobs:
           test "$remaining" = "2"
           index_count="$(PGPASSWORD=postgres psql "$preflight_url" --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='leads' AND indexname='leads_email_normalized_uidx'")"
           test "$index_count" = "0"
+      - name: Replay remaining production-ledger migrations and verify all 40 files
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          audit_url="postgresql://postgres:postgres@127.0.0.1:5432/audit_test"
+          # The three company-research migrations are already tested in their
+          # dedicated isolated job; replay them here as part of the complete
+          # production-shape migration chain before their remaining indexes
+          # and RLS hardening migrations.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126153000_company_research_jobs.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126170000_company_research_daily_hard_budget_cap.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127220000_company_research_worker_ops.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205055_add_missing_foreign_key_indexes.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205134_index_company_research_jobs_lead_id.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205410_make_backend_only_rls_denials_explicit.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 <<'SQL'
+          DO $complete_migration_replay$
+          DECLARE
+            v_index_count integer;
+            v_deny_policy_count integer;
+          BEGIN
+            SELECT count(*) INTO v_index_count
+            FROM pg_indexes
+            WHERE schemaname = 'public'
+              AND indexname = ANY (ARRAY[
+                'business_pain_hypotheses_lead_snapshot_fk_idx',
+                'email_style_feedback_draft_fk_idx',
+                'email_style_feedback_lead_fk_idx',
+                'lead_email_contact_permission_events_lead_fk_idx',
+                'lead_email_draft_revisions_draft_fk_idx',
+                'lead_email_events_draft_fk_idx',
+                'lead_email_send_queue_lead_fk_idx',
+                'lead_email_send_queue_events_queue_fk_idx',
+                'company_research_jobs_lead_id_idx'
+              ]);
+            IF v_index_count <> 9 THEN
+              RAISE EXCEPTION 'expected 9 migration indexes, found %', v_index_count;
+            END IF;
+            SELECT count(*) INTO v_deny_policy_count
+            FROM pg_policies
+            WHERE schemaname = 'public'
+              AND policyname = ANY (ARRAY[
+                'company_research_jobs_api_deny',
+                'company_research_budget_api_deny',
+                'company_research_audit_api_deny',
+                'company_research_runtime_control_api_deny',
+                'company_research_runtime_events_api_deny',
+                'jarvis_proactive_state_api_deny'
+              ]);
+            IF v_deny_policy_count <> 6 THEN
+              RAISE EXCEPTION 'expected 6 backend-only deny policies, found %', v_deny_policy_count;
+            END IF;
+            IF to_regprocedure('private.current_user_jwt()') IS NULL
+               OR to_regprocedure('private.current_user_id()') IS NULL THEN
+              RAISE EXCEPTION 'private JWT/UID helper postconditions are missing';
+            END IF;
+          END
+          $complete_migration_replay$;
+          SQL
       - name: Verify audit and RBAC catalog postconditions
         shell: bash
         run: |
