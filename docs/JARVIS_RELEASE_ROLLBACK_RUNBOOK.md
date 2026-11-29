@@ -485,9 +485,23 @@ A production catalog read-only vizsgálata:
 - 25 public function postgres-owned; az egyetlen anon EXECUTE jogú public function a `reject_logs_audit_mutation()` trigger-returning guard, nem normál RPC.
 
 A `supabase/tests/catalog_postconditions.test.sql` most globálisan ellenőrzi a teljes public sémát, nem csak az előre felsorolt táblákat. Az első CI-futtatás a public sémába telepített pgTAP 1085 extension-owned függvényét tévesen alkalmazási RPC-ként számolta; a táblák RLS/anon és sequence ellenőrzése átment. A függvényvizsgálatot úgy pontosítottuk, hogy a `pg_depend` extension-membership alapján kihagyja az extension-owned függvényeket, de az alkalmazási non-trigger RPC-ket továbbra is ellenőrzi:
-1. minden public base table RLS-enabled;
-2. anon nem kap közvetlen table CRUD jogosultságot;
+1. minden public base és partitioned table RLS-enabled;
+2. anon nem kap közvetlen SELECT/CRUD jogosultságot public táblán, view-n, materialized view-n vagy foreign table-en;
 3. anon nem kap sequence USAGE/SELECT/UPDATE jogosultságot;
-4. anon nem hívhat public non-trigger functiont.
+4. anon nem hívhat public non-trigger functiont vagy procedure-t; az extension-owned rutinok nem számítanak alkalmazási RPC-nek.
 
 A guardrail az izolált PostgreSQL 17 migration replay után fut a már meglévő CI catalog postcondition stepben. A teszt a repository migration chain által létrehozott, postgres-owned objektumokra vonatkozik; **nem javítja és nem modellezi a platform-managed `supabase_admin` default ACL-t**. A production oldali default ACL latent kockázat külön marad, és nem történt production DDL/GRANT/REVOKE.
+
+
+## 14. 2026-11-29 – JARVIS-P0-007-F: broaden public relation/routine coverage
+
+A read-only production catalog query jelenleg 34 public base table-t és 25 public functiont talált; nincs partitioned table, view, materialized view, foreign table vagy procedure. A 34 base table közül egy sem ad anon SELECT-et; a rutinok között egy anon EXECUTE jogú trigger-returning guard van, nem normál RPC.
+
+A CI global catalog postcondition most már:
+- RLS-t követel minden public base és partitioned table-en;
+- anon SELECT/CRUD jogosultságot tilt public base/partitioned table-en, view-n, materialized view-n és foreign table-en;
+- továbbra is tiltja anon sequence USAGE/SELECT/UPDATE jogát;
+- a functionök mellett a procedure-ök EXECUTE jogosultságát is tiltja anon számára;
+- extension-owned rutinokat a pg_depend extension-membership alapján kihagyja.
+
+A production catalog változatlan maradt; ez kizárólag CI regression guardrail. A CI eredmény a commit után ellenőrizendő.

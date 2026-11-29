@@ -541,8 +541,17 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 ## 31. 2026-11-29 – JARVIS-P0-007-E: global public-schema RLS/anon catalog guardrail
 
 - **Production read-only baseline:** 34/34 public tábla RLS-enabled; 0 public táblán van anon SELECT/INSERT/UPDATE/DELETE; 3 public sequence közül 0 anon-privileged; 25 public function postgres-owned. Az egyetlen anon EXECUTE jogú public function a `reject_logs_audit_mutation()` trigger-returning guard, nem normál RPC.
-- **CI guardrail:** `supabase/tests/catalog_postconditions.test.sql` globális ellenőrzést kapott minden public táblára, sequence-re és nem-trigger functionre: RLS kötelező, anon közvetlen CRUD/sequence privilege és anon RPC EXECUTE tiltott. A már meglévő CI catalog-postcondition step futtatja a teljes 40-file production-shape PostgreSQL 17 replay után.
+- **CI guardrail:** `supabase/tests/catalog_postconditions.test.sql` globális ellenőrzést kapott minden public base/partitioned táblára, public relationre (táblák, view-k, materialized view-k, foreign table-ek), sequence-re, functionre és procedure-re: RLS kötelező a táblákon, anon közvetlen CRUD/SELECT/sequence privilege és anon RPC/procedure EXECUTE tiltott. A már meglévő CI catalog-postcondition step futtatja a teljes 40-file production-shape PostgreSQL 17 replay után.
 - **Első CI-visszajelzés és pontosítás:** a `569193aa` első guardrail-futtatása a függvényellenőrzésnél elbukott, mert a CI-ben public sémába telepített pgTAP 1085 extension-owned függvényét is RPC-nek számolta. A globális tábla-RLS, anon table CRUD és sequence ellenőrzés átment. A függvényszűrés most kizárja az extension-membership alapján azonosított extension-függvényeket, de továbbra is ellenőrzi az összes alkalmazási, nem-trigger RPC-t. Az új CI-eredmény még függőben van.
 - **Korlát:** ez a guardrail a repository migrációk által létrehozott, postgres-owned fixture objektumokat ellenőrzi; nem módosítja és nem szimulálja a platform-managed `supabase_admin` default ACL-t. Az utóbbi továbbra is latent future-object risk, de a jelenlegi production catalogban nincs supabase_admin-owned public objektum, és a vizsgált 34 tábla anon számára nem hozzáférhető.
 - **Egyedi javításazonosító:** `JARVIS-P0-007-E`. Ez CI/security regression guardrail, nem production permission repair.
 - **Ellenőrzés:** a kódmódosítás CI/CodeQL/dependency auditja a commit után indul; helyi tesztet nem futtattam.
+
+
+## 32. 2026-11-29 – JARVIS-P0-007-F: partitioned relation and procedure privilege coverage
+
+- **Production read-only verification:** a public schema jelenlegi relációi 34 base table-ből állnak; nincs partitioned table, view, materialized view vagy foreign table. Anon SELECT privilege: 0. A public rutinok 25 functionből állnak; procedure jelenleg nincs. A korábbi egyetlen anon EXECUTE jogosultságú rutin trigger-returning guard.
+- **Hardening scope:** a P0-007-E globális catalog guardot kibővítettem, hogy jövőben se maradjon ki public partitioned table, view, materialized view, foreign table vagy procedure. A base és partitioned table-ek RLS-követelménye megmarad; minden public relation anon SELECT/CRUD jogosultságát ellenőrzi; a functionök mellett a procedure-ök EXECUTE jogát is vizsgálja. Extension-owned rutinok kizárása változatlan.
+- **Production boundary:** kizárólag read-only catalog query történt; production DDL/DML, GRANT/REVOKE vagy migration nem történt.
+- **Egyedi azonosító:** `JARVIS-P0-007-F`.
+- **CI:** az új relkind/prokind guardok a commit után futnak először a PostgreSQL 17 fixture-ben; sikeres CI nélkül nem tekintjük lezártnak.

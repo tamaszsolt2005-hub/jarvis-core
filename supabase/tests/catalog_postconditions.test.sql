@@ -44,7 +44,7 @@ BEGIN
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public'
-     AND c.relkind = 'r'
+     AND c.relkind IN ('r', 'p')
      AND NOT c.relrowsecurity;
   IF bad_count <> 0 THEN
     RAISE EXCEPTION '% public tables have RLS disabled', bad_count;
@@ -54,7 +54,9 @@ BEGIN
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public'
-     AND c.relkind = 'r'
+     -- Include base/partitioned tables plus views, materialized views,
+     -- and foreign tables exposed in the public API schema.
+     AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
      AND (
        has_table_privilege('anon', c.oid, 'SELECT')
        OR has_table_privilege('anon', c.oid, 'INSERT')
@@ -83,7 +85,7 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.prokind = 'f'
+     AND p.prokind IN ('f', 'p')
      AND p.prorettype <> 'trigger'::regtype
      -- Ignore extension-owned helpers (for example pgTAP, installed in
      -- public by this CI fixture); only application RPCs are API surface.
