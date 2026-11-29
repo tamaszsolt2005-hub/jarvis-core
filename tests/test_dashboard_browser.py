@@ -188,12 +188,30 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.screenshot(path=str(screenshot_dir / "chat-desktop.png"), full_page=True)
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.wait_for_timeout(350)
-                page.evaluate("window.scrollTo(0, 0)")
-                page.wait_for_function("window.scrollY === 0")
+                # Streamlit scrolls its main content container independently of
+                # window. Reset both scroll roots before measuring the welcome
+                # heading so the assertion checks layout, not a stale chat scroll.
+                page.evaluate("""() => {
+                    window.scrollTo(0, 0);
+                    const main = document.querySelector('[data-testid="stMain"]');
+                    if (main) main.scrollTo(0, 0);
+                }""")
+                page.wait_for_function("""() => {
+                    const main = document.querySelector('[data-testid="stMain"]');
+                    return window.scrollY === 0 && (!main || main.scrollTop === 0);
+                }""")
                 assert page.locator('[data-testid="stChatInput"]').is_visible()
                 welcome_heading = page.locator(".jarvis-welcome h1")
                 welcome_heading.wait_for(state="visible", timeout=10000)
-                page.evaluate("window.scrollTo(0, 0)")
+                page.evaluate("""() => {
+                    window.scrollTo(0, 0);
+                    const main = document.querySelector('[data-testid="stMain"]');
+                    if (main) main.scrollTo(0, 0);
+                }""")
+                page.wait_for_function("""() => {
+                    const main = document.querySelector('[data-testid="stMain"]');
+                    return window.scrollY === 0 && (!main || main.scrollTop === 0);
+                }""")
                 heading_box = welcome_heading.bounding_box()
                 heading_metrics = page.evaluate("""() => {
                     const heading = document.querySelector(".jarvis-welcome h1");
@@ -215,7 +233,15 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.wait_for_timeout(350)
                 page.evaluate("window.scrollTo(0, 0)")
                 page.wait_for_function("window.scrollY === 0")
-                page.evaluate("window.scrollTo(0, 0)")
+                page.evaluate("""() => {
+                    window.scrollTo(0, 0);
+                    const main = document.querySelector('[data-testid="stMain"]');
+                    if (main) main.scrollTo(0, 0);
+                }""")
+                page.wait_for_function("""() => {
+                    const main = document.querySelector('[data-testid="stMain"]');
+                    return window.scrollY === 0 && (!main || main.scrollTop === 0);
+                }""")
                 small_mobile_box = welcome_heading.bounding_box()
                 page.screenshot(path=str(screenshot_dir / "chat-small-mobile.png"), full_page=True)
                 assert small_mobile_box is not None and small_mobile_box["y"] >= 96, ("small-mobile welcome heading overlaps Streamlit header", small_mobile_box)
