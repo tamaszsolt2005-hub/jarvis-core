@@ -247,9 +247,12 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                             timeout=10000,
                         )
                         main_workspace = mobile_page.locator('[data-testid="stMainBlockContainer"]')
+                        available_testids = mobile_page.locator('[data-testid]').evaluate_all(
+                            "(nodes) => nodes.map(node => node.getAttribute('data-testid'))"
+                        )
                         assert main_workspace.count() == 1 and main_workspace.is_visible(), (
                             "Streamlit main workspace container is missing; "
-                            f"available testids={mobile_page.locator('[data-testid]').evaluate_all('(nodes) => nodes.map(node => node.getAttribute("data-testid"))')}",
+                            f"available testids={available_testids}",
                             width,
                         )
                         main_geometry = main_workspace.evaluate(
