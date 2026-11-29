@@ -67,18 +67,18 @@ $snapshot_schema_test$;
 
 -- Exercise the complete snapshot-table API role boundary under real SQL roles.
 -- The surrounding test transaction keeps all fixture rows isolated.
+SET LOCAL ROLE anon;
 DO $snapshot_anon_denied$
 BEGIN
-  SET LOCAL ROLE anon;
   BEGIN
     PERFORM count(*) FROM public.company_research_snapshots;
     RAISE EXCEPTION 'anon unexpectedly read company research snapshots';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
-  RESET ROLE;
 END
 $snapshot_anon_denied$;
+RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config(
