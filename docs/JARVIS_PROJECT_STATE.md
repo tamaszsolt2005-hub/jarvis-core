@@ -64,7 +64,7 @@ A main merge utáni hibás screenshot artifact:
 
 | Azonosító | Prioritás | Feladat | Állapot | Lezárási feltétel |
 |---|---|---|---|---|
-| JARVIS-P0-001 | P0 | Mobil üdvözlőfejléc átfedés / WebKit 320px állapotváltás | ELLENŐRIZENDŐ | Main CI #4290 böngészőtesztjei zöldek; a friss screenshot artifactok vizuális átnézése és dokumentálása még szükséges |
+| JARVIS-P0-001 | P0 | Mobil chat oldalon az oldalsáv kezdeti megjelenése / keskeny viewporton tartalomfedés | JAVÍTANDÓ | #4290 screenshotok kézi vizuális review: chat-mobile oldalsáv 390px-en mindhárom böngészőben nyitva; 320px-en WebKitben nyitva, Chromium/Firefoxban zárva. A 320/390px login és dashboard képek alapvetően rendben; a login dekoratív felső tagline részben a toolbar alá szorul. |
 | JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | KÉSZ | Main HEAD `507d390c5592c8d2dc600dcd7e38b3de4bd521ae`, JARVIS CI #4290 success; 1372 passed, 3 skipped, coverage 83,29%; PostgreSQL jobok sikeresek |
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
 | JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Teljes public+private backup/restore roundtrip sikeres; migrációs sorrend és app rollback dokumentálva |
@@ -217,14 +217,14 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 
 | Azonosító | Új állapot | Bizonyíték / megjegyzés |
 |---|---|---|
-| JARVIS-P0-001 | ELLENŐRIZENDŐ | A main CI böngészőtesztjei zöldek; a friss screenshot artifactok kézi vizuális átnézése még hátravan. |
+| JARVIS-P0-001 | JAVÍTANDÓ | Kézi screenshot review befejezve: a chat nézeten a nyitott oldalsáv 390px-en mindhárom motorban, 320px-en WebKitben a hasznos tartalom jelentős részét elfedi/összenyomja. A login 320/390px mezői és gombja láthatóak; a felső dekoratív tagline a toolbarhoz túl közel/levágva jelenik meg. A dashboard 320/390px kártyái a képeken a viewporton belül maradnak; képi bizonyíték alapján nincs nyilvánvaló vízszintes kilógás. |
 | JARVIS-P0-002 | KÉSZ | Main CI #4290 success, 1372 passed, 3 skipped, 83,29% coverage; mindkét PostgreSQL integráció success. |
 | JARVIS-P0-006 | KÉSZ | Main backup integráció és production encrypted backup #45 izolált restore success. |
 | JARVIS-P0-004 | BLOKKOLT | A backup/restore technikai bizonyíték rendelkezésre áll, de a teljes, végrehajtható migrációs sorrend + app deploy/rollback + incidens-helyreállítási runbook még nincs véglegesítve. |
 
 ### Következő logikus lépések – kötelező sorrend
 
-1. **JARVIS-NEXT-001 – CI screenshotok vizuális review-ja (P0-001).** Töltsd le és nézd át a #4290 responsive screenshot artifactot, különösen a login, chat/welcome header és dashboard képeket 390px és 320px nézeten, Chromium/Firefox/WebKit böngészőkhöz. Rögzítsd az eredményt és az esetleges eltéréseket. A screenshot review ne legyen összekeverve a CI teszt sikerével.
+1. **JARVIS-NEXT-001 – P0-001 mobil chat oldalsáv javítása.** A screenshot review során azonosított eltérés: 390px-en a chat screenshot mindhárom böngészőben nyitott oldalsávot mutat; 320px-en WebKitben szintén nyitva marad, miközben Chromium/Firefox összecsukott állapotot mutat. Javítási cél: mobil viewporton a chat fő tartalma legyen alapértelmezetten teljes szélességű; az oldalsáv csak explicit felhasználói műveletre nyíljon meg, és ne fedje el/nyomja össze a chatet. A login felső dekoratív tagline-ját is igazítsd úgy, hogy ne kerüljön a Streamlit toolbar alá. Oldalsáv/navigáció tartalmi átalakítása nem megengedett; csak a mobil megjelenítés és kezdeti állapot javítható. Ezután friss CI screenshotokkal ismételd meg a 320/390px × Chromium/Firefox/WebKit ellenőrzést.
 2. **JARVIS-NEXT-002 – release/rollback runbook (P0-004).** A jelenlegi production állapothoz képest készíts migrációs leltárt és függőségi sorrendet; minden migrációhoz rögzítsd az előfeltételt, kompatibilitást, visszaállítási stratégiát és ellenőrző SQL-t. Írd le a pre-deploy backup ellenőrzést, app deploy/health checket, smoke tesztet, app rollbacket és DB restore incidensfolyamatot. A production migrációk még ne fussanak le.
 3. **JARVIS-NEXT-003 – production host és UI smoke lehetőség felmérése.** Ellenőrizd, van-e már létező, ingyenesen használható host és megfelelő hozzáférés. Ne hozz létre fizetős szolgáltatást, ne deployolj vakon. Ha nincs host, ezt elfogadott korlátként dokumentáld; a CI browser smoke nem production smoke.
 4. **JARVIS-NEXT-004 – production migrációs eltérés read-only auditja.** Vesd össze a production migration history-t a main migrációs fájlokkal és az előzőleg dokumentált migrációlistával. Csak read-only vizsgálat; ne alkalmazz migrációt, ne módosíts adatot. Ebből készülhet a P0-004 migrációs terv.
@@ -235,4 +235,37 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 9. **P2 operáció később.** Provider hard budget, usage/latency monitoring és riasztás legyen a scheduler-aktiválás előfeltétele. A scheduler maradjon kikapcsolva és opt-in.
 
 **Változatlan tiltások és környezeti döntések:** nincs fizetős staging DB/hosting létrehozás; production DB nem tesztkörnyezet; nincs adat törlés, e-mailküldés, oldalsáv/navigáció módosítás, Gemini worker vagy scheduler indítás. Helyi tesztet nem futtatunk; az ellenőrzés CI-ben történik. Production migráció vagy deploy csak külön, dokumentált release döntés után.
+
+
+
+## 14. P0-001 – mobil UI screenshotok kézi vizuális review-ja (2026-11-29)
+
+**Forrás:** JARVIS CI #4290, run ID `46268644385`, artifact `jarvis-dashboard-responsive-screenshots` (36 PNG). Az artifactot letöltöttük és a 3 böngészőhöz tartozó login, chat és analytics screenshotokat 320×720 és 390×844 viewportokon kézzel áttekintettük. Ez CI screenshot review, nem élő production böngészős smoke.
+
+### Ellenőrzési mátrix
+
+| Terület | 320px | 390px | Böngésző-megfigyelés |
+|---|---|---|---|
+| Login | Jelszómező és belépés gomb látható, a kártya a viewporton belül | Jelszómező és gomb látható, a kártya a viewporton belül | Chromium/Firefox/WebKit képei hasonlóak; a dekoratív felső tagline a toolbarhoz túl közel, részben takart/levágott |
+| Chat / welcome | Chromium és Firefox: összecsukott oldalsáv, a welcome tartalom látható. WebKit: nyitott oldalsáv, a fő tartalom jelentős részét elfedi | Mindhárom böngésző: nyitott oldalsáv, a chat tartalom csak keskeny maradék területen látható | Böngészőnként/viewportonként eltérő kezdeti oldalsáv-állapot; a 390px-es nézet egyértelmű mobil használhatósági hiba |
+| Analytics dashboard | A kártyák egymás alatt, a képen a viewport szélességén belül | A kártyák egymás alatt, a képen a viewport szélességén belül | Nincs nyilvánvaló vízszintes kilógás vagy levágott kártyaszél a statikus képeken |
+
+### Megállapítások
+
+1. **P0-001 nem zárható le.** A chat mobil screenshotoknál az oldalsáv nyitott állapota a fő tartalmat elfedi vagy túl keskeny területre szorítja. 390px-en ez mindhárom böngészőben megjelenik; 320px-en WebKit eltér a Chromium/Firefox viselkedéstől.
+2. A login 320/390px-es képein a mező és a gomb használhatónak látszik, de a felső, dekoratív `PRIVATE BUSINESS INTELLIGENCE` tagline a toolbar alatt/annak közelében részben takart. Ennek elhelyezését korrigálni kell.
+3. Az analytics dashboard kártyái a screenshotokon nem lógnak ki oldalirányban; ez vizuális megfigyelés, nem DOM-alapú scrollWidth/clientWidth mérés.
+4. A chat 320px-es, összecsukott állapotú Chromium/Firefox képein a welcome tartalom és az üzenetmező látható. A WebKit eltérő oldalsáv-állapota regresszióra vagy teszt/setup állapotfüggésre utal; a következő javításban azonos induló állapotot kell garantálni.
+5. A screenshotok nem igazolják a production UI állapotát; production hoston smoke továbbra sincs dokumentálva.
+
+### Következő elfogadási kritériumok
+
+- Mobilon (320px és 390px) a chat fő tartalma alapértelmezetten teljes szélességben látható.
+- Az oldalsáv mobilon csak explicit felhasználói műveletre nyílik meg; nyitott állapotban sem takarhatja el észrevétlenül a chat tartalmát.
+- Chromium, Firefox és WebKit azonos, determinisztikus kezdeti oldalsáv-állapotot ad.
+- A login felső tagline-ja nem kerül a toolbar alá, nem vágódik le.
+- Új CI artifactban mind a 6 viewport/böngésző kombináció (320/390 × 3 motor) friss képei áttekintve.
+- A dashboard 320/390px screenshotokon nincs látható vízszintes kilógás; ahol lehetséges, ezt automatizált DOM overflow assertion is igazolja.
+
+**Állapot:** screenshot review kész; P0-001 hibát találtunk, ezért a feladat JAVÍTANDÓ és nem lezárt. A következő lépés a mobil chat oldalsáv kezdeti állapotának és a login tagline pozíciójának célzott javítása, majd új CI screenshot review.
 
