@@ -1,7 +1,7 @@
 -- Isolated PostgreSQL role/ACL matrix for lead email review and contact-control RPCs.
 -- This migration set records drafts and permissions only; it does not send email.
 BEGIN;
-SELECT plan(17);
+SELECT plan(18);
 
 SELECT ok(
   (SELECT count(*) = 10
@@ -183,6 +183,25 @@ SELECT ok(
   NOT has_function_privilege('service_role','public.reject_lead_email_history_mutation()','EXECUTE')
   AND NOT has_function_privilege('service_role','public.reject_lead_email_control_history_mutation()','EXECUTE'),
   'service_role cannot call lead-email trigger guard functions directly'
+);
+
+SELECT ok(
+  (SELECT count(*) = 4
+     FROM pg_proc
+    WHERE proname = ANY(ARRAY[
+      'record_lead_email_event','record_lead_email_contact_permission',
+      'suppress_lead_email_recipient','evaluate_lead_email_send_eligibility'
+    ])
+      AND prosrc ILIKE '%app_metadata%')
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_proc
+     WHERE proname = ANY(ARRAY[
+       'record_lead_email_event','record_lead_email_contact_permission',
+       'suppress_lead_email_recipient','evaluate_lead_email_send_eligibility'
+     ])
+       AND prosrc ILIKE '%user_metadata%'
+  ),
+  'email authorization RPCs trust app_metadata and never user_metadata'
 );
 
 SELECT * FROM finish();
