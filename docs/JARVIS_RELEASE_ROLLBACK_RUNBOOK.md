@@ -504,4 +504,4 @@ A CI global catalog postcondition most már:
 - a functionök mellett a procedure-ök EXECUTE jogosultságát is tiltja anon számára;
 - extension-owned rutinokat a pg_depend extension-membership alapján kihagyja.
 
-A production catalog változatlan maradt; ez kizárólag CI regression guardrail. A CI eredmény a commit után ellenőrizendő.
+A production catalog változatlan maradt; ez kizárólag CI regression guardrail. A `9e946e8` CI-futásban a kibővített relation privilege scan két public relációt talált anon közvetlen jogosultsággal, ezért a catalog job fail lett. A következő iteráció az érintett relációk nevét írja a kivételbe; csak azonosítás után dönthető el, hogy app-object grant javítás vagy extension-owned fixture kivétel szükséges.

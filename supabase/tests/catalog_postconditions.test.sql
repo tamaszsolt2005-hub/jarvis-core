@@ -6,6 +6,7 @@ DO $catalog_postconditions$
 DECLARE
   object_count integer;
   bad_count integer;
+  bad_names text;
   expected_tables text[] := ARRAY[
     'leads', 'tasks', 'email_drafts', 'settings', 'logs',
     'jarvis_memory', 'jarvis_proactive_state', 'posts', 'audit_chain_state',
@@ -50,7 +51,8 @@ BEGIN
     RAISE EXCEPTION '% public tables have RLS disabled', bad_count;
   END IF;
 
-  SELECT count(*) INTO bad_count
+  SELECT string_agg(format('%I (relkind=%s)', c.relname, c.relkind), ', ' ORDER BY c.relname)
+    INTO bad_names
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public'
@@ -63,8 +65,8 @@ BEGIN
        OR has_table_privilege('anon', c.oid, 'UPDATE')
        OR has_table_privilege('anon', c.oid, 'DELETE')
      );
-  IF bad_count <> 0 THEN
-    RAISE EXCEPTION '% public tables grant direct CRUD privileges to anon', bad_count;
+  IF bad_names IS NOT NULL THEN
+    RAISE EXCEPTION 'public relations grant direct privileges to anon: %', bad_names;
   END IF;
 
   SELECT count(*) INTO bad_count
