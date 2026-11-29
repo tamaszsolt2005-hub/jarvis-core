@@ -187,185 +187,37 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 chat_input.press("Enter")
                 page.get_by_text("BROWSER_CHAT_RESPONSE").wait_for(timeout=30000)
                 page.screenshot(path=str(screenshot_dir / "chat-desktop.png"), full_page=True)
-                page.set_viewport_size({"width": 390, "height": 844})
-                page.wait_for_timeout(350)
-                # Streamlit scrolls its main content container independently of
-                # window. Reset both scroll roots before measuring the welcome
-                # heading so the assertion checks layout, not a stale chat scroll.
-                page.evaluate("""() => {
-                    document.activeElement?.blur();
-                    window.scrollTo(0, 0);
-                    const roots = [
-                        document.scrollingElement,
-                        document.querySelector('[data-testid="stAppViewContainer"]'),
-                        document.querySelector('[data-testid="stApp"]'),
-                        document.querySelector('[data-testid="stMain"]'),
-                        document.querySelector('[data-testid="stMainBlockContainer"]'),
-                    ];
-                    for (const root of roots) {
-                        if (root) root.scrollTo(0, 0);
-                    }
-                    // Streamlit may move scrolling to a nested overflow container
-                    // during viewport changes; reset every actual scrollable node.
-                    for (const node of document.querySelectorAll('body *')) {
-                        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = 0;
-                    }
-                }""")
-                page.wait_for_function("""() => {
-                    const roots = [
-                        document.scrollingElement,
-                        document.querySelector('[data-testid="stAppViewContainer"]'),
-                        document.querySelector('[data-testid="stApp"]'),
-                        document.querySelector('[data-testid="stMain"]'),
-                        document.querySelector('[data-testid="stMainBlockContainer"]'),
-                    ].filter(Boolean);
-                    return window.scrollY === 0
-                        && roots.every(root => root.scrollTop === 0);
-                }""")
-                assert page.locator('[data-testid="stChatInput"]').is_visible()
-                welcome_heading = page.locator(".jarvis-welcome h1")
-                welcome_heading.wait_for(state="visible", timeout=10000)
-                page.evaluate("""() => {
-                    window.scrollTo(0, 0);
-                    const roots = [
-                        document.scrollingElement,
-                        document.querySelector('[data-testid="stAppViewContainer"]'),
-                        document.querySelector('[data-testid="stApp"]'),
-                        document.querySelector('[data-testid="stMain"]'),
-                        document.querySelector('[data-testid="stMainBlockContainer"]'),
-                    ];
-                    for (const root of roots) {
-                        if (root) root.scrollTo(0, 0);
-                    }
-                    // Streamlit may move scrolling to a nested overflow container
-                    // during viewport changes; reset every actual scrollable node.
-                    for (const node of document.querySelectorAll('body *')) {
-                        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = 0;
-                    }
-                }""")
-                page.wait_for_function("""() => {
-                    const roots = [
-                        document.scrollingElement,
-                        document.querySelector('[data-testid="stAppViewContainer"]'),
-                        document.querySelector('[data-testid="stApp"]'),
-                        document.querySelector('[data-testid="stMain"]'),
-                        document.querySelector('[data-testid="stMainBlockContainer"]'),
-                    ].filter(Boolean);
-                    return window.scrollY === 0
-                        && roots.every(root => root.scrollTop === 0);
-                }""")
-                heading_box = welcome_heading.bounding_box()
-                heading_metrics = page.evaluate("""() => {
-                    const heading = document.querySelector(".jarvis-welcome h1");
-                    const welcome = heading?.closest(".jarvis-welcome");
-                    const style = heading ? getComputedStyle(heading) : null;
-                    const parentStyle = welcome ? getComputedStyle(welcome) : null;
-                    const rect = heading?.getBoundingClientRect();
-                    return {
-                        innerWidth: window.innerWidth,
-                        headingMarginTop: style?.marginTop,
-                        welcomePaddingTop: parentStyle?.paddingTop,
-                        documentTop: rect ? rect.top + window.scrollY : null,
-                        scrollRoots: [
-                            document.scrollingElement,
-                            document.querySelector('[data-testid="stAppViewContainer"]'),
-                            document.querySelector('[data-testid="stApp"]'),
-                            document.querySelector('[data-testid="stMain"]'),
-                            document.querySelector('[data-testid="stMainBlockContainer"]'),
-                            welcome
-                        ].filter(Boolean).map(node => ({
-                            testid: node.getAttribute('data-testid'),
-                            className: typeof node.className === 'string' ? node.className : '',
-                            scrollTop: node.scrollTop,
-                            scrollHeight: node.scrollHeight,
-                            clientHeight: node.clientHeight,
-                            top: node.getBoundingClientRect().top
-                        })),
-                        ancestors: (() => {
-                            const result = [];
-                            for (let node = heading; node && node !== document.body; node = node.parentElement) {
-                                const css = getComputedStyle(node);
-                                result.push({
-                                    tag: node.tagName,
-                                    testid: node.getAttribute('data-testid'),
-                                    className: typeof node.className === 'string' ? node.className : '',
-                                    overflowY: css.overflowY,
-                                    flexDirection: css.flexDirection,
-                                    transform: css.transform,
-                                    scrollTop: node.scrollTop,
-                                    scrollHeight: node.scrollHeight,
-                                    clientHeight: node.clientHeight,
-                                    top: node.getBoundingClientRect().top
-                                });
-                            }
-                            return result;
-                        })()
-                    };
-                }""")
-                page.screenshot(path=str(screenshot_dir / "chat-mobile.png"), full_page=True)
-                if heading_box is None or heading_box["y"] < 96:
-                    print("MOBILE_HEADER_DIAGNOSTIC", heading_metrics)
-                assert heading_box is not None and heading_box["y"] >= 96, ("mobile welcome heading overlaps Streamlit header", heading_box, heading_metrics)
-                assert heading_box["x"] >= 0 and heading_box["x"] + heading_box["width"] <= 390, ("mobile welcome heading overflows viewport", heading_box, heading_metrics)
-                # Blur the chat input before shrinking the viewport. WebKit may
-                # otherwise auto-scroll the main area to keep the focused input
-                # visible, which is not the top-of-page header layout being tested.
-                page.evaluate("document.activeElement?.blur()")
-                page.set_viewport_size({"width": 320, "height": 720})
-                page.wait_for_timeout(350)
-                page.evaluate("""() => {
-                    document.activeElement?.blur();
-                    const roots = [
-                        document.documentElement,
-                        document.body,
-                        document.scrollingElement,
-                        document.querySelector('[data-testid="stAppViewContainer"]'),
-                        document.querySelector('[data-testid="stApp"]'),
-                        document.querySelector('[data-testid="stMain"]'),
-                        document.querySelector('[data-testid="stMainBlockContainer"]'),
-                    ].filter(Boolean);
-                    for (const root of roots) {
-                        root.style.scrollBehavior = "auto";
-                        root.scrollTo({top: 0, left: 0, behavior: "auto"});
-                    }
-                    // Reset every node that can scroll, including overflow:hidden
-                    // containers and the document roots used by WebKit.
-                    for (const node of document.querySelectorAll('html, body, body *')) {
-                        node.style.scrollBehavior = "auto";
-                        node.scrollTop = 0;
-                    }
-                }""")
-                page.wait_for_function("""() => {
-                    const roots = [
-                        document.documentElement,
-                        document.body,
-                        document.scrollingElement,
-                        document.querySelector('[data-testid="stAppViewContainer"]'),
-                        document.querySelector('[data-testid="stApp"]'),
-                        document.querySelector('[data-testid="stMain"]'),
-                        document.querySelector('[data-testid="stMainBlockContainer"]'),
-                    ].filter(Boolean);
-                    const scrollable = [...document.querySelectorAll('html, body, body *')];
-                    return window.scrollY === 0
-                        && roots.every(root => root.scrollTop === 0);
-                }""")
-                page.wait_for_timeout(100)
-                small_mobile_box = welcome_heading.bounding_box()
-                small_mobile_metrics = page.evaluate("""() => ({
-                    windowScrollY: window.scrollY,
-                    documentScrollTop: document.scrollingElement?.scrollTop ?? null,
-                    activeElement: document.activeElement?.getAttribute('data-testid') || document.activeElement?.tagName || null,
-                    mainScrollTop: document.querySelector('[data-testid="stMain"]')?.scrollTop ?? null,
-                    blockScrollTop: document.querySelector('[data-testid="stMainBlockContainer"]')?.scrollTop ?? null,
-                    welcomeTop: document.querySelector('.jarvis-welcome')?.getBoundingClientRect().top ?? null
-                })""")
-                page.screenshot(path=str(screenshot_dir / "chat-small-mobile.png"), full_page=True)
-                assert small_mobile_box is not None and small_mobile_box["y"] >= 96, ("small-mobile welcome heading overlaps Streamlit header", small_mobile_box, small_mobile_metrics)
-                assert small_mobile_box is not None and small_mobile_box["x"] >= 0 and small_mobile_box["x"] + small_mobile_box["width"] <= 320, ("small-mobile welcome heading overflows viewport", small_mobile_box)
-                page.set_viewport_size({"width": 1440, "height": 960})
-                page.wait_for_timeout(350)
 
-                page.get_by_role("button", name="Analitika").click()
+                # Measure mobile layout in a fresh Streamlit session. Reusing the
+                # desktop chat page carries the chat's auto-scroll position into
+                # WebKit's stAppScrollToBottomContainer after a viewport resize.
+                mobile_page = context.new_page()
+                try:
+                    mobile_page.set_viewport_size({"width": 390, "height": 844})
+                    mobile_page.route("**/*", route_without_external_network)
+                    mobile_page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
+                    mobile_page.get_by_label("Dashboard jelszó").fill("browser-test-password")
+                    mobile_page.get_by_role("button", name="Belépés").click()
+                    mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
+                    assert mobile_page.locator('[data-testid="stChatInput"]').is_visible()
+                    welcome_heading = mobile_page.locator(".jarvis-welcome h1")
+                    welcome_heading.wait_for(state="visible", timeout=10000)
+                    mobile_page.wait_for_timeout(250)
+                    heading_box = welcome_heading.bounding_box()
+                    mobile_page.screenshot(path=str(screenshot_dir / "chat-mobile.png"), full_page=True)
+                    assert heading_box is not None and heading_box["y"] >= 96, ("mobile welcome heading overlaps Streamlit header", heading_box)
+                    assert heading_box["x"] >= 0 and heading_box["x"] + heading_box["width"] <= 390, ("mobile welcome heading overflows viewport", heading_box)
+
+                    mobile_page.set_viewport_size({"width": 320, "height": 720})
+                    mobile_page.wait_for_timeout(350)
+                    small_mobile_box = welcome_heading.bounding_box()
+                    mobile_page.screenshot(path=str(screenshot_dir / "chat-small-mobile.png"), full_page=True)
+                    assert small_mobile_box is not None and small_mobile_box["y"] >= 96, ("small-mobile welcome heading overlaps Streamlit header", small_mobile_box)
+                    assert small_mobile_box["x"] >= 0 and small_mobile_box["x"] + small_mobile_box["width"] <= 320, ("small-mobile welcome heading overflows viewport", small_mobile_box)
+                finally:
+                    mobile_page.close()
+
+                                page.get_by_role("button", name="Analitika").click()
                 page.get_by_text("Naplózott aktivitási trend").wait_for(timeout=30000)
                 try:
                     page.wait_for_function(
