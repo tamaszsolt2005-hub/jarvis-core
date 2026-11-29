@@ -373,8 +373,8 @@ def test_restore_success_is_mocked_and_uses_single_transaction(monkeypatch, tmp_
         (destination / "schema.sql").write_text(
             "CREATE SCHEMA public;\n"
             "CREATE SCHEMA private;\n"
-            "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS $ SELECT NULL::uuid $;\n"
-            "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;\n"
+            "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS $function$ SELECT NULL::uuid $function$;\n"
+            "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS $function$ SELECT '{}'::jsonb $function$;\n"
             "CREATE TABLE public.sample(id integer);"
         )
         (destination / "data.sql").write_text("COPY public.sample (id) FROM stdin;\n1\n\\.\n")
@@ -541,8 +541,8 @@ def test_backup_uses_one_pg_dump_snapshot_for_schema_and_data(monkeypatch, tmp_p
             if "--schema-only" in args:
                 output.write_text(
                     "CREATE SCHEMA private;\n"
-                    "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS $ SELECT NULL::uuid $;\n"
-                    "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS $ SELECT '{}'::jsonb $;\n"
+                    "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS $function$ SELECT NULL::uuid $function$;\n"
+                    "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS $function$ SELECT '{}'::jsonb $function$;\n"
                     "CREATE TABLE public.sample(id integer);"
                 )
             else:
