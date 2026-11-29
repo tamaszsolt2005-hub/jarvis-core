@@ -27,7 +27,7 @@ Minden állapotváltozásnál rögzíteni kell a dátumot, a commit SHA-t, a CI 
 
 ## 2. Aktuális release-állapot
 
-**Release státusz: NEM KIADÁSRA KÉSZ.** A PR #37 merge előtti teljes CI, PostgreSQL 17 backup/restore integráció, CodeQL és dependency audit sikeres. A titkosított production backup #44 újrafuttatása és a merge utáni main CI még nincs igazolva; a P0-006 nyitva marad. A P0-001/P0-002 korábbi státuszai is új, merge utáni main CI bizonyíték alapján frissítendők.
+**Release státusz: NEM KIADÁSRA KÉSZ.** A PR #37 merge-ölve; a legfrissebb main HEAD `507d390c5592c8d2dc600dcd7e38b3de4bd521ae` teljes JARVIS CI-je, CodeQL-je és dependency auditja sikeres. A production encrypted backup #45 teljesen sikeres, a restore izolált PostgreSQL 17 célba igazolt. A P0-006 lezárható. A P0-001 screenshotok vizuális áttekintése, a P0-004 release/rollback runbook és a valós production UI smoke továbbra sincs igazolva; ezért a teljes release nem kész.
 
 - PR #35 merge commit: `2b87a1da42d68334382361cde791778d02e08cbd`.
 - PR #35 végső ellenőrzött HEAD: `66bf50f42f4b159923a5a287f70e64e7d883b56f`.
@@ -64,12 +64,12 @@ A main merge utáni hibás screenshot artifact:
 
 | Azonosító | Prioritás | Feladat | Állapot | Lezárási feltétel |
 |---|---|---|---|---|
-| JARVIS-P0-001 | P0 | Mobil üdvözlőfejléc átfedés / WebKit 320px állapotváltás | ELLENŐRIZENDŐ | PR #36 végső HEAD-en Chromium, Firefox, WebKit 390px és 320px zöld; screenshotok ellenőrizve |
-| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | BLOKKOLT | PR #36 végső HEAD-en minden kötelező job success, coverage legalább 82% |
+| JARVIS-P0-001 | P0 | Mobil üdvözlőfejléc átfedés / WebKit 320px állapotváltás | ELLENŐRIZENDŐ | Main CI #4290 böngészőtesztjei zöldek; a friss screenshot artifactok vizuális átnézése és dokumentálása még szükséges |
+| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | KÉSZ | Main HEAD `507d390c5592c8d2dc600dcd7e38b3de4bd521ae`, JARVIS CI #4290 success; 1372 passed, 3 skipped, coverage 83,29%; PostgreSQL jobok sikeresek |
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
 | JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Teljes public+private backup/restore roundtrip sikeres; migrációs sorrend és app rollback dokumentálva |
 | JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
-| JARVIS-P0-006 | P0 | Titkosított backup restore: public/private/extension függőségek és RLS-jogosultságok | ELLENŐRIZENDŐ | PR #37 merge-ölve; merge utáni main CI és a titkosított production backup #44 sikeres restore-ja még szükséges |
+| JARVIS-P0-006 | P0 | Titkosított backup restore: public/private/extension függőségek és RLS-jogosultságok | KÉSZ | PR #37 merge-ölve; main CI #4290 backup-restore-integráció success; production encrypted backup #45 és izolált PostgreSQL 17 restore minden lépése success |
 | JARVIS-P1-001 | P1 | Opportunity Discovery teljes adatútjának validálása | ELLENŐRIZENDŐ | Research snapshot → pain hypothesis → pattern → candidate teljes E2E igazolva |
 | JARVIS-P1-002 | P1 | CRM ügyfél-életciklus teljes lezárása | ELLENŐRIZENDŐ | Jóváhagyott leadtől ügyfélig tartó státuszok és audit igazolva |
 | JARVIS-P1-003 | P1 | Bejövő e-mail és CRM összekapcsolás | NYITOTT | Bejövő üzenetek biztonságos feldolgozása, hozzárendelése és auditja |
@@ -189,3 +189,50 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - A production DB-t nem módosítottuk. A merge utáni production backup #44 újrafuttatása és sikeres restore-ja még nem igazolt.
 - A P0-006 ezért nyitott marad. Lezárásához szükséges: merge utáni main CI zöld, új titkosított production backup/restore teljesen sikeres, a manifest/hash és PostgreSQL 17 restore ellenőrzése dokumentálva.
 - A dokumentum állapota a PR merge commit után közvetlenül mainen frissítve; ez a dokumentációs commit önmagában még új main CI futást indíthat.
+
+
+## 13. 2026-11-29 – aktuális main CI és production backup restore igazolása
+
+**Irányadó állapot:** a GitHub Actions aktuális main futásai alapján. Ez a fejezet felülírja a 2., 3., 11. és 12. fejezetben szereplő, a merge utáni ellenőrzés hiányára vonatkozó korábbi pillanatképeket; a korábbi bejegyzések történeti naplóként maradnak meg.
+
+- Aktuális ellenőrzött main HEAD: `507d390c5592c8d2dc600dcd7e38b3de4bd521ae`.
+- PR #37 merge commit: `80327c2dc5d2bc720ec947304318062f15111fc8`.
+- JARVIS CI #4290: [workflow](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46268644385), run ID `46268644385`, success.
+  - Teszt job: 1372 passed, 3 skipped.
+  - Coverage: 83,29%; az elvárt 82% teljesült.
+  - `company-research-postgres-integration`: success.
+  - `backup-restore-integration`: success.
+  - A backup job magában foglalta a migrációs drift/legacy adatmegőrzés, strukturált audit migrációk, pgTAP security tesztek, audit/RBAC utófeltételek és a titkosított backup/restore roundtrip ellenőrzését.
+- CodeQL #734: [workflow](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46268644379), run ID `46268644379`, success az aktuális main HEAD-en.
+- Dependency audit #733: [workflow](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46268644369), run ID `46268644369`, success az aktuális main HEAD-en.
+- Production encrypted backup #45: [workflow](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46268602873), run ID `46268602873`, success; a futás a PR #37 merge commitján készült.
+  - Logical backup, age titkosítás, AWS OIDC, privát S3 feltöltés, S3/KMS titkosítás-ellenőrzés és titkosított manifest ellenőrzés sikeres.
+  - A production backup különálló, eldobható PostgreSQL 17 restore célba visszaállt; a restore és a takarítás minden lépése sikeres.
+  - A restore nem a production adatbázisba történt, production DB-módosítás nem történt.
+- CI artifactok: [responsive screenshotok](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46268644385) (`jarvis-dashboard-responsive-screenshots`) és [coverage report](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46268644385) (`jarvis-coverage-report`). Az artifactok a lekérdezéskor még elérhetők voltak.
+- A CI-ben futó Playwright/böngészőtesztek sikeresek. Ez nem azonos a screenshotok kézi vizuális review-jával, és nem bizonyít production hoston végzett UI smoke-ot.
+- A régi production backup #44 hibás marad történeti futásként; a sikeres #45 az új, javított folyamat bizonyítéka.
+
+### Feladatállapot-változások
+
+| Azonosító | Új állapot | Bizonyíték / megjegyzés |
+|---|---|---|
+| JARVIS-P0-001 | ELLENŐRIZENDŐ | A main CI böngészőtesztjei zöldek; a friss screenshot artifactok kézi vizuális átnézése még hátravan. |
+| JARVIS-P0-002 | KÉSZ | Main CI #4290 success, 1372 passed, 3 skipped, 83,29% coverage; mindkét PostgreSQL integráció success. |
+| JARVIS-P0-006 | KÉSZ | Main backup integráció és production encrypted backup #45 izolált restore success. |
+| JARVIS-P0-004 | BLOKKOLT | A backup/restore technikai bizonyíték rendelkezésre áll, de a teljes, végrehajtható migrációs sorrend + app deploy/rollback + incidens-helyreállítási runbook még nincs véglegesítve. |
+
+### Következő logikus lépések – kötelező sorrend
+
+1. **JARVIS-NEXT-001 – CI screenshotok vizuális review-ja (P0-001).** Töltsd le és nézd át a #4290 responsive screenshot artifactot, különösen a login, chat/welcome header és dashboard képeket 390px és 320px nézeten, Chromium/Firefox/WebKit böngészőkhöz. Rögzítsd az eredményt és az esetleges eltéréseket. A screenshot review ne legyen összekeverve a CI teszt sikerével.
+2. **JARVIS-NEXT-002 – release/rollback runbook (P0-004).** A jelenlegi production állapothoz képest készíts migrációs leltárt és függőségi sorrendet; minden migrációhoz rögzítsd az előfeltételt, kompatibilitást, visszaállítási stratégiát és ellenőrző SQL-t. Írd le a pre-deploy backup ellenőrzést, app deploy/health checket, smoke tesztet, app rollbacket és DB restore incidensfolyamatot. A production migrációk még ne fussanak le.
+3. **JARVIS-NEXT-003 – production host és UI smoke lehetőség felmérése.** Ellenőrizd, van-e már létező, ingyenesen használható host és megfelelő hozzáférés. Ne hozz létre fizetős szolgáltatást, ne deployolj vakon. Ha nincs host, ezt elfogadott korlátként dokumentáld; a CI browser smoke nem production smoke.
+4. **JARVIS-NEXT-004 – production migrációs eltérés read-only auditja.** Vesd össze a production migration history-t a main migrációs fájlokkal és az előzőleg dokumentált migrációlistával. Csak read-only vizsgálat; ne alkalmazz migrációt, ne módosíts adatot. Ebből készülhet a P0-004 migrációs terv.
+5. **JARVIS-NEXT-005 – Auth/JWT/RLS role-mátrix bizonyítása.** A migrációs tervhez kapcsolódóan ellenőrizd anon/reader/operator/admin hozzáférést izolált CI PostgreSQL-ben, és jelöld, mely production oldali feltételek igényelnek külön jóváhagyást.
+6. **P1 üzleti folyamat – Opportunity Discovery E2E.** A fenti release-biztonsági lépések után egy fixture-alapú, provider nélküli teljes láncot igazolj: source snapshot → pain hypothesis → cross-company pattern → SaaS candidate → emberi review → evaluator/assessment approval. Ne indítsd el a Gemini workert vagy schedulert.
+7. **P1 CRM folyamat – owner/follow-up és inbound reply.** Ezután validáld a jóváhagyott lead → owner → következő teendő → bejövő válasz → emberi döntés → outcome láncot. E-mailt ne küldj, automatikus választ ne aktiválj.
+8. **P1 valós piaci validáció.** A technikai Opportunity Score nem bizonyít fizetési hajlandóságot: rögzíts interjú/pilot kritériumokat és tényleges WTP bizonyítékot, mielőtt SaaS-termékfejlesztés indul.
+9. **P2 operáció később.** Provider hard budget, usage/latency monitoring és riasztás legyen a scheduler-aktiválás előfeltétele. A scheduler maradjon kikapcsolva és opt-in.
+
+**Változatlan tiltások és környezeti döntések:** nincs fizetős staging DB/hosting létrehozás; production DB nem tesztkörnyezet; nincs adat törlés, e-mailküldés, oldalsáv/navigáció módosítás, Gemini worker vagy scheduler indítás. Helyi tesztet nem futtatunk; az ellenőrzés CI-ben történik. Production migráció vagy deploy csak külön, dokumentált release döntés után.
+
