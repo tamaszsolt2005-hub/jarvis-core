@@ -69,13 +69,46 @@ $snapshot_schema_test$;
 -- The surrounding test transaction keeps all fixture rows isolated.
 SET LOCAL ROLE anon;
 DO $snapshot_anon_denied$
+DECLARE
+  denied boolean;
 BEGIN
+  denied := false;
   BEGIN
     PERFORM count(*) FROM public.company_research_snapshots;
-    RAISE EXCEPTION 'anon unexpectedly read company research snapshots';
   EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
+    denied := true;
   END;
+  IF NOT denied THEN RAISE EXCEPTION 'anon unexpectedly read company research snapshots'; END IF;
+
+  denied := false;
+  BEGIN
+    INSERT INTO public.company_research_snapshots (
+      snapshot_id, lead_id, company_domain, schema_version, researched_at,
+      content_sha256, dossier
+    ) VALUES (
+      gen_random_uuid(), '10000000-0000-0000-0000-000000000004',
+      'snapshot-test.invalid', 1, now(), repeat('d',64), '{}'::jsonb
+    );
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'anon unexpectedly inserted a snapshot'; END IF;
+
+  denied := false;
+  BEGIN
+    UPDATE public.company_research_snapshots SET dossier='{"anon":true}'::jsonb;
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'anon unexpectedly updated snapshots'; END IF;
+
+  denied := false;
+  BEGIN
+    DELETE FROM public.company_research_snapshots;
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'anon unexpectedly deleted snapshots'; END IF;
 END
 $snapshot_anon_denied$;
 RESET ROLE;
@@ -205,6 +238,22 @@ BEGIN
       'app_metadata',jsonb_build_object('role',app_role)
     );
     PERFORM set_config('request.jwt.claims',claims::text,true);
+
+    denied := false;
+    BEGIN
+      INSERT INTO public.company_research_snapshots (
+        snapshot_id, lead_id, company_domain, schema_version, researched_at,
+        content_sha256, dossier
+      ) VALUES (
+        gen_random_uuid(), '10000000-0000-0000-0000-000000000004',
+        'snapshot-test.invalid', 1, now(), repeat('e',64), '{}'::jsonb
+      );
+    EXCEPTION WHEN insufficient_privilege THEN
+      denied := true;
+    END;
+    IF NOT denied THEN
+      RAISE EXCEPTION '% unexpectedly inserted a snapshot', app_role;
+    END IF;
 
     denied := false;
     BEGIN
