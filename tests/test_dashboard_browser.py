@@ -217,7 +217,7 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 finally:
                     mobile_page.close()
 
-                                page.get_by_role("button", name="Analitika").click()
+                page.get_by_role("button", name="Analitika").click()
                 page.get_by_text("Naplózott aktivitási trend").wait_for(timeout=30000)
                 try:
                     page.wait_for_function(
