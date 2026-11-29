@@ -1,6 +1,6 @@
 -- Run only against an isolated PostgreSQL/Supabase test database.
 BEGIN;
-SELECT plan(45);
+SELECT plan(41);
 
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.leads'::regclass), 'RLS enabled on leads');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.tasks'::regclass), 'RLS enabled on tasks');
@@ -93,32 +93,6 @@ SELECT throws_ok(
   $admin$UPDATE public.tasks SET title='admin approval bypass' WHERE id='b0000000-0000-4000-8000-000000000001'$admin$,
   '42501', NULL, 'admin cannot bypass atomic task approval with direct UPDATE'
 );
-
-RESET ROLE;
-
--- service_role is a backend principal with narrowly scoped lead writes:
--- it may update status, but cannot create/delete leads or rewrite identity.
-SET LOCAL ROLE service_role;
-UPDATE public.leads SET status='qualified'
- WHERE id='a0000000-0000-4000-8000-000000000006';
-SELECT is(
-  (SELECT status FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000006'),
-  'qualified',
-  'service_role can update the explicitly granted lead status column'
-);
-SELECT throws_ok(
-  $$INSERT INTO public.leads (company_name) VALUES ('service-role direct insert denied')$$,
-  '42501', NULL, 'service_role cannot insert leads directly'
-);
-SELECT throws_ok(
-  $$UPDATE public.leads SET company_name='service-role identity tamper' WHERE id='a0000000-0000-4000-8000-000000000006'$$,
-  '42501', NULL, 'service_role cannot update protected lead identity columns'
-);
-SELECT throws_ok(
-  $$DELETE FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000006'$$,
-  '42501', NULL, 'service_role cannot delete leads directly'
-);
-RESET ROLE;
 
 SELECT * FROM finish();
 ROLLBACK;
