@@ -96,7 +96,7 @@ st.set_page_config(
     page_title="JARVIS | AI Workspace",
     page_icon="✦",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 st.markdown(
@@ -210,7 +210,7 @@ st.markdown(
     [data-testid="stChatInput"] button { color:#5ecaff !important; }
     div[data-testid="stTextInput"] input { min-height:3.1rem; font-size:1.05rem !important; background:#111e35 !important; border:1px solid #2474bb !important; border-radius:12px !important; }
     div.stButton > button,div[data-testid="stFormSubmitButton"] > button { min-height:2.9rem; border-radius:12px !important; font-weight:700 !important; border:1px solid #2474bb !important; }
-    .jarvis-eyebrow { color:#8fcfff; font-size:.76rem; font-weight:800; letter-spacing:.15em; margin-bottom:.4rem; }
+    .jarvis-eyebrow { color:#8fcfff; font-size:.82rem; font-weight:800; letter-spacing:.08em; line-height:1.5; margin-bottom:.65rem; }
 
     @media(max-width:1100px) {
         .block-container { padding-left:20px !important; padding-right:20px !important; }
@@ -228,8 +228,22 @@ st.markdown(
         .jarvis-kpi-value { font-size:1.7rem; }
     }
     @media(max-width:760px) {
-        [data-testid="stSidebar"] { min-width:min(274px,84vw) !important; width:min(274px,84vw) !important; }
-        .block-container { padding:16px 15px 6.5rem !important; }
+        /* Start with the navigation collapsed on narrow devices. If opened,
+           it overlays the workspace instead of shrinking or clipping chat. */
+        [data-testid="stSidebar"][aria-expanded="false"] {
+            min-width:0 !important; width:0 !important; max-width:0 !important;
+        }
+        [data-testid="stSidebar"][aria-expanded="true"] {
+            position:fixed !important; inset:0 auto 0 0 !important;
+            z-index:1000 !important; width:min(274px,84vw) !important;
+            min-width:min(274px,84vw) !important; max-width:84vw !important;
+            height:100vh !important; height:100dvh !important;
+        }
+        [data-testid="stSidebar"][aria-expanded="true"] > div:first-child {
+            height:100vh !important; height:100dvh !important; overflow-y:auto !important;
+        }
+        [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
+        .block-container { padding:24px 15px 6.5rem !important; }
         .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
         .jarvis-sidebar-status { width:220px; left:16px; bottom:16px; }
         .jarvis-topbar { gap:10px; font-size:.82rem; }
@@ -237,6 +251,7 @@ st.markdown(
         .jarvis-welcome { padding:clamp(5.5rem,14vh,8rem) 0 10px !important; position:relative; z-index:1; }
         .jarvis-prompts { gap:8px; margin:20px auto 28px; }
         .jarvis-prompt { min-height:46px; padding:0 13px; font-size:.82rem; }
+        .jarvis-eyebrow { font-size:.82rem !important; letter-spacing:.06em !important; line-height:1.5 !important; text-align:center; display:block; max-width:100%; overflow-wrap:anywhere; }
         [data-testid="stBottom"] { padding:.7rem 12px 1rem !important; }
         [data-testid="stChatMessage"] { padding:.9rem 1rem !important; }
     }
