@@ -1,7 +1,7 @@
 -- Isolated PostgreSQL role/ACL matrix for lead email review and contact-control RPCs.
 -- This migration set records drafts and permissions only; it does not send email.
 BEGIN;
-SELECT plan(18);
+SELECT plan(17);
 
 SELECT ok(
   (SELECT count(*) = 10
@@ -138,16 +138,16 @@ SELECT ok(
 );
 
 SELECT ok(
-  (SELECT prosecdef AND proconfig @> ARRAY['search_path=']
+  (SELECT prosecdef AND proconfig @> ARRAY['search_path=""']
      FROM pg_proc WHERE oid='public.record_lead_email_event(uuid,text,text,text)'::regprocedure)
   AND
-  (SELECT prosecdef AND proconfig @> ARRAY['search_path=']
+  (SELECT prosecdef AND proconfig @> ARRAY['search_path=""']
      FROM pg_proc WHERE oid='public.record_lead_email_contact_permission(uuid,text,text,text,text,text,timestamp with time zone)'::regprocedure)
   AND
-  (SELECT prosecdef AND proconfig @> ARRAY['search_path=']
+  (SELECT prosecdef AND proconfig @> ARRAY['search_path=""']
      FROM pg_proc WHERE oid='public.suppress_lead_email_recipient(text,text,text,text)'::regprocedure)
   AND
-  (SELECT prosecdef AND proconfig @> ARRAY['search_path=']
+  (SELECT prosecdef AND proconfig @> ARRAY['search_path=""']
      FROM pg_proc WHERE oid='public.evaluate_lead_email_send_eligibility(uuid)'::regprocedure),
   'all lead-email SECURITY DEFINER RPCs pin an empty search_path'
 );
