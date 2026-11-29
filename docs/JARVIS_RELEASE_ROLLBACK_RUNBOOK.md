@@ -505,3 +505,20 @@ A CI global catalog postcondition most már:
 - extension-owned rutinokat a pg_depend extension-membership alapján kihagyja.
 
 A production catalog változatlan maradt; ez kizárólag CI regression guardrail. A `9e946e8` CI-futásban a kibővített relation privilege scan két public relációt talált: `pg_all_foreign_keys` és `tap_funky`. Ezek extension/pgTAP diagnosztikai nézetek, nem alkalmazási API objektumok. A guard most a `pg_depend` extension-membership alapján kihagyja az extension-owned relationöket; minden nem extension-owned public relation anon SELECT/CRUD vizsgálata változatlanul kötelező.
+
+
+## 15. 2026-11-30 – JARVIS-P0-007-G: SECURITY DEFINER RPC role tests
+
+The Security Advisor highlighted eight public SECURITY DEFINER functions that authenticated users can execute. Their intended application role checks are now covered by an isolated pgTAP test after the complete migration replay.
+
+The test covers:
+- anonymous EXECUTE denial and authenticated EXECUTE presence for all eight;
+- SECURITY DEFINER and fixed empty search_path catalog invariants;
+- reader read-only boundary for worker operational state and denial of every mutation RPC;
+- forged user_metadata.role=admin with unprivileged app_metadata.role denied for all eight;
+- positive operator/admin invocation paths;
+- persisted event/queue counts to prove rejected calls did not mutate data.
+
+The suite is transactional and ends in ROLLBACK. Worker pause state changes exist only in the isolated CI database; no worker or scheduler is started. Email eligibility creates a non-sending queue audit record only; outbound delivery remains disabled. No production SQL changes are made.
+
+The first run must prove all 42 assertions and all release CI/security gates on the same HEAD before this item can be closed.

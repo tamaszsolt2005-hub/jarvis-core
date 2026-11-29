@@ -557,3 +557,15 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **CI első eredmény:** a `9e946e8` futásban a Company Research PostgreSQL integráció sikeres, de a backup/restore catalog job a kibővített anon-relation checknél elbukott: két public reláció anon közvetlen jogosultságát találta. Ez lehet valódi app-object finding vagy extension/fixture objektum; a tesztet nem lazítom. A következő commit pontos relációneveket ír a CI hibába, így a következő körben bizonyíthatóan besorolható és célzottan javítható. A teljes test job még futott az ellenőrzéskor.
 - **Diagnosztikai eredmény:** a `8971100` CI-je az érintett két nézetet `pg_all_foreign_keys` és `tap_funky` néven azonosította. Ezek extension/pgTAP diagnosztikai nézetek, nem JARVIS alkalmazási relációk. A guard most a rutinoknál már alkalmazott `pg_depend` extension-membership módszerrel kihagyja az extension-owned relációkat, de minden nem extension-owned public reláció anon SELECT/CRUD jogát továbbra is tiltja.
 - **CI:** az új relkind/prokind guardok teljes PASS-a még nincs meg; a konkrét két reláció azonosítása és besorolása nyitott.
+
+
+## 33. 2026-11-30 – JARVIS-P0-007-G: eight SECURITY DEFINER RPC authorization tests
+
+- **CI baseline closed:** the 1b4400f41f65be184e79e9b1972a9186b7a6cb6f HEAD JARVIS CI run 46313411368 is SUCCESS; test, company-research-postgres-integration and backup-restore-integration jobs all SUCCESS. CodeQL 46313406672 SUCCESS; dependency audit 46313406633 SUCCESS. Coverage artifact 15331260363 and responsive screenshot artifact 15331355077 were produced. This closes the previous pending catalog guard run; it is CI evidence, not production UI smoke.
+- **Security Advisor scope:** eight authenticated-callable SECURITY DEFINER RPCs were reviewed: worker control state/read, worker pause/resume, lead-email eligibility, CRM lifecycle event, email contact permission, lead-email event, lead review event, and recipient suppression.
+- **New isolated pgTAP suite:** supabase/tests/security_definer_authz.test.sql contains 42 assertions: function existence/SECURITY DEFINER/empty search_path, anon EXECUTE denial, authenticated EXECUTE grants, reader read-vs-write boundary, user_metadata admin spoof denial for all eight RPCs, operator/admin allowed operations, and persisted-effect counts proving denied calls did not mutate the fixture.
+- **Side-effect boundary:** eligibility creates only a non-sending queue record; no outbound email is sent. Worker pause/resume updates only the isolated PostgreSQL fixture; no worker/scheduler process is started. The entire test transaction rolls back.
+- **CI integration:** the suite is run after the complete repository migration chain in the isolated PostgreSQL 17 backup/restore integration job.
+- **Production boundary:** only read-only production catalog/function definition queries were used; no production DDL/DML, GRANT/REVOKE, worker start, email send, deploy or merge.
+- **Unique work ID:** JARVIS-P0-007-G.
+- **Status:** awaiting CI on the new commit; the 42 assertions are not yet considered passed.
