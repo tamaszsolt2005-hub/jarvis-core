@@ -237,7 +237,8 @@ st.markdown(
         /* Let Streamlit own the mobile collapsed/overlay state. Its sidebar
            DOM does not expose aria-expanded consistently across browsers. */
         [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
-        .block-container { padding:24px 15px 6.5rem !important; }
+        .block-container { padding:40px 15px 6.5rem !important; }
+        .jarvis-topbar { position:relative; z-index:2; box-sizing:border-box; min-height:46px; flex-wrap:wrap; padding-top:10px; }
         .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
         .jarvis-sidebar-status { width:220px; left:16px; bottom:16px; }
         .jarvis-topbar { gap:10px; font-size:.82rem; }
