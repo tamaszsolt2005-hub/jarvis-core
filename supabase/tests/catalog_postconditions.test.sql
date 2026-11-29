@@ -36,14 +36,43 @@ BEGIN
     RAISE EXCEPTION 'RLS is not enabled on every expected public table';
   END IF;
 
-  -- The migration chain should install exactly the documented policy set:
-  -- 5 shared business tables x 2, settings x 2, logs x 2, chain state x 1.
+  -- The later RLS optimization splits broad ALL policies into command-
+  -- specific INSERT/UPDATE/DELETE policies. Preserve the baseline minimum
+  -- while asserting the full command-specific policy set below.
   SELECT count(*) INTO object_count
     FROM pg_policies
    WHERE schemaname = 'public'
      AND tablename = ANY(expected_tables);
-  IF object_count <> 15 THEN
-    RAISE EXCEPTION 'expected 15 public RBAC policies, found %', object_count;
+  IF object_count < 15 THEN
+    RAISE EXCEPTION 'expected at least 15 public RBAC policies, found %', object_count;
+  END IF;
+
+  SELECT count(*) INTO object_count
+    FROM pg_policies
+   WHERE schemaname = 'public'
+     AND policyname = ANY(ARRAY[
+       'email_drafts_admin_operator_insert',
+       'email_drafts_admin_operator_update',
+       'email_drafts_admin_operator_delete',
+       'jarvis_memory_admin_operator_insert',
+       'jarvis_memory_admin_operator_update',
+       'jarvis_memory_admin_operator_delete',
+       'leads_admin_operator_insert',
+       'leads_admin_operator_update',
+       'leads_admin_operator_delete',
+       'posts_admin_operator_insert',
+       'posts_admin_operator_update',
+       'posts_admin_operator_delete',
+       'tasks_admin_operator_insert',
+       'tasks_admin_operator_update',
+       'tasks_admin_operator_delete',
+       'settings_role_read',
+       'settings_admin_insert',
+       'settings_admin_update',
+       'settings_admin_delete'
+     ]);
+  IF object_count <> 19 THEN
+    RAISE EXCEPTION 'expected 19 command-specific RLS policies after optimization, found %', object_count;
   END IF;
 
   IF NOT EXISTS (
@@ -403,6 +432,6 @@ BEGIN
     RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
   END IF;
 
-  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15 policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
+  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15+ baseline and 19 command-specific policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;
