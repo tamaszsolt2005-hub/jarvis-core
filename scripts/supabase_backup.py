@@ -184,6 +184,15 @@ def _local_supabase_auth_compatibility_sql() -> str:
     )
 
 
+def _local_supabase_extensions_compatibility_sql() -> str:
+    """Recreate the Supabase pgcrypto namespace dependency for local-only restores."""
+    return (
+        "-- Local restore compatibility only; never applied to a Supabase target.\n"
+        "CREATE SCHEMA IF NOT EXISTS extensions;\n"
+        "CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;\n"
+    )
+
+
 def create_backup(output_dir: Path) -> Path:
     db_url = os.environ.get("SUPABASE_DB_URL", "")
     recipient = os.environ.get("BACKUP_AGE_RECIPIENT", "")
@@ -420,8 +429,10 @@ def restore_backup(archive_path: Path, target_ref: str, confirmed: bool = False)
         combined = work / "restore.sql"
         data_text = (work / "data.sql").read_text(encoding="utf-8")
         auth_compatibility = _local_supabase_auth_compatibility_sql() if local_test else ""
+        extensions_compatibility = _local_supabase_extensions_compatibility_sql() if local_test else ""
         combined.write_text(
-            auth_compatibility
+            extensions_compatibility
+            + auth_compatibility
             + "-- Restrict default table privileges before restoring the public schema." + chr(10)
             + "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;" + chr(10)
             + "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;" + chr(10)

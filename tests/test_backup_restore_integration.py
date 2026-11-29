@@ -46,6 +46,8 @@ def test_encrypted_backup_can_be_decrypted_verified_and_restored(tmp_path, monke
 
     _psql(
         source_url,
+        "CREATE SCHEMA extensions;"
+        "CREATE EXTENSION pgcrypto WITH SCHEMA extensions;"
         "CREATE SCHEMA private;"
         "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql STABLE SET search_path TO '' "
         "AS $function$ SELECT NULL::uuid $function$;"
@@ -106,3 +108,8 @@ def test_encrypted_backup_can_be_decrypted_verified_and_restored(tmp_path, monke
         "AND NOT has_function_privilege('anon','private.current_user_jwt()','EXECUTE');",
     )
     assert private_grants.strip() == "t"
+    extension_digest = _psql(
+        target_url,
+        "SELECT encode(extensions.digest('jarvis-restore-check', 'sha256'), 'hex');",
+    )
+    assert len(extension_digest.strip()) == 64
