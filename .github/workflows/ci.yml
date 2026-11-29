@@ -584,7 +584,7 @@ jobs:
             echo "pgTAP reported failed RBAC assertions."
             exit 1
           fi
-          grep -q '1..36' <<< "$rbac_output"
+          grep -q '1..45' <<< "$rbac_output"
           # Add the stable task-creation idempotency key after the existing
           # RBAC schema is in place; replay to verify forward recovery.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261125150000_task_creation_idempotency.sql
