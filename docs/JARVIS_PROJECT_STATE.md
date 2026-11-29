@@ -5,7 +5,7 @@
 > Utolsó dokumentációs frissítés: 2026-11-29  
 > Aktuális munkareferencia: `fix/backup-private-schema-restore`  
 > Aktuális PR: [#36](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36) – backup restore javítás  
-> Utoljára ellenőrzött PR #36 HEAD a dokumentációs commit előtt: `7c36ec40e8bb913517bdde6c9c2d7e46db703ea5`
+> Utoljára ellenőrzött PR #36 HEAD a dokumentációs commit előtt: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`
 
 ## 1. Állapotkezelési szabályok
 
@@ -31,7 +31,7 @@ Minden állapotváltozásnál rögzíteni kell a dátumot, a commit SHA-t, a CI 
 
 - PR #35 merge commit: `2b87a1da42d68334382361cde791778d02e08cbd`.
 - PR #35 végső ellenőrzött HEAD: `66bf50f42f4b159923a5a287f70e64e7d883b56f`.
-- PR #36 munkabranche: `fix/backup-private-schema-restore`; PR #36: [link](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36).
+- PR #36 munkabranche: `fix/backup-private-schema-restore`; PR #36: [link](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36); aktuális HEAD: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`.
 - Main HEAD a PR #35 merge után: `2b87a1da42d68334382361cde791778d02e08cbd`.
 
 | Ellenőrzés | Eredmény | Megjegyzés |
@@ -69,7 +69,7 @@ A main merge utáni hibás screenshot artifact:
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
 | JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Teljes public+private backup/restore roundtrip sikeres; migrációs sorrend és app rollback dokumentálva |
 | JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
-| JARVIS-P0-006 | P0 | Titkosított backup restore: private RLS-segédfüggvények és jogosultságok | NYITOTT | PR #36: public+private séma mentése, helper grants visszaállítása, legacy public-only backup korai elutasítása, PostgreSQL 17 roundtrip zöld |
+| JARVIS-P0-006 | P0 | Titkosított backup restore: private RLS-segédfüggvények és jogosultságok | ELLENŐRIZENDŐ | PR #36: public+private séma mentése, helper grants visszaállítása, legacy public-only backup korai elutasítása; végső CI és production backup restore #44 zöld |
 | JARVIS-P1-001 | P1 | Opportunity Discovery teljes adatútjának validálása | ELLENŐRIZENDŐ | Research snapshot → pain hypothesis → pattern → candidate teljes E2E igazolva |
 | JARVIS-P1-002 | P1 | CRM ügyfél-életciklus teljes lezárása | ELLENŐRIZENDŐ | Jóváhagyott leadtől ügyfélig tartó státuszok és audit igazolva |
 | JARVIS-P1-003 | P1 | Bejövő e-mail és CRM összekapcsolás | NYITOTT | Bejövő üzenetek biztonságos feldolgozása, hozzárendelése és auditja |
@@ -153,4 +153,14 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - PR #36: [Fix encrypted backup restore for private RLS helpers](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36), branch `fix/backup-private-schema-restore`, a dokumentációs commit előtt HEAD `7c36ec40e8bb913517bdde6c9c2d7e46db703ea5`.
 - Production migration history eltérések továbbra is fennállnak. Az alábbi PR #35 migrációkat a production alkalmazás előtt sorrendben kell kezelni, külön backup-restore ellenőrzéssel: `20261127110000_opportunity_scoring`, `20261127120000_opportunity_score_evidence`, `20261127130000_opportunity_assessment_approvals`, `20261127150000_intelligence_graph`, `20261127190000_cross_company_pattern_discovery`, `20261127200000_market_pattern_review_workflow`, `20261128100000_reject_assessments_for_rejected_opportunities`, `20261128110000_saas_opportunity_review_workflow`, `20261128120000_crm_owner_assignment`, `20261128130000_crm_inbound_reply_events`.
 - PR #35 merge nem telepítette az alkalmazást production hostra, és ezek a production migrációk sem kerültek alkalmazásra. A rollback a main kódra `git revert 2b87a1d`; az additive DB migrációkat későbbi rolloutnál nem szabad vakon DROP-pal visszagörgetni, app rollback után a sémát meg kell tartani.
-- PR #36 CI zöldüléséig a release nincs lezárva.
+- PR #36 legutóbbi teljes CI #4259 futásában két restore-guard teszt és a WebKit scroll-wait hibázott; a célzott javítások után a #4267 futás a `27ecdc` HEAD-en indul. A backup-restore-integráció külön PostgreSQL 17 jobja #4259-ben sikeres. A release a #4267 teljes zöld eredményéig nincs lezárva.
+
+
+## 10. 2026-11-29 – PR #36 CI javítások
+
+- PR #36 első teljes CI #4259: 1368 passed, 3 failed, 3 skipped; coverage 83,26%.
+- A két `test_supabase_backup.py` hiba oka az új private-schema ellenőrzés túl korán futott a meglévő nem-üres céladatbázis védelméhez képest. A javítás a manifest public/private ellenőrzését korán tartja, de a schema SQL parsingot a target safety check utánra teszi; a legacy public-only mentés továbbra is DB kapcsolat előtt elutasított.
+- A WebKit timeout oka a teszt minden scrollozható DOM elemének nullás scrollTop állapotára várt, beleértve a belső chat konténert is. A javítás elengedi a chat input fókuszát a viewportváltás előtt, minden releváns elemen egyszer visszaállítja a scrollt, de csak a dokumentum/Streamlit fő scroll gyökereken vár nullás állapotot.
+- A PR #36 PostgreSQL 17 backup/restore integration job #4259 sikeres volt, és ellenőrzi a két private helper függvényt, az authenticated USAGE/EXECUTE jogokat és az anon tiltását.
+- Legfrissebb PR #36 HEAD: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`; JARVIS CI #4267, CodeQL #723 és dependency audit #722 futás/indítás alatt.
+- Nincs helyi tesztfuttatás; minden ellenőrzés CI-ben történik.
