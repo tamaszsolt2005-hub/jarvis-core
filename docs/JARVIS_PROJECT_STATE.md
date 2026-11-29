@@ -350,3 +350,27 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Release:** továbbra is **NEM KIADÁSRA KÉSZ**; a coverage százalék, P0-001, P0-004/runbook és production UI smoke még nem teljesen igazolt.
 - **Production migráció:** **NO-GO**. A migration history eltérések és a production-only migráció eredete tisztázatlan; nincs migrációs alkalmazás, repair vagy deploy.
 - **Változatlan korlátok:** nincs fizetős staging/DB branch/hosting, nincs adat törlés vagy e-mailküldés, nincs sidebar/navigation tartalmi módosítás, nincs Gemini worker/scheduler indítás, nincs helyi tesztfuttatás.
+
+
+## 19. 2026-11-29 – P0-007-B: az authenticated snapshot-read SQL eredetének bizonyítása
+
+- **Eredeti forrás megtalálva:** a Supabase production PostgreSQL unified log streamjében megmaradt a mgmt-api által végrehajtott SQL-kérés teljes szövege. Ez közvetlen végrehajtási napló, nem repository commitból rekonstruált becslés.
+- A releváns esemény időpontja: 2026-11-27 15:40:43.106 UTC; application_name=mgmt-api, user_name=postgres, session_id=6b09a47b.173fa8, session_line_num=1.
+- A naplóban szerepel a -- apply sql from post body jelölés, a teljes SQL és a supabase_migrations.schema_migrations ledger-bejegyzést létrehozó utasítás. A ledger rekord ugyanebben a műveletben authenticated_company_research_snapshot_read néven került rögzítésre.
+- A logban megőrzött eredeti SQL:
+  ```sql
+  BEGIN;
+  GRANT SELECT ON TABLE public.company_research_snapshots TO authenticated;
+  DROP POLICY IF EXISTS company_research_snapshots_shared_read ON public.company_research_snapshots;
+  CREATE POLICY company_research_snapshots_shared_read
+    ON public.company_research_snapshots
+    FOR SELECT
+    TO authenticated
+    USING ((SELECT auth.jwt() -> 'app_metadata' ->> 'role') IN ('admin','operator','reader'));
+  COMMIT;
+  ```
+- **Eredet minősítése: BIZONYÍTOTT – végrehajtási napló alapján.** A SQL nem külön repository migrációs fájlból származott; a production management API POST body-jában érkezett, majd a Supabase management API végrehajtotta és ledgerbe írta. Ez megmagyarázza, miért nincs hozzá külön commit vagy migrációs fájl a GitHub historyban.
+- A production katalógus korábban read-only ellenőrzött policy-definíciója és grantjai összhangban vannak a naplózott SQL-lel. A logban szereplő ledger insert és a meglévő ledger rekord együtt alátámasztja a sikeres végrehajtást.
+- **Bizonyíték korlátja:** a log a management API-nak átadott és PostgreSQL által végrehajtott SQL-t bizonyítja; nem azonosítja önmagában azt a felhasználói felületet, automatizmust vagy emberi jóváhagyási folyamatot, amely a POST kérést elindította. Ehhez külön management audit/request metadata kellene, ha megőrződött.
+- Műveleti határ: a vizsgálat kizárólag Supabase unified log olvasására, migration history olvasására és korábbi read-only katalógusellenőrzésre korlátozódott. Production DDL/DML, GRANT/REVOKE, migráció, repair vagy deploy most sem történt.
+- **JARVIS-P0-007-B: KÉSZ** a végrehajtott SQL tartalmának és ledger-kapcsolatának bizonyítására. A POST kérés emberi/automatizált kezdeményezőjének azonosítása külön, nem blokkoló forenzikus kérdés marad.
