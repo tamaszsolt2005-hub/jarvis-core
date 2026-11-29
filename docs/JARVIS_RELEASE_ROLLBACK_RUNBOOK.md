@@ -267,3 +267,27 @@ Következő, továbbra is read-only/CI feladatok:
 5. Csak ezek után külön release döntés és friss backup gate.
 
 **NO-GO:** ez az audit nem ad engedélyt semmilyen production migrációra. A CRM és Opportunity Engine repo-only fájljai hiányzó production funkciót írnak le, de az alkalmazás kompatibilitás, migrációs sorrend és SQL biztonság CI-bizonyítása nélkül nem telepíthetők.
+
+
+## 10. JARVIS-P0-007 – Migration reconciliation / isolated CI evidence (2026-11-29)
+
+### 10.1 Inventory and hash method
+
+- Main HEAD checked: `2dc9a4a50e5964ca3f611a2ff586dd89f2da1e3d`; production Supabase PostgreSQL 17.11 project `kiutreccucbegskxowek`.
+- 40 repository migration SQL files; 25 production ledger records; 16 repository-only files; one production-only ledger name: `authenticated_company_research_snapshot_read`; 13 ledger version values differ from their filename timestamps.
+- The 40 repository SQL texts were fetched from GitHub main and SHA-256 digests computed inside production PostgreSQL using read-only SELECT expressions over `extensions.digest(convert_to(sql_text,'UTF8'),'sha256')`. No schema/data write was performed. The ledger has no hash column, so this proves the current repository file digests, not byte-for-byte equality with the historical SQL executed in production.
+
+### 10.2 CI replay coverage
+
+- The current `.github/workflows/ci.yml` references 34 distinct migration SQL files. The six not directly referenced are `20261127170000_lead_email_drafting_and_feedback.sql`, `20261127180000_lead_email_contact_permissions_and_queue.sql`, `20261127205055_add_missing_foreign_key_indexes.sql`, `20261127205134_index_company_research_jobs_lead_id.sql`, `20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql`, and `20261127205410_make_backend_only_rls_denials_explicit.sql`; these are already represented in the production ledger. All 16 repository-only migrations are referenced in the CI integration chain.
+- The migration audit integration uses an isolated PostgreSQL 17 service and production-shape fixture, then runs the repository-only migration paths with their relevant pgTAP assertions and selected idempotent replays. It is not a blank-database bootstrap of all 40 SQL files; base Supabase/auth/public objects are fixture-provisioned. This distinction must remain explicit in release claims.
+- Latest checked HEAD CI #4297 (run 46272705572) SUCCESS: jobs `company-research-postgres-integration`, `test`, `backup-restore-integration` all SUCCESS. CodeQL #741 (run 46272705551) SUCCESS; dependency audit #740 (run 46272705557) SUCCESS.
+
+### 10.3 Residual reconciliation
+
+- The 13 mismatched ledger versions cluster around a 2026-11-27 batch window, consistent with a historical batch application/repair rather than the filename timestamps. The ledger does not prove which exact SQL bytes were applied or the operator/deploy source. Per-file deployment history/log evidence remains required before assigning definitive provenance.
+- The production-only ledger entry `authenticated_company_research_snapshot_read` has no corresponding repository SQL file; its exact SQL source and postcondition remain to be located.
+- The 16 repo-only migrations were reviewed by dependency/effect category. Critical ordering constraints include: atomic task/lead RPCs before direct-write privilege lockdown; core opportunity/evidence tables before scoring/assessment/graph/review extensions; CRM lifecycle before owner assignment and inbound reply event RPCs. The graph migration includes trigger/backfill effects; normalized-email uniqueness requires duplicate preflight.
+- No production DDL/DML, migration repair, GRANT/REVOKE, deploy, or data writes occurred. No paid staging/DB branch was created and no research worker/scheduler was started.
+
+**Decision: NO-GO for production migrations.** CI is green on the checked HEAD, but the 13 ledger version origins, production-only SQL source, and independent Auth/JWT role matrix evidence are still open. Keep P0-007 ELLENŐRIZENDŐ until those are resolved. No production migration should be inferred safe from the successful isolated CI run alone.
