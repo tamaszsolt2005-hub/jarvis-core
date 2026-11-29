@@ -246,7 +246,13 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                             "return r.width > 1 && r.right > 1 && s.visibility !== 'hidden' && s.display !== 'none'; }",
                             timeout=10000,
                         )
-                        main_geometry = mobile_page.locator('[data-testid="stMain"]').evaluate(
+                        main_workspace = mobile_page.locator('[data-testid="stMainBlockContainer"]')
+                        assert main_workspace.count() == 1 and main_workspace.is_visible(), (
+                            "Streamlit main workspace container is missing; "
+                            f"available testids={mobile_page.locator('[data-testid]').evaluate_all('(nodes) => nodes.map(node => node.getAttribute("data-testid"))')}",
+                            width,
+                        )
+                        main_geometry = main_workspace.evaluate(
                             "(el) => { const r=el.getBoundingClientRect(); return {x:r.x,width:r.width,scrollWidth:document.documentElement.scrollWidth}; }"
                         )
                         assert main_geometry["width"] >= width - 2, (
@@ -331,7 +337,7 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     page.wait_for_timeout(350)
                     dimensions = page.evaluate(
                         """() => {
-                            const main = document.querySelector('[data-testid="stMain"]');
+                            const main = document.querySelector('[data-testid="stMainBlockContainer"]');
                             const charts = [...document.querySelectorAll('[data-testid="stPlotlyChart"]')];
                             return {
                                 viewport: window.innerWidth,
