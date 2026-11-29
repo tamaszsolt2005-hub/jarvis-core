@@ -397,3 +397,47 @@ A `.github/workflows/ci.yml` új `Replay remaining production-ledger migrations 
 - A repository korábbi deployment-konfiguráció és homepage vizsgálata nem adott igazolt JARVIS app URL-t. A Supabase API URL nem Streamlit UI host.
 - **Következtetés:** a production browser smoke jelenleg külső infrastruktúra hiányában BLOKKOLT. Nincs olyan production URL, amelyen login/chat/dashboard 320/390 px smoke-ot hitelesen le lehetne futtatni. CI Playwright screenshot nem helyettesíti ezt.
 - Feloldási feltétel: meglévő, ingyenes JARVIS host és URL tulajdonosi igazolása, majd külön jóváhagyott deploy/build SHA és kontrollált read-only browser smoke. Fizetős hostot vagy új Railway projektet nem hozunk létre.
+
+
+## 11. 2026-11-29 – Migration ledger provenance audit (JARVIS-P0-007-A, read-only)
+
+### 11.1 Módszer és version/name eredet
+
+A 25 production ledger rekord, a GitHub main branch migrációs fájljai és a Supabase unified PostgreSQL log stream összevetése történt. A 13 eltérő version/name rekord végrehajtása a 2026-11-27-i naplóban visszakereshető: `application_name=mgmt-api`, `user_name=postgres`, a statementben `-- apply sql from post body`, majd `supabase_migrations.schema_migrations` insert. A version mező a management API által generált aktuális végrehajtási idő (`to_char(current_timestamp,'YYYYMMDDHH24MISS')`), a name mező a beküldött migráció neve. A version eltérés tehát végrehajtási timestamp, nem bizonyíték önmagában hibás vagy hiányzó migrációra.
+
+### 11.2 SQL source hash egyeztetés
+
+Az alábbi 12 végrehajtott repository-migráció SQL-je SHA-256 szinten egyezik a naplózott SQL-lel (a fájl végén lévő LF sortörés nélkül). A hash-eket a Supabase log streamből és a repository tartalomból read-only módon számoltuk:
+
+| Repository migráció | Ledger version | Log SHA-256 (rövidítve) | Eredmény |
+|---|---:|---|---|
+| `20261126140000_company_research_snapshot_history` | `20261127153912` | `14be17d7…f7435ef` | eredeti forrás a `424363a` parent commitban egyezik; a main fájl később külön snapshot-read policyt olvasztott bele |
+| `20261127100000_opportunity_engine_core` | `20261127153931` | `c93613f2…e1a973` | PASS |
+| `20261127140000_intelligence_evidence_store` | `20261127153933` | `7d4a79d6…a5f2ed` | PASS |
+| `20261127160000_lead_review_workflow` | `20261127153935` | `49d00410…25b3d7` | PASS |
+| `20261127170000_lead_email_drafting_and_feedback` | `20261127153937` | `97b6d481…e9a704` | PASS |
+| `20261127180000_lead_email_contact_permissions_and_queue` | `20261127153939` | `cbac7252…d0f75f` | PASS |
+| `20261127210000_lead_customer_lifecycle` | `20261127153942` | `a50d9b1e…358cdd` | PASS |
+| `20261120090000_expand_logs_audit_fields` | `20261127154023` | `a7c38c8d…13a4b3` | PASS |
+| `20261123093000_admin_audit_access_and_hash_chain` | `20261127154025` | `77c219cc…54397f` | PASS |
+| `20261124130000_shared_workspace_role_access` | `20261127154037` | `ab1c5601…ef49d6c` | PASS – successful retry |
+| `20261126153000_company_research_jobs` | `20261127205028` | `97f6beb4…09d50a0` | PASS |
+| `20261126170000_company_research_daily_hard_budget_cap` | `20261127205033` | `f2ef20f2…d41a27f8` | PASS |
+| `20261127220000_company_research_worker_ops` | `20261127205037` | `0336060c…1fe82012` | PASS |
+
+A snapshot-history alapmigráció pontos, eredeti fájltartalma a `424363a` commitban maradt fenn; a 2026-11-29-i `2b87a1d` commit ugyanabba az alapfájlba beemelte a snapshot-read GRANT/policy részt. Productionben a read policy külön, `authenticated_company_research_snapshot_read` néven, `20261127154043` versionnel futott le. A külön SQL és ledger-bejegyzés bizonyítéka a 19. fejezetben szerepel. A repositoryt ezért még szét kell választani: az eredeti alapmigrációt vissza kell állítani, és a read policyt külön migrációs fájlban kell reprezentálni. A fájlt csak a Supabase CLI `supabase migration new` folyamatával szabad létrehozni; ebben a környezetben a CLI nem érhető el, így fájl nem készült.
+
+### 11.3 Shared-workspace első futás: permission-denied, majd sikeres retry
+
+- 2026-11-27 15:40:27.540 UTC: a shared-workspace migration első management API futása `42501 permission denied to change default privileges` hibával leállt.
+- 2026-11-27 15:40:37.115 UTC: a második futás sikeres, a SQL SHA-256 egyezik a jelenlegi repository migrációs fájllal. Csak ez a második futás szerepel a production ledgerben.
+- A production `pg_default_acl` read-only eredménye szerint a `supabase_admin` role public schema alapértelmezett ACL-jei továbbra is hozzáférést adnak `anon` és `authenticated` szerepeknek táblákra, szekvenciákra és függvényekre. A meglévő `secure_postgres_default_privileges_public_schema` migráció csak a `postgres` role default ACL-jeit szűkíti.
+- A `supabase_admin` default ACL módosítását a `postgres` szerepkörrel nem szabad újra próbálni: a log bizonyítja, hogy permission denied. Ehhez Supabase által támogatott tulajdonosi/role kontextus és külön jóváhagyott eljárás kell. Addig minden új public objektumnál explicit GRANT + RLS + katalogus postcondition szükséges.
+
+### 11.4 Döntés
+
+- **JARVIS-P0-007-A execution provenance:** PROVEN.
+- **Snapshot-read migration source split:** OPEN – repository migrációs lánc pontosítása szükséges.
+- **supabase_admin default ACL:** OPEN SECURITY RISK – productionben nem javítható a jelenlegi jogosultsági kontextusból.
+- **Production migration/reconciliation:** NO-GO. A ledger history-t nem módosítottuk, DDL/DML/GRANT/REVOKE/deploy nem történt.
+- A CI screenshot/browser review és a production browser smoke külön bizonyíték; ez a migrációs audit egyikre sem ad állítást.
