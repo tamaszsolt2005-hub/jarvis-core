@@ -192,15 +192,15 @@ A production backup #45 restore tesztje izolált PostgreSQL konténerbe történ
 
 | Gate | GO feltétel | Jelenlegi állapot |
 |---|---|---|
-| CI / security | Zöld azonos release SHA-n | A korábbi main SHA-n zöld; a legfrissebb dokumentációs commit saját futásait külön ellenőrizni kell |
-| Migration drift | Minden ledger/file eltérés magyarázott és review-zott | NO-GO – ledger version eltérések és repository-only fájlok |
-| PostgreSQL replay | Teljes production-shape PG17 replay és adatmegőrzés | CI integráció rendelkezésre áll; a teljes aktuális 39 fájlos release-sorozatot rögzített release SHA-n kell igazolni |
-| Backup | Release napi encrypted backup + isolated restore sikeres | Korábbi #45 sikeres; release előtt újra futtatandó |
-| SQL review | Független review és security postcondition | NO-GO |
-| App host | JARVIS production host és deploy útvonal jóváhagyva | NO-GO – nincs igazolt JARVIS host |
-| Auth/RLS smoke | Jóváhagyott tesztkörnyezetben bizonyított | NO-GO / külön kapu |
-| Rollback | App rollback kompatibilitás és DB recovery döntési terv | Részben dokumentált; migrációspecifikus expand/contract terv szükséges |
-| Production change approval | Konkrét release/migráció engedély | NINCS |
+| CI / security | Zöld azonos release SHA-n | `da9221a` HEAD-en JARVIS CI `46305246522`, CodeQL `46305246513`, dependency audit `46305246515` SUCCESS; coverage 83.29%. A frissebb docs-only HEAD `6f7f0b9` CodeQL/dependency PASS, JARVIS CI még futott az új guardrail commit előtt. |
+| Migration drift | Minden ledger/file eltérés magyarázott és review-zott | 13 version/name eltérés végrehajtási eredete bizonyított; 16 repo-only migráció dokumentált. Snapshot-read forrás szétválasztása OPEN; `supabase_admin` default ACL latent future-object risk OPEN. NO-GO. |
+| PostgreSQL replay | Teljes production-shape PG17 replay és adatmegőrzés | 40 egyedi migration file / 70 `psql --file` hívás SUCCESS a `46305246522` runban; ez production-shape baseline replay, nem üres Supabase bootstrap (lásd §12). |
+| Backup | Release napi encrypted backup + isolated restore sikeres | CI encrypted backup/restore roundtrip SUCCESS a `46305246522` runban; release-napi production backup továbbra is kötelező. |
+| SQL review | Független review és security postcondition | Független SQL review még hiányzik; a CI catalog postconditionök zöldek, de ez nem helyettesíti a független review-t. |
+| App host | JARVIS production host és deploy útvonal jóváhagyva | A felhasználó döntése alapján host létrehozása elhalasztva; nincs igazolt JARVIS host, deploy és production UI smoke nem végezhető. |
+| Auth/RLS smoke | Jóváhagyott tesztkörnyezetben bizonyított | Izolált PostgreSQL pgTAP role/JWT/RLS matrix PASS; live Auth/RLS smoke nem futott. |
+| Rollback | App rollback kompatibilitás és DB recovery döntési terv | 16 repo-only migration pre/postcondition/rollback matrix dokumentált; production rollback nem történt, két privilege-lock migration külön app-compatibility gate alatt marad. |
+| Production change approval | Konkrét release/migráció engedély | NINCS – production migration/deploy továbbra is külön, kifejezett GO-hoz kötött. |
 
 **Jelenlegi döntés: NO-GO.** Production migrációt és app deployt nem szabad elindítani, amíg a migration drift nincs feloldva, a host nincs kijelölve, a teljes CI/replay és az SQL review nincs bizonyítva, és nincs konkrét release jóváhagyás.
 
@@ -327,7 +327,7 @@ A külön production-only `authenticated_company_research_snapshot_read` ledger 
 - a `company_research_snapshots_shared_read` policy létrehozása;
 - a trusted `auth.jwt() -> 'app_metadata' ->> 'role'` role-lista ellenőrzése (`admin`, `operator`, `reader`).
 
-A repository snapshot migration és a külön naplózott policy művelet együtt magyarázza a production végállapotot. Nem kell és nem szabad új, azonos hatású migrációt hozzáadni vagy productionben újrafuttatni.
+A production SQL-történet két külön végrehajtásból állt, de a jelenlegi repository `20261126140000_company_research_snapshot_history.sql` fájlja a második, `authenticated_company_research_snapshot_read` műveletet is magába olvasztotta. A történeti forrás helyreállításához az alapfájlt a `424363a` commitban lévő eredeti tartalomra kell visszaállítani, és a már létező `20261127154043` ledger rekordot külön `20261127154043_authenticated_company_research_snapshot_read.sql` fájllal kell reprezentálni. Ez kizárólag repository source-reconciliation: **a SQL-t productionben nem szabad újra futtatni**, mert a ledger szerint már alkalmazva van. A Supabase CLI ebben a környezetben nem érhető el, ezért a fájl létrehozása nyitott feladat; timestampet nem találunk ki.
 
 ### 10.3 Shared-workspace migráció sikertelen első kísérlete
 
@@ -352,17 +352,18 @@ A 16 repository-only fájl nem rejtett ledger-eltérés: a 2026-11-29-i producti
 
 ### 10.6 Teljes repository migrációs replay
 
-A `.github/workflows/ci.yml` új `Replay remaining production-ledger migrations and verify all 40 files` lépése a korábban kimaradt négy fájlt is beköti a PostgreSQL 17 audit fixture-be, a company-research táblákat pedig ugyanabban a fixture-ben provisionálja. A lépés ellenőrzi a kilenc indexet, a hat backend-only deny policy-t és a két private auth helper meglétét, majd a globális catalog postcondition teszt fut.
+A `.github/workflows/ci.yml` `backup-restore-integration` jobja 40 egyedi repository migrációs fájlt hajt végre 70 `psql --file` hívással a PostgreSQL 17 production-shape audit fixture-ben. A run `46305246522` teljes egészében SUCCESS; a Company Research PostgreSQL integráció és a Python/AppTest/Playwright tesztjob is SUCCESS volt. A job ellenőrzi a kilenc indexet, a hat backend-only deny policy-t, a private auth helper-eket, a service-role ACL-eket és a catalog postconditionöket.
 
-**CI-státusz:** a workflow módosítása elkészült; a sikeres CI bizonyítékot kizárólag az új commiton futó GitHub Actions eredmény adhatja. A lokális tesztfuttatás nem megengedett.
+Ez a 40-file replay nem üres Supabase bootstrap; a legacy baseline korlátot a 12. fejezet részletezi. A legújabb kiegészített global catalog guardrail a jelen commit CI-jében fut először.
 
 ### 10.7 Frissített release döntés
 
-- A 13 version/name eltérés és az egy production-only ledger sor eredete bizonyított.
-- A 16 repo-only migráció ismert, dokumentált és nem tekintendő már productionben alkalmazottnak.
-- A teljes 40 fájlos CI replay és a 82% feletti coverage ugyanazon új HEAD-en még CI-bizonyítékra vár.
-- A production app host továbbra sincs igazolva; ezért valós production UI smoke nem végezhető.
-- A release-napi encrypted backup/restore, független SQL review, app host, Auth/RLS smoke, migrációs jóváhagyás és konkrét GO döntés továbbra is kötelező.
+- A 13 version/name eltérés és az egy production-only snapshot-read ledger sor forrása bizonyított; a repository snapshot-history file source split még nyitott.
+- A 16 repo-only migráció ismert, dokumentált, a production ledgerben nincs hozzájuk rekord, és nem tekintendők productionben alkalmazottnak.
+- A 40-file production-shape PG17 replay, a teljes CI, CodeQL, dependency audit és 83.29% coverage SUCCESS a `da9221a` HEAD-en; az új global catalog guardrail tesztet a jelen commit CI-je ellenőrzi.
+- A `supabase_admin` default ACL latent future-object risk; a jelenlegi 34 public tábla mind RLS-enabled, anon table privilege nincs, és a jelenlegi public objektumok postgres-owned.
+- A production host létrehozását a felhasználó elhalasztotta; valós production UI smoke nem végezhető és hostot nem hozunk létre.
+- A release-napi production backup, független SQL review, jóváhagyott Auth/RLS smoke, migrációs jóváhagyás és konkrét GO döntés továbbra is kötelező.
 
 **Döntés: production migráció és deploy továbbra is NO-GO.** A forenzikus migration-history reconciliation lezárható, de a 16 repo-only migráció productionbe telepítése, valamint a teljes release kapu nem.
 
@@ -473,3 +474,20 @@ Ezután fut le mind a 40 repository migration fájl. A workflow tehát productio
 A jelenlegi repositoryból nem állítható, hogy egy teljesen üres Supabase local stack a 40 migrációt önállóan fel tudja építeni. Ehhez előbb a legacy baseline sémát kell a hiteles production catalog snapshotból rekonstruálni és felülvizsgálni; ezt verziózott bootstrap artefaktummá kell alakítani; hozzá kell adni a Supabase CLI konfigurációt; majd ingyenes GitHub Actions runneren `supabase db reset`-tel, a teljes migration chainnel és catalog postconditionökkel kell igazolni. Ez nem igényel production DB-t, fizetős Supabase brancht vagy hostot.
 
 **Döntés:** `P0-007-D = DOCUMENTED TECHNICAL LIMITATION`. A 40-file production-shape replay PASS, a clean Supabase bootstrap nem teljesült. A technikai korlát dokumentálása az alternatív elfogadási feltételt teljesíti; a teljes bootstrap külön fejlesztési feladat marad.
+
+
+## 13. 2026-11-29 – Global public-schema RLS/anon catalog guardrail (JARVIS-P0-007-E)
+
+A production catalog read-only vizsgálata:
+- 34/34 public tábla RLS-enabled;
+- 0 public táblán van anon SELECT/INSERT/UPDATE/DELETE;
+- mind a 3 public sequence anon jogosultság nélkül marad;
+- 25 public function postgres-owned; az egyetlen anon EXECUTE jogú public function a `reject_logs_audit_mutation()` trigger-returning guard, nem normál RPC.
+
+A `supabase/tests/catalog_postconditions.test.sql` most globálisan ellenőrzi a teljes public sémát, nem csak az előre felsorolt táblákat:
+1. minden public base table RLS-enabled;
+2. anon nem kap közvetlen table CRUD jogosultságot;
+3. anon nem kap sequence USAGE/SELECT/UPDATE jogosultságot;
+4. anon nem hívhat public non-trigger functiont.
+
+A guardrail az izolált PostgreSQL 17 migration replay után fut a már meglévő CI catalog postcondition stepben. A teszt a repository migration chain által létrehozott, postgres-owned objektumokra vonatkozik; **nem javítja és nem modellezi a platform-managed `supabase_admin` default ACL-t**. A production oldali default ACL latent kockázat külön marad, és nem történt production DDL/GRANT/REVOKE.

@@ -536,3 +536,12 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Elfogadott technikai korlát:** a jelenlegi 40 fájlos lánc production-shape PostgreSQL 17 baseline fölötti teljes replayként igazolt; teljesen üres, Supabase local stack bootstrapként nem. A P0-007-D alternatív elfogadási feltétele – írásos, bizonyítékokon alapuló technikai korlát – dokumentálva van, de ez nem jelent clean-bootstrap PASS-t.
 - **A teljes bootstrap későbbi feloldása:** először hiteles, felülvizsgált legacy baseline sémát kell rekonstruálni a production catalog snapshotból; ezt verziózott bootstrap artefaktummá tenni; Supabase CLI konfigurációt hozzáadni; majd ingyenes GitHub Actions runneren, lokális Supabase stackkel `supabase db reset` és a teljes 40 migráció/postcondition replayt futtatni. Ez nem igényel production DB-t, fizetős Supabase brancht vagy hostot.
 - **Döntés:** `P0-007-D = DOCUMENTED TECHNICAL LIMITATION`; a production-shape replay PASS, a teljes üres Supabase bootstrap továbbra sincs megvalósítva. Nincs production adatbázis-módosítás vagy staging létrehozás.
+
+
+## 31. 2026-11-29 – JARVIS-P0-007-E: global public-schema RLS/anon catalog guardrail
+
+- **Production read-only baseline:** 34/34 public tábla RLS-enabled; 0 public táblán van anon SELECT/INSERT/UPDATE/DELETE; 3 public sequence közül 0 anon-privileged; 25 public function postgres-owned. Az egyetlen anon EXECUTE jogú public function a `reject_logs_audit_mutation()` trigger-returning guard, nem normál RPC.
+- **CI guardrail:** `supabase/tests/catalog_postconditions.test.sql` globális ellenőrzést kapott minden public táblára, sequence-re és nem-trigger functionre: RLS kötelező, anon közvetlen CRUD/sequence privilege és anon RPC EXECUTE tiltott. A már meglévő CI catalog-postcondition step futtatja a teljes 40-file production-shape PostgreSQL 17 replay után.
+- **Korlát:** ez a guardrail a repository migrációk által létrehozott, postgres-owned fixture objektumokat ellenőrzi; nem módosítja és nem szimulálja a platform-managed `supabase_admin` default ACL-t. Az utóbbi továbbra is latent future-object risk, de a jelenlegi production catalogban nincs supabase_admin-owned public objektum, és a vizsgált 34 tábla anon számára nem hozzáférhető.
+- **Egyedi javításazonosító:** `JARVIS-P0-007-E`. Ez CI/security regression guardrail, nem production permission repair.
+- **Ellenőrzés:** a kódmódosítás CI/CodeQL/dependency auditja a commit után indul; helyi tesztet nem futtattam.

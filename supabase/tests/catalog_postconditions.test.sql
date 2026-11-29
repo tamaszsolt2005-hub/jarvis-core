@@ -36,6 +36,59 @@ BEGIN
     RAISE EXCEPTION 'RLS is not enabled on every expected public table';
   END IF;
 
+  -- Global public-schema guardrails. These catch newly introduced tables,
+  -- sequences, or RPCs even when they are not yet in expected_tables.
+  -- The fixture models repository migrations owned by postgres; Supabase's
+  -- platform-managed supabase_admin default ACL is audited separately.
+  SELECT count(*) INTO bad_count
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relkind = 'r'
+     AND NOT c.relrowsecurity;
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public tables have RLS disabled', bad_count;
+  END IF;
+
+  SELECT count(*) INTO bad_count
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relkind = 'r'
+     AND (
+       has_table_privilege('anon', c.oid, 'SELECT')
+       OR has_table_privilege('anon', c.oid, 'INSERT')
+       OR has_table_privilege('anon', c.oid, 'UPDATE')
+       OR has_table_privilege('anon', c.oid, 'DELETE')
+     );
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public tables grant direct CRUD privileges to anon', bad_count;
+  END IF;
+
+  SELECT count(*) INTO bad_count
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relkind = 'S'
+     AND (
+       has_sequence_privilege('anon', c.oid, 'USAGE')
+       OR has_sequence_privilege('anon', c.oid, 'SELECT')
+       OR has_sequence_privilege('anon', c.oid, 'UPDATE')
+     );
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public sequences grant direct privileges to anon', bad_count;
+  END IF;
+
+  SELECT count(*) INTO bad_count
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.prorettype <> 'trigger'::regtype
+     AND has_function_privilege('anon', p.oid, 'EXECUTE');
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public non-trigger functions are executable by anon', bad_count;
+  END IF;
+
   -- The later RLS optimization splits broad ALL policies into command-
   -- specific INSERT/UPDATE/DELETE policies. Preserve the baseline minimum
   -- while asserting the full command-specific policy set below.
