@@ -280,10 +280,31 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                             scrollHeight: node.scrollHeight,
                             clientHeight: node.clientHeight,
                             top: node.getBoundingClientRect().top
-                        }))
+                        })),
+                        ancestors: (() => {
+                            const result = [];
+                            for (let node = heading; node && node !== document.body; node = node.parentElement) {
+                                const css = getComputedStyle(node);
+                                result.push({
+                                    tag: node.tagName,
+                                    testid: node.getAttribute('data-testid'),
+                                    className: typeof node.className === 'string' ? node.className : '',
+                                    overflowY: css.overflowY,
+                                    flexDirection: css.flexDirection,
+                                    transform: css.transform,
+                                    scrollTop: node.scrollTop,
+                                    scrollHeight: node.scrollHeight,
+                                    clientHeight: node.clientHeight,
+                                    top: node.getBoundingClientRect().top
+                                });
+                            }
+                            return result;
+                        })()
                     };
                 }""")
                 page.screenshot(path=str(screenshot_dir / "chat-mobile.png"), full_page=True)
+                if heading_box is None or heading_box["y"] < 96:
+                    print("MOBILE_HEADER_DIAGNOSTIC", heading_metrics)
                 assert heading_box is not None and heading_box["y"] >= 96, ("mobile welcome heading overlaps Streamlit header", heading_box, heading_metrics)
                 assert heading_box["x"] >= 0 and heading_box["x"] + heading_box["width"] <= 390, ("mobile welcome heading overflows viewport", heading_box, heading_metrics)
                 # Blur the chat input before shrinking the viewport. WebKit may
