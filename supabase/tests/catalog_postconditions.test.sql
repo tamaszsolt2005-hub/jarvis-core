@@ -83,7 +83,18 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
+     AND p.prokind = 'f'
      AND p.prorettype <> 'trigger'::regtype
+     -- Ignore extension-owned helpers (for example pgTAP, installed in
+     -- public by this CI fixture); only application RPCs are API surface.
+     AND NOT EXISTS (
+       SELECT 1
+         FROM pg_depend d
+        WHERE d.classid = 'pg_proc'::regclass
+          AND d.objid = p.oid
+          AND d.refclassid = 'pg_extension'::regclass
+          AND d.deptype = 'e'
+     )
      AND has_function_privilege('anon', p.oid, 'EXECUTE');
   IF bad_count <> 0 THEN
     RAISE EXCEPTION '% public non-trigger functions are executable by anon', bad_count;

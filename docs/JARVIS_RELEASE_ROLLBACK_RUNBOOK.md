@@ -192,7 +192,7 @@ A production backup #45 restore tesztje izolált PostgreSQL konténerbe történ
 
 | Gate | GO feltétel | Jelenlegi állapot |
 |---|---|---|
-| CI / security | Zöld azonos release SHA-n | `da9221a` HEAD-en JARVIS CI `46305246522`, CodeQL `46305246513`, dependency audit `46305246515` SUCCESS; coverage 83.29%. A frissebb docs-only HEAD `6f7f0b9` CodeQL/dependency PASS, JARVIS CI még futott az új guardrail commit előtt. |
+| CI / security | Zöld azonos release SHA-n | `da9221a` HEAD-en JARVIS CI `46305246522`, CodeQL `46305246513`, dependency audit `46305246515` SUCCESS; coverage 83.29%. A frissebb docs-only HEAD `6f7f0b9` teljes CI/CodeQL/dependency PASS. A `569193aa` guardrail első CI-je a pgTAP extension-függvények téves beszámítása miatt bukott a függvényellenőrzésnél; a javított szűrés CI-je jelenleg fut. |
 | Migration drift | Minden ledger/file eltérés magyarázott és review-zott | 13 version/name eltérés végrehajtási eredete bizonyított; 16 repo-only migráció dokumentált. Snapshot-read forrás szétválasztása OPEN; `supabase_admin` default ACL latent future-object risk OPEN. NO-GO. |
 | PostgreSQL replay | Teljes production-shape PG17 replay és adatmegőrzés | 40 egyedi migration file / 70 `psql --file` hívás SUCCESS a `46305246522` runban; ez production-shape baseline replay, nem üres Supabase bootstrap (lásd §12). |
 | Backup | Release napi encrypted backup + isolated restore sikeres | CI encrypted backup/restore roundtrip SUCCESS a `46305246522` runban; release-napi production backup továbbra is kötelező. |
@@ -484,7 +484,7 @@ A production catalog read-only vizsgálata:
 - mind a 3 public sequence anon jogosultság nélkül marad;
 - 25 public function postgres-owned; az egyetlen anon EXECUTE jogú public function a `reject_logs_audit_mutation()` trigger-returning guard, nem normál RPC.
 
-A `supabase/tests/catalog_postconditions.test.sql` most globálisan ellenőrzi a teljes public sémát, nem csak az előre felsorolt táblákat:
+A `supabase/tests/catalog_postconditions.test.sql` most globálisan ellenőrzi a teljes public sémát, nem csak az előre felsorolt táblákat. Az első CI-futtatás a public sémába telepített pgTAP 1085 extension-owned függvényét tévesen alkalmazási RPC-ként számolta; a táblák RLS/anon és sequence ellenőrzése átment. A függvényvizsgálatot úgy pontosítottuk, hogy a `pg_depend` extension-membership alapján kihagyja az extension-owned függvényeket, de az alkalmazási non-trigger RPC-ket továbbra is ellenőrzi:
 1. minden public base table RLS-enabled;
 2. anon nem kap közvetlen table CRUD jogosultságot;
 3. anon nem kap sequence USAGE/SELECT/UPDATE jogosultságot;
