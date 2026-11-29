@@ -3,9 +3,9 @@
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
 > Utolsó dokumentációs frissítés: 2026-11-29  
-> Aktuális munkareferencia: `fix/backup-extensions-schema-restore`  
-> Aktuális PR: [#37](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/37) – pgcrypto/extensions restore-fix  
-> Utoljára ellenőrzött PR #36 HEAD a dokumentációs commit előtt: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`
+> Aktuális munkareferencia: `main`  
+> Aktuális PR: nincs nyitott, a PR #37 merge-ölve  
+> Legutóbbi merge commit: `80327c2dc5d2bc720ec947304318062f15111fc8`
 
 ## 1. Állapotkezelési szabályok
 
@@ -27,7 +27,7 @@ Minden állapotváltozásnál rögzíteni kell a dátumot, a commit SHA-t, a CI 
 
 ## 2. Aktuális release-állapot
 
-**Release státusz: NEM KIADÁSRA KÉSZ.** PR #35 squash merge megtörtént, de a merge utáni main CI a WebKit 320px tesztben hibát talált, és a titkosított production backup restore-próbája a `private` RLS-segédfüggvények hiánya miatt megbukott. A javítások PR #36-ban futnak.
+**Release státusz: NEM KIADÁSRA KÉSZ.** A PR #37 merge előtti teljes CI, PostgreSQL 17 backup/restore integráció, CodeQL és dependency audit sikeres. A titkosított production backup #44 újrafuttatása és a merge utáni main CI még nincs igazolva; a P0-006 nyitva marad. A P0-001/P0-002 korábbi státuszai is új, merge utáni main CI bizonyíték alapján frissítendők.
 
 - PR #35 merge commit: `2b87a1da42d68334382361cde791778d02e08cbd`.
 - PR #35 végső ellenőrzött HEAD: `66bf50f42f4b159923a5a287f70e64e7d883b56f`.
@@ -69,7 +69,7 @@ A main merge utáni hibás screenshot artifact:
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
 | JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Teljes public+private backup/restore roundtrip sikeres; migrációs sorrend és app rollback dokumentálva |
 | JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
-| JARVIS-P0-006 | P0 | Titkosított backup restore: public/private/extension függőségek és RLS-jogosultságok | ELLENŐRIZENDŐ | A local restore a public/private sémán túl a production extensions.pgcrypto függőségét is előkészíti; PostgreSQL 17 roundtrip és titkosított production backup #44 zöld |
+| JARVIS-P0-006 | P0 | Titkosított backup restore: public/private/extension függőségek és RLS-jogosultságok | ELLENŐRIZENDŐ | PR #37 merge-ölve; merge utáni main CI és a titkosított production backup #44 sikeres restore-ja még szükséges |
 | JARVIS-P1-001 | P1 | Opportunity Discovery teljes adatútjának validálása | ELLENŐRIZENDŐ | Research snapshot → pain hypothesis → pattern → candidate teljes E2E igazolva |
 | JARVIS-P1-002 | P1 | CRM ügyfél-életciklus teljes lezárása | ELLENŐRIZENDŐ | Jóváhagyott leadtől ügyfélig tartó státuszok és audit igazolva |
 | JARVIS-P1-003 | P1 | Bejövő e-mail és CRM összekapcsolás | NYITOTT | Bejövő üzenetek biztonságos feldolgozása, hozzárendelése és auditja |
@@ -121,7 +121,7 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 ## 6. Kötelező folytatási protokoll új chatben
 
 1. Ezt a dokumentumot olvasd el először.
-2. Ellenőrizd a GitHub PR #35 aktuális state-jét, HEAD SHA-ját és a legfrissebb workflow futásokat.
+2. Ellenőrizd a GitHub main HEAD-et, a nyitott PR-okat és a legfrissebb workflow futásokat.
 3. Ha a HEAD eltér a dokumentumban szereplőtől, a CI-t kizárólag az aktuális HEAD alapján értékeld.
 4. A lezárt feladatok azonosítóit őrizd meg; új feladathoz új ID-t adj.
 5. Munka előtt ellenőrizd a kapcsolódó forrásfájlt és tesztet; ne feltételezz régi chatből.
@@ -175,3 +175,17 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - A backup integration fixture most már valódi `extensions.digest` függőséget tartalmaz, és a visszaállított célban ellenőrzi a SHA-256 digest működését.
 - Unit teszt ellenőrzi, hogy az extension bootstrap kizárólag a local compatibility SQL-ben szerepel.
 - PR #37: `fix/backup-extensions-schema-restore`; a workflow, a restore helper és az integration fixture módosításai elkészültek. A PR CI ellenőrzése folyamatban van; helyi teszt nem fut. A production backup #44 restore-próbáját csak a CI PostgreSQL 17 roundtrip zöld eredménye után szabad újrafuttatni.
+
+
+## 12. 2026-11-29 – PR #37 merge és ellenőrzési állapot
+
+- PR #37 [Fix encrypted backup restore for extensions.pgcrypto dependency](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/37) squash merge-ölve.
+- Merge commit: `80327c2dc5d2bc720ec947304318062f15111fc8`; PR #37 állapota: closed/merged.
+- Ellenőrzött PR HEAD: `f99e70e2abb33c6f04ea1ae0cf098c87acece3e9`.
+- JARVIS CI #4288: sikeres; 1372 passed, 3 skipped; coverage 83,29% (82% minimum teljesült).
+- PostgreSQL 17 `backup-restore-integration`: sikeres; a valós titkosított backup/restore roundtrip és az `extensions.digest` SHA-256 ellenőrzés lefutott.
+- `company-research-postgres-integration`: sikeres.
+- CodeQL #732: sikeres; dependency audit #731: sikeres.
+- A production DB-t nem módosítottuk. A merge utáni production backup #44 újrafuttatása és sikeres restore-ja még nem igazolt.
+- A P0-006 ezért nyitott marad. Lezárásához szükséges: merge utáni main CI zöld, új titkosított production backup/restore teljesen sikeres, a manifest/hash és PostgreSQL 17 restore ellenőrzése dokumentálva.
+- A dokumentum állapota a PR merge commit után közvetlenül mainen frissítve; ez a dokumentációs commit önmagában még új main CI futást indíthat.
