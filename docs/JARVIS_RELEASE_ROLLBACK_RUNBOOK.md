@@ -521,4 +521,8 @@ The test covers:
 
 The suite is transactional and ends in ROLLBACK. Worker pause state changes exist only in the isolated CI database; no worker or scheduler is started. Email eligibility creates a non-sending queue audit record only; outbound delivery remains disabled. No production SQL changes are made.
 
-The first run passed assertions 1–41. Assertion 42 observed four queue-history rows, not two, because the two suppression RPC calls each append a `suppressed` event for the existing eligibility queue row. This is the intended audit trail; the test expectation was corrected to four without changing application SQL. The corrected 42-assertion run and all release CI/security gates on the same HEAD must pass before this item can be closed.
+The first run passed assertions 1–41. Assertion 42 observed four queue-history rows, not two, because the two suppression RPC calls each append a `suppressed` event for the existing eligibility queue row. This is the intended audit trail; the test expectation was corrected to four without changing application SQL.
+
+**Final verification on `cc66b42608150d0194a9dca67517e2fbee908cd7`:** JARVIS CI `46321730581` SUCCESS (all three jobs); the corrected suite passed 42/42; CodeQL `46321730544` and dependency audit `46321730520` SUCCESS. Coverage artifact `15334402337` reports 83.29% (7,168/8,606 lines), above the 82% gate. Responsive screenshot artifact `15333929394` contains 36 Chromium/Firefox/WebKit images. Review found the workspace and composer fit at 320px and 390px, but a small top status/profile strip is partially occluded at 320px; keep this as a separate P0-001 visual follow-up. CI screenshots are not production UI smoke.
+
+The SECURITY DEFINER authorization test item is complete for automated isolated-PostgreSQL coverage. No production SQL changes, host creation, deployment, merge, worker/scheduler start, or outbound email occurred.
