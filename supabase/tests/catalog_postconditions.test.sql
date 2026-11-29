@@ -286,6 +286,123 @@ BEGIN
     RAISE EXCEPTION 'internal approval principal validator is executable by an API role';
   END IF;
 
+  -- Repository-wide JWT policy scan: user-editable metadata must never
+  -- participate in authorization on any public-schema RLS policy.
+  SELECT count(*) INTO bad_count
+    FROM pg_policies
+   WHERE schemaname = 'public'
+     AND (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ILIKE '%user_metadata%';
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION 'a public RLS policy trusts user_metadata for authorization (% policies)', bad_count;
+  END IF;
+
+  -- Every SECURITY DEFINER function in exposed/internal application schemas
+  -- must pin search_path. This prevents caller-controlled object shadowing.
+  SELECT count(*) INTO bad_count
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname IN ('public','private')
+     AND p.prosecdef
+     AND NOT EXISTS (
+       SELECT 1
+         FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) AS setting
+        WHERE setting LIKE 'search_path=%'
+     );
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% SECURITY DEFINER functions have no fixed search_path', bad_count;
+  END IF;
+
+  -- SECURITY DEFINER RPCs in public must not be callable anonymously.
+  -- Trigger-returning functions are excluded because PostgreSQL only invokes
+  -- them through their owning trigger, not as ordinary RPCs.
+  SELECT count(*) INTO bad_count
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.prosecdef
+     AND p.prorettype <> 'trigger'::regtype
+     AND has_function_privilege('anon', p.oid, 'EXECUTE');
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public SECURITY DEFINER RPCs are executable by anon/PUBLIC', bad_count;
+  END IF;
+
+  -- Confirm service_role is a backend-only BYPASSRLS principal, not a
+  -- browser/JWT role, and that anon has no API table privileges on the
+  -- core shared-workspace relations.
+  IF NOT (SELECT rolbypassrls FROM pg_roles WHERE rolname='service_role')
+     OR (SELECT rolcanlogin FROM pg_roles WHERE rolname='service_role') THEN
+    RAISE EXCEPTION 'service_role must be NOLOGIN and BYPASSRLS';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+      FROM unnest(ARRAY['leads','tasks','settings','logs','company_research_snapshots']) AS t(table_name)
+     WHERE has_table_privilege('anon', format('public.%I', table_name), 'SELECT')
+        OR has_table_privilege('anon', format('public.%I', table_name), 'INSERT')
+        OR has_table_privilege('anon', format('public.%I', table_name), 'UPDATE')
+        OR has_table_privilege('anon', format('public.%I', table_name), 'DELETE')
+  ) THEN
+    RAISE EXCEPTION 'anon has direct CRUD privileges on a core shared-workspace table';
+  END IF;
+
+  -- Explicit per-role EXECUTE matrix for SECURITY DEFINER business RPCs.
+  -- Each entry reflects the intended API boundary after all migrations.
+  IF has_function_privilege('anon','public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamp with time zone)','EXECUTE')
+     OR has_function_privilege('authenticated','public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamp with time zone)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamp with time zone)','EXECUTE') THEN
+    RAISE EXCEPTION 'upsert_company_lead EXECUTE matrix must be service_role-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.record_lead_customer_lifecycle_event(uuid,text,text,text,text,text,date)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.record_lead_customer_lifecycle_event(uuid,text,text,text,text,text,date)','EXECUTE')
+     OR has_function_privilege('service_role','public.record_lead_customer_lifecycle_event(uuid,text,text,text,text,text,date)','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM lifecycle RPC EXECUTE matrix must be authenticated-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM owner assignment EXECUTE matrix must be authenticated-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM inbound reply EXECUTE matrix must be service_role-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.review_market_pattern(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.review_market_pattern(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.review_market_pattern(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'market pattern review EXECUTE matrix is incorrect';
+  END IF;
+
+  IF has_function_privilege('anon','public.review_saas_opportunity(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.review_saas_opportunity(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.review_saas_opportunity(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'SaaS opportunity review EXECUTE matrix is incorrect';
+  END IF;
+
+  IF has_function_privilege('anon','public.list_crm_assignable_users()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.list_crm_assignable_users()','EXECUTE')
+     OR has_function_privilege('service_role','public.list_crm_assignable_users()','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM assignable-user directory EXECUTE matrix must be authenticated-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.record_lead_email_contact_permission(uuid,text,text,text,text,text,timestamp with time zone)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.record_lead_email_contact_permission(uuid,text,text,text,text,text,timestamp with time zone)','EXECUTE')
+     OR has_function_privilege('service_role','public.record_lead_email_contact_permission(uuid,text,text,text,text,text,timestamp with time zone)','EXECUTE')
+     OR has_function_privilege('anon','public.suppress_lead_email_recipient(text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.suppress_lead_email_recipient(text,text,text,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.suppress_lead_email_recipient(text,text,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.evaluate_lead_email_send_eligibility(uuid)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.evaluate_lead_email_send_eligibility(uuid)','EXECUTE')
+     OR has_function_privilege('service_role','public.evaluate_lead_email_send_eligibility(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
+  END IF;
+
   RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15 policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;
