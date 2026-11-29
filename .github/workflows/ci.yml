@@ -691,6 +691,17 @@ jobs:
           # Install the approved-lead state required by the CRM lifecycle gate.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127160000_lead_review_workflow.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127160000_lead_review_workflow.sql
+          # Include the repository's lead-email authorization migrations in the
+          # isolated audit fixture. These only store drafts/permissions; no sender exists.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127170000_lead_email_drafting_and_feedback.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127180000_lead_email_contact_permissions_and_queue.sql
+          email_authz_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/lead_email_authz.test.sql)"
+          printf '%s\\n' "$email_authz_output"
+          if grep -q '^not ok ' <<< "$email_authz_output"; then
+            echo "pgTAP reported failed lead-email authorization assertions."
+            exit 1
+          fi
+          grep -q '1..17' <<< "$email_authz_output"
           # Add the human-controlled CRM lifecycle and interaction history.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127210000_lead_customer_lifecycle.sql
           crm_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/lead_customer_lifecycle.test.sql)"
