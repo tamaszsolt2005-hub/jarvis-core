@@ -433,11 +433,43 @@ A snapshot-history alapmigráció pontos, eredeti fájltartalma a `424363a` comm
 - 2026-11-27 15:40:37.115 UTC: a második futás sikeres, a SQL SHA-256 egyezik a jelenlegi repository migrációs fájllal. Csak ez a második futás szerepel a production ledgerben.
 - A production `pg_default_acl` read-only eredménye szerint a `supabase_admin` role public schema alapértelmezett ACL-jei továbbra is hozzáférést adnak `anon` és `authenticated` szerepeknek táblákra, szekvenciákra és függvényekre. A meglévő `secure_postgres_default_privileges_public_schema` migráció csak a `postgres` role default ACL-jeit szűkíti.
 - A `supabase_admin` default ACL módosítását a `postgres` szerepkörrel nem szabad újra próbálni: a log bizonyítja, hogy permission denied. Ehhez Supabase által támogatott tulajdonosi/role kontextus és külön jóváhagyott eljárás kell. Addig minden új public objektumnál explicit GRANT + RLS + katalogus postcondition szükséges.
+- A jelenlegi production catalog read-only ellenőrzése: 34/34 public tábla RLS-enabled, 0 táblán van anon table privilege; mind a 34 tábla és 3 sequence `postgres` tulajdonú. Mind a 25 public függvény `postgres` tulajdonú, `supabase_admin` tulajdonú public függvény nincs. Az egyetlen anon EXECUTE jogú public függvény a `reject_logs_audit_mutation()` trigger-returning guard, nem normál RPC. A default ACL tehát jelenleg latent, jövőbeni, `supabase_admin` által létrehozott objektumokra vonatkozó kockázat, nem bizonyíték a jelenlegi táblák anon elérhetőségére.
 
 ### 11.4 Döntés
 
 - **JARVIS-P0-007-A execution provenance:** PROVEN.
 - **Snapshot-read migration source split:** OPEN – repository migrációs lánc pontosítása szükséges.
-- **supabase_admin default ACL:** OPEN SECURITY RISK – productionben nem javítható a jelenlegi jogosultsági kontextusból.
+- **supabase_admin default ACL:** OPEN LATENT FUTURE-OBJECT RISK – a jelenlegi public catalog anon/RLS ellenőrzése PASS; a platform role defaultjogosultságaihoz külön támogatott owner context kell.
 - **Production migration/reconciliation:** NO-GO. A ledger history-t nem módosítottuk, DDL/DML/GRANT/REVOKE/deploy nem történt.
 - A CI screenshot/browser review és a production browser smoke külön bizonyíték; ez a migrációs audit egyikre sem ad állítást.
+
+
+## 12. 2026-11-29 – Clean Supabase bootstrap: dokumentált technikai korlát (JARVIS-P0-007-D)
+
+### 12.1 Mi bizonyított a jelenlegi CI-ben?
+
+A `da9221a` HEAD-en a JARVIS CI run `46305246522` SUCCESS. A `backup-restore-integration` job 40 egyedi migrációs fájlt hajt végre, összesen 70 `psql --file` hívással, majd catalog/RBAC postconditionöket ellenőriz. A külön Company Research PostgreSQL job és a teljes Python/AppTest/Playwright tesztjob is SUCCESS. CodeQL és dependency audit ugyanezen a HEAD-en SUCCESS; coverage 83.29% (7168/8606 sor).
+
+### 12.2 Miért nem clean bootstrap?
+
+A jelenlegi workflow nem üres Supabase adatbázist indít. A PostgreSQL 17 audit fixture a migrációk előtt létrehozza:
+- az `anon`, `authenticated`, `service_role` role-okat;
+- az `auth` sémát, `auth.users` táblát és az `auth.jwt()`/`auth.uid()` lokális tesztstubokat;
+- a szükséges extensionöket;
+- a nyolc meglévő JARVIS alaptáblát: `leads`, `tasks`, `email_drafts`, `settings`, `logs`, `jarvis_memory`, `jarvis_proactive_state`, `posts`;
+- a fenti táblák RLS-ét és egy legacy audit sort.
+
+Ezután fut le mind a 40 repository migration fájl. A workflow tehát production-shape PostgreSQL 17 baseline feletti teljes replayt bizonyít, nem üres public sémából induló Supabase bootstrapet.
+
+### 12.3 Reprodukálható blokkoló ok
+
+- `supabase/migrations/20261117090000_add_leads_website.sql`: `ALTER TABLE public.leads ADD COLUMN IF NOT EXISTS website`.
+- `supabase/migrations/20261117100000_add_logs_level.sql`: `ALTER TABLE public.logs ADD COLUMN IF NOT EXISTS level`.
+- Mindkettő előfeltétele a korábban létrehozott legacy tábla. A jelenlegi repositoryban nincs `supabase/config.toml`, és nincs korai baseline migration, amely az eredeti JARVIS alapsémát létrehozná.
+- A CI-ben telepített Supabase CLI 3.4.0 csak a külön, eldobható PostgreSQL migration-repair fixture-ben fut; `supabase start` és `supabase db reset` nem fut.
+
+### 12.4 Korlát és feloldási terv
+
+A jelenlegi repositoryból nem állítható, hogy egy teljesen üres Supabase local stack a 40 migrációt önállóan fel tudja építeni. Ehhez előbb a legacy baseline sémát kell a hiteles production catalog snapshotból rekonstruálni és felülvizsgálni; ezt verziózott bootstrap artefaktummá kell alakítani; hozzá kell adni a Supabase CLI konfigurációt; majd ingyenes GitHub Actions runneren `supabase db reset`-tel, a teljes migration chainnel és catalog postconditionökkel kell igazolni. Ez nem igényel production DB-t, fizetős Supabase brancht vagy hostot.
+
+**Döntés:** `P0-007-D = DOCUMENTED TECHNICAL LIMITATION`. A 40-file production-shape replay PASS, a clean Supabase bootstrap nem teljesült. A technikai korlát dokumentálása az alternatív elfogadási feltételt teljesíti; a teljes bootstrap külön fejlesztési feladat marad.
