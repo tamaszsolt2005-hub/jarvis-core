@@ -21,7 +21,7 @@
 
 ### 2.1 Read-only production ledger snapshot
 
-A Supabase list_migrations eredménye 26 ledger bejegyzést adott. Több rekord verziószáma eltér a repository SQL-fájljának timestampjétől. Ezt driftként kell kezelni; nem szabad automatikusan újrafuttatni vagy migration repair-rel átírni.
+A Supabase list_migrations friss eredménye 25 ledger bejegyzést adott (2026-11-29, read-only snapshot). Több rekord verziószáma eltér a repository SQL-fájljának timestampjétől. Ezt driftként kell kezelni; nem szabad automatikusan újrafuttatni vagy migration repair-rel átírni.
 
 | Production ledger version | Ledger name | Repository megfeleltetés |
 |---|---|---|
@@ -51,7 +51,7 @@ A Supabase list_migrations eredménye 26 ledger bejegyzést adott. Több rekord 
 | 20261127205250 | optimize_rls_policy_initplans_and_remove_duplicate_reads | azonos timestampű repo fájl |
 | 20261127205410 | make_backend_only_rls_denials_explicit | azonos timestampű repo fájl |
 
-A ledgerben 26 sor van, a repo 39 migrációs fájlt tartalmaz. A név alapján megfeleltetett, eltérő version értékű rekordokat nem szabad hiányzó migrációként újrafuttatni. Előbb SQL hash/DDL postcondition és eredetellenőrzés kell. A repo nélküli authenticated_company_research_snapshot_read ledger sor eredetét tisztázni kell.
+A ledgerben 25 sor van, a main repository 40 migrációs fájlt tartalmaz. A név alapján megfeleltetett, eltérő version értékű rekordokat nem szabad hiányzó migrációként újrafuttatni. Előbb SQL hash/DDL postcondition és eredetellenőrzés kell. A repo nélküli authenticated_company_research_snapshot_read ledger sor eredetét tisztázni kell.
 
 ### 2.2 Repo-only / nem egyeztetett migrációk
 
@@ -203,3 +203,67 @@ A production backup #45 restore tesztje izolált PostgreSQL konténerbe történ
 | Production change approval | Konkrét release/migráció engedély | NINCS |
 
 **Jelenlegi döntés: NO-GO.** Production migrációt és app deployt nem szabad elindítani, amíg a migration drift nincs feloldva, a host nincs kijelölve, a teljes CI/replay és az SQL review nincs bizonyítva, és nincs konkrét release jóváhagyás.
+
+
+## 9. 2026-11-29 – célzott production objektum/postcondition audit (read-only)
+
+**Vizsgált main SHA:** bcf55d2437a52487f57e9633bc47dee527d86bdd.  
+**Production projekt:** Jarvis / kiutreccucbegskxowek, PostgreSQL 17.11, ACTIVE_HEALTHY.  
+**Módszer:** Supabase migration history, public catalog/information_schema, pg_policies és pg_proc SELECT lekérdezések, valamint repository SQL-fájl olvasása. Semmilyen DDL/DML, migration repair, grant vagy deploy nem történt.
+
+### 9.1 Pontosított history/file számlálás
+
+- Production migration history: **25** bejegyzés (a korábbi 26-os dokumentációs számlálás hibás volt).
+- Main repository: **40** SQL migrációs fájl (a korábbi 39-es számlálás hibás volt).
+- Repository-only / azonos nevű ledger rekord nélküli fájl: **16**.
+- Production-only ledger név: **1** – authenticated_company_research_snapshot_read.
+- 13 ledger bejegyzés olyan névvel szerepel, amely a repository migráció timestampjét és nevét tartalmazza, de a ledger version eltér a fájl timestampjétől. A fájlnevek egyezése nem bizonyítja a fájl tartalmának azonosságát; hash és objektum-postcondition ellenőrzés szükséges.
+
+### 9.2 CRM – részben egyezik, a legújabb CRM kiegészítések nincsenek productionben
+
+| Migráció | History | Production objektum állapot |
+|---|---|---|
+| 20261127210000_lead_customer_lifecycle | Ledgerben 20261127153942 néven/version alatt rögzítve | lead_customer_lifecycle és lead_customer_lifecycle_events létezik; RLS enabled; shared-read policy-k jelen vannak |
+| 20261128120000_crm_owner_assignment | Nincs ledger rekord | assigned_to és assigned_to_user_id oszlopok hiányoznak; list_crm_assignable_users és assign_lead_customer_owner függvények hiányoznak |
+| 20261128130000_crm_inbound_reply_events | Nincs ledger rekord | source_message_id oszlop hiányzik; inbound_reply_recorded event típus és record_crm_inbound_reply függvény hiányzik |
+
+A lifecycle eseménytábla production CHECK constraintje még csak stage_changed, interaction_logged, next_action_set értékeket enged. Ez megerősíti, hogy az owner assignment és inbound reply migráció nincs alkalmazva. **Következtetés:** a CRM alapséma productionben jelen van, a CRM owner assignment és inbound reply repository feature-ök viszont még nincsenek productionbe migrálva.
+
+### 9.3 Opportunity Engine – core jelen van, score/approval/review/graph rétegek hiányosak
+
+| Migráció | History | Production objektum állapot |
+|---|---|---|
+| 20261127100000_opportunity_engine_core | Ledgerben 20261127153931 | business_pain_hypotheses, market_problem_patterns, market_pattern_pains és saas_opportunities léteznek; RLS enabled |
+| 20261127110000_opportunity_scoring | Nincs ledger rekord | A repository fájl nem egyeztetett; külön postcondition audit szükséges |
+| 20261127120000_opportunity_score_evidence | Nincs ledger rekord | saas_opportunities táblán csak az alapséma oszlopai vannak; score/evidence kiegészítő oszlopok nem láthatók |
+| 20261127130000_opportunity_assessment_approvals | Nincs ledger rekord | opportunity_assessments tábla hiányzik |
+| 20261127150000_intelligence_graph | Nincs ledger rekord | intelligence_evidence létezik (külön ledger entry); intelligence_entities és intelligence_relationships hiányzik |
+| 20261127190000_cross_company_pattern_discovery | Nincs ledger rekord | A migráció postconditionjei nincsenek a production history-ban igazolva |
+| 20261127200000_market_pattern_review_workflow | Nincs ledger rekord | market_pattern_review_events tábla hiányzik |
+| 20261128100000_reject_assessments_for_rejected_opportunities | Nincs ledger rekord | Az assessment tábla hiányában az erre épülő trigger/funkció sem igazolt |
+| 20261128110000_saas_opportunity_review_workflow | Nincs ledger rekord | saas_opportunity_review_events tábla hiányzik |
+
+**Következtetés:** az Opportunity Engine productionben csak a core adatmodell egy része. A scoring, assessment approval, graph materialization és market/SaaS review workflow fájlok nincsenek a ledgerben; a vizsgált production katalógus a fontos elvárt objektumok hiányát is megerősíti. Ezeket nem szabad most automatikusan deployolni.
+
+### 9.4 RLS / jogosultságok – pozitív alapállapot, de a későbbi modulok hiányosak
+
+- A vizsgált public base táblák mindegyikén RLS enabled volt; a pg_class snapshotban egyetlen public base table sem jelent meg RLS nélkül. RLS FORCE egyik vizsgált táblán sem volt beállítva.
+- A leads, tasks, lead_review_states/events, lead_customer_lifecycle/events, business_pain_hypotheses, market_problem_patterns, market_pattern_pains, saas_opportunities és intelligence_evidence táblákon a várt role-alapú shared-read vagy admin/operator policyk jelen voltak.
+- A private.current_user_jwt() helper a policy definíciókban app_metadata.role értéket használ; a szerepkör-ellenőrzés nem user_metadata alapú.
+- A repository RLS optimalizáló migrációjából származó private.current_user_jwt/current_user_id helper-ek productionben léteznek; a public függvényeknél ellenőrzött SECURITY DEFINER függvények üres search_path beállítással futnak.
+- Az opportunity_assessments, market_pattern_review_events, saas_opportunity_review_events, intelligence_entities és intelligence_relationships táblák hiányoznak, így a hozzájuk tartozó jövőbeli RLS policyk productionben nem ellenőrizhetők.
+- A jelenlegi production listában az intelligence_evidence shared-read policy jelen van; a graph node/edge táblák viszont hiányoznak.
+- A RLS enabled önmagában nem bizonyítja a teljes hozzáférési modell helyességét: role matrix, table/sequence/function ACL és anon/authenticated/service_role teszt még szükséges.
+
+### 9.5 Audit döntés és következő lépések
+
+**Production állapot:** részleges migrációs egyezés; CRM és Opportunity Engine több repository funkciója productionben hiányzik. A RLS alapréteg aktív és a vizsgált táblákon role-alapú policyk láthatók, de a nem telepített modulok RLS-e nem auditálható live.
+
+Következő, továbbra is read-only/CI feladatok:
+1. A 13 eltérő ledger version és repo SQL fájl SHA-256 egyezésének bizonyítása.
+2. A 16 repo-only migráció teljes SQL dependency és postcondition elemzése, különösen a scoring/assessment/graph/review és CRM migrációknál.
+3. A repository-only migrációk teljes replayje izolált PostgreSQL 17 CI-ben, production-shape fixture-rel.
+4. Auth/JWT/RLS role matrix és ACL ellenőrzés izolált CI-ben.
+5. Csak ezek után külön release döntés és friss backup gate.
+
+**NO-GO:** ez az audit nem ad engedélyt semmilyen production migrációra. A CRM és Opportunity Engine repo-only fájljai hiányzó production funkciót írnak le, de az alkalmazás kompatibilitás, migrációs sorrend és SQL biztonság CI-bizonyítása nélkül nem telepíthetők.
