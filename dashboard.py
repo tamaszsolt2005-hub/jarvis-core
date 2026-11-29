@@ -230,6 +230,10 @@ st.markdown(
         .jarvis-kpi-value { font-size:1.7rem; }
     }
     @media(max-width:760px) {
+        /* Keep the status panel inside the transformed sidebar. A fixed child
+           can escape the off-canvas transform and remain visible at 320px. */
+        [data-testid="stSidebar"] > div:first-child { position:relative; }
+        .jarvis-sidebar-status { position:absolute; left:16px; bottom:16px; width:220px; }
         /* Let Streamlit own the mobile collapsed/overlay state. Its sidebar
            DOM does not expose aria-expanded consistently across browsers. */
         [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
