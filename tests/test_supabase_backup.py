@@ -135,7 +135,10 @@ def test_restore_refuses_nonempty_sandbox_without_running_restore(monkeypatch, t
     archive = tmp_path / "backup.tar.gz.age"
     archive.write_bytes(b"encrypted-placeholder")
     monkeypatch.setattr(backup.shutil, "which", lambda _: "/usr/bin/fake")
-    monkeypatch.setattr(backup, "_safe_extract", lambda *_: {"source_project_ref": backup.PRODUCTION_PROJECT_REF})
+    monkeypatch.setattr(backup, "_safe_extract", lambda *_: {
+        "source_project_ref": backup.PRODUCTION_PROJECT_REF,
+        "included_schemas": ["public", "private"],
+    })
     with patch.object(backup, "run_checked", side_effect=["", "2"]) as runner:
         with pytest.raises(backup.BackupError, match="nem üres"):
             backup.restore_backup(archive, target_ref, confirmed=True)
@@ -492,7 +495,8 @@ def test_restore_rejects_unparseable_empty_schema_count(monkeypatch, tmp_path):
     archive.write_bytes(b"mock")
     monkeypatch.setattr(backup.shutil, "which", lambda _name: "/usr/bin/mock")
     monkeypatch.setattr(backup, "_safe_extract", lambda _archive, _destination: {
-        "source_project_ref": backup.PRODUCTION_PROJECT_REF
+        "source_project_ref": backup.PRODUCTION_PROJECT_REF,
+        "included_schemas": ["public", "private"],
     })
     with patch.object(backup, "run_checked", side_effect=["", "not-a-number"]):
         with pytest.raises(backup.BackupError, match="Nem sikerült ellenőrizni"):
