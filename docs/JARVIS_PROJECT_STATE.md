@@ -568,4 +568,5 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **CI integration:** the suite is run after the complete repository migration chain in the isolated PostgreSQL 17 backup/restore integration job.
 - **Production boundary:** only read-only production catalog/function definition queries were used; no production DDL/DML, GRANT/REVOKE, worker start, email send, deploy or merge.
 - **Unique work ID:** JARVIS-P0-007-G.
-- **Status:** awaiting CI on the new commit; the 42 assertions are not yet considered passed.
+- **Első CI-visszajelzés:** a `c5453d2` futásban az első 41 assertion PASS, a 42. helyesen 4 queue audit eseményt talált 2 helyett: a két eligibility kiértékelés mellett mindkét suppression művelet külön `suppressed` eseményt ír a queue historyba. Ez a kívánt append-only audit viselkedés; a teszt elvárt értékét 4-re pontosítottam, nem a kód viselkedését változtattam meg.
+- **Status:** a pontosított 42 assertion új CI-futása szükséges; addig nem tekintjük lezártnak.

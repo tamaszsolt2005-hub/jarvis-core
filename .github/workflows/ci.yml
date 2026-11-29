@@ -878,7 +878,7 @@ jobs:
         run: |
           set -euo pipefail
           security_definer_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "postgresql://postgres:postgres@127.0.0.1:5432/audit_test" --set ON_ERROR_STOP=1 --file supabase/tests/security_definer_authz.test.sql)"
-          printf '%s\\n' "$security_definer_output"
+          printf '%s\n' "$security_definer_output"
           if grep -q '^not ok ' <<< "$security_definer_output"; then
             echo "pgTAP reported failed SECURITY DEFINER authorization assertions."
             exit 1

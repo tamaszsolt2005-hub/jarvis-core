@@ -203,7 +203,7 @@ SELECT is((SELECT count(*) FROM public.lead_email_contact_permission_events WHER
 SELECT is((SELECT count(*) FROM public.lead_email_events WHERE draft_id='b0000000-0000-4000-8000-000000000101'),2::bigint,'only operator/admin lead-email events were recorded');
 SELECT is((SELECT count(*) FROM public.lead_review_events WHERE lead_id='a0000000-0000-4000-8000-000000000102'),2::bigint,'only operator/admin lead review events were recorded');
 SELECT is((SELECT count(*) FROM public.email_suppression_list WHERE email_normalized='security-definer-test@example.invalid'),1::bigint,'operator/admin suppression writes are persisted once');
-SELECT is((SELECT count(*) FROM public.lead_email_send_queue_events),2::bigint,'eligibility checks write only non-sending queue audit events');
+SELECT is((SELECT count(*) FROM public.lead_email_send_queue_events),4::bigint,'two eligibility and two suppression operations write only non-sending queue audit events');
 
 SELECT * FROM finish();
 ROLLBACK;

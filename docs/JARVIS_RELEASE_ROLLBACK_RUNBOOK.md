@@ -521,4 +521,4 @@ The test covers:
 
 The suite is transactional and ends in ROLLBACK. Worker pause state changes exist only in the isolated CI database; no worker or scheduler is started. Email eligibility creates a non-sending queue audit record only; outbound delivery remains disabled. No production SQL changes are made.
 
-The first run must prove all 42 assertions and all release CI/security gates on the same HEAD before this item can be closed.
+The first run passed assertions 1–41. Assertion 42 observed four queue-history rows, not two, because the two suppression RPC calls each append a `suppressed` event for the existing eligibility queue row. This is the intended audit trail; the test expectation was corrected to four without changing application SQL. The corrected 42-assertion run and all release CI/security gates on the same HEAD must pass before this item can be closed.
