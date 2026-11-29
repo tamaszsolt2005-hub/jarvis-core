@@ -216,6 +216,36 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     mobile_page.get_by_label("Dashboard jelszó").fill("browser-test-password")
                     mobile_page.get_by_role("button", name="Belépés").click()
                     mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
+                    def assert_mobile_topbar(width: int, height: int) -> None:
+                        topbar = mobile_page.locator(".jarvis-topbar")
+                        header = mobile_page.locator('[data-testid="stHeader"]')
+                        assert topbar.count() == 1 and topbar.is_visible(), (
+                            "mobile status/profile top bar must be visible", width
+                        )
+                        topbar_box = topbar.bounding_box()
+                        header_box = header.bounding_box()
+                        assert topbar_box is not None and 0 <= topbar_box["x"] and topbar_box["x"] + topbar_box["width"] <= width, (
+                            "mobile status/profile top bar must stay inside the viewport", width, topbar_box
+                        )
+                        assert header_box is not None and topbar_box["y"] >= header_box["y"] + header_box["height"], (
+                            "mobile status/profile top bar must not be covered by Streamlit toolbar", width, topbar_box, header_box
+                        )
+                        for selector in (".jarvis-live", ".jarvis-clock", ".jarvis-profile"):
+                            item = mobile_page.locator(selector)
+                            item_box = item.bounding_box()
+                            assert item.count() == 1 and item_box is not None, (
+                                "mobile top bar item is missing", selector, width
+                            )
+                            assert (
+                                item_box["x"] >= 0 and item_box["x"] + item_box["width"] <= width
+                                and item_box["y"] >= header_box["y"] + header_box["height"]
+                                and item_box["y"] + item_box["height"] <= height
+                            ), ("mobile top bar item is clipped or obscured", selector, width, item_box, header_box)
+                        assert mobile_page.evaluate("document.documentElement.scrollWidth") <= width + 1, (
+                            "mobile top bar must not introduce horizontal overflow", width
+                        )
+
+                    assert_mobile_topbar(390, 844)
                     sidebar = mobile_page.locator('[data-testid="stSidebar"]')
                     open_sidebar_controls = mobile_page.locator('[data-testid="stExpandSidebarButton"]')
 
@@ -292,6 +322,7 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
 
                     mobile_page.set_viewport_size({"width": 320, "height": 720})
                     mobile_page.wait_for_timeout(350)
+                    assert_mobile_topbar(320, 720)
                     exercise_mobile_sidebar(320)
                     small_mobile_box = welcome_heading.bounding_box()
                     mobile_page.screenshot(path=str(screenshot_dir / "chat-small-mobile.png"), full_page=True)
