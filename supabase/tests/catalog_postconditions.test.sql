@@ -344,6 +344,72 @@ BEGIN
     RAISE EXCEPTION 'anon has direct CRUD privileges on a core shared-workspace table';
   END IF;
 
+  -- Explicit per-role EXECUTE matrix for SECURITY DEFINER business RPCs.
+  -- Each entry reflects the intended API boundary after all migrations.
+  IF has_function_privilege('anon','public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamp with time zone)','EXECUTE')
+     OR has_function_privilege('authenticated','public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamp with time zone)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamp with time zone)','EXECUTE') THEN
+    RAISE EXCEPTION 'upsert_company_lead EXECUTE matrix must be service_role-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.record_lead_customer_lifecycle_event(uuid,text,text,text,text,text,date)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.record_lead_customer_lifecycle_event(uuid,text,text,text,text,text,date)','EXECUTE')
+     OR has_function_privilege('service_role','public.record_lead_customer_lifecycle_event(uuid,text,text,text,text,text,date)','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM lifecycle RPC EXECUTE matrix must be authenticated-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM owner assignment EXECUTE matrix must be authenticated-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM inbound reply EXECUTE matrix must be service_role-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.review_market_pattern(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.review_market_pattern(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.review_market_pattern(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'market pattern review EXECUTE matrix is incorrect';
+  END IF;
+
+  IF has_function_privilege('anon','public.review_saas_opportunity(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.review_saas_opportunity(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.review_saas_opportunity(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'SaaS opportunity review EXECUTE matrix is incorrect';
+  END IF;
+
+  IF has_function_privilege('anon','public.list_crm_assignable_users()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.list_crm_assignable_users()','EXECUTE')
+     OR has_function_privilege('service_role','public.list_crm_assignable_users()','EXECUTE') THEN
+    RAISE EXCEPTION 'CRM assignable-user directory EXECUTE matrix must be authenticated-only';
+  END IF;
+
+  IF has_function_privilege('anon','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.record_lead_email_contact_permission(uuid,text,text,text,text,text,timestamp with time zone)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.record_lead_email_contact_permission(uuid,text,text,text,text,text,timestamp with time zone)','EXECUTE')
+     OR has_function_privilege('service_role','public.record_lead_email_contact_permission(uuid,text,text,text,text,text,timestamp with time zone)','EXECUTE')
+     OR has_function_privilege('anon','public.suppress_lead_email_recipient(text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.suppress_lead_email_recipient(text,text,text,text)','EXECUTE')
+     OR has_function_privilege('service_role','public.suppress_lead_email_recipient(text,text,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.evaluate_lead_email_send_eligibility(uuid)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.evaluate_lead_email_send_eligibility(uuid)','EXECUTE')
+     OR has_function_privilege('service_role','public.evaluate_lead_email_send_eligibility(uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
+  END IF;
+
+  IF has_function_privilege('anon','public.company_research_worker_control_state()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.company_research_worker_control_state()','EXECUTE')
+     OR has_function_privilege('anon','public.company_research_worker_set_paused(boolean,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.company_research_worker_set_paused(boolean,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'company research worker-control RPC EXECUTE matrix is incorrect';
+  END IF;
+
   RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15 policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;
