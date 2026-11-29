@@ -165,4 +165,100 @@ END
 $snapshot_service_role$;
 RESET ROLE;
 
+-- Complete CRUD matrix for the snapshot relation. This is executed under
+-- actual PostgreSQL roles, not only inferred from JWT claims or catalog grants.
+DO $snapshot_crud_acl$
+BEGIN
+  IF has_table_privilege('anon','public.company_research_snapshots','SELECT')
+     OR has_table_privilege('anon','public.company_research_snapshots','INSERT')
+     OR has_table_privilege('anon','public.company_research_snapshots','UPDATE')
+     OR has_table_privilege('anon','public.company_research_snapshots','DELETE') THEN
+    RAISE EXCEPTION 'anon must have no snapshot table privileges';
+  END IF;
+  IF NOT has_table_privilege('authenticated','public.company_research_snapshots','SELECT')
+     OR has_table_privilege('authenticated','public.company_research_snapshots','INSERT')
+     OR has_table_privilege('authenticated','public.company_research_snapshots','UPDATE')
+     OR has_table_privilege('authenticated','public.company_research_snapshots','DELETE') THEN
+    RAISE EXCEPTION 'authenticated snapshot grants must be SELECT-only';
+  END IF;
+  IF NOT has_table_privilege('service_role','public.company_research_snapshots','SELECT')
+     OR NOT has_table_privilege('service_role','public.company_research_snapshots','INSERT')
+     OR has_table_privilege('service_role','public.company_research_snapshots','UPDATE')
+     OR has_table_privilege('service_role','public.company_research_snapshots','DELETE') THEN
+    RAISE EXCEPTION 'service_role snapshot grants must be SELECT/INSERT-only';
+  END IF;
+END
+$snapshot_crud_acl$;
+
+-- Verify actual UPDATE and DELETE attempts are rejected for every app role.
+SET LOCAL ROLE authenticated;
+DO $snapshot_authenticated_crud_denied$
+DECLARE
+  app_role text;
+  claims jsonb;
+  denied boolean;
+BEGIN
+  FOREACH app_role IN ARRAY ARRAY['reader','operator','admin'] LOOP
+    claims := jsonb_build_object(
+      'sub','10000000-0000-0000-0000-000000000003',
+      'role','authenticated',
+      'app_metadata',jsonb_build_object('role',app_role)
+    );
+    PERFORM set_config('request.jwt.claims',claims::text,true);
+
+    denied := false;
+    BEGIN
+      UPDATE public.company_research_snapshots
+         SET dossier='{"tampered":true}'::jsonb
+       WHERE company_domain='snapshot-test.invalid';
+    EXCEPTION WHEN insufficient_privilege THEN
+      denied := true;
+    END;
+    IF NOT denied THEN
+      RAISE EXCEPTION '% unexpectedly updated a snapshot', app_role;
+    END IF;
+
+    denied := false;
+    BEGIN
+      DELETE FROM public.company_research_snapshots
+       WHERE company_domain='snapshot-test.invalid';
+    EXCEPTION WHEN insufficient_privilege THEN
+      denied := true;
+    END;
+    IF NOT denied THEN
+      RAISE EXCEPTION '% unexpectedly deleted a snapshot', app_role;
+    END IF;
+  END LOOP;
+END
+$snapshot_authenticated_crud_denied$;
+RESET ROLE;
+
+-- service_role is backend-only and may append, but may not mutate history.
+SET LOCAL ROLE service_role;
+DO $snapshot_service_mutation_denied$
+DECLARE
+  denied boolean;
+BEGIN
+  denied := false;
+  BEGIN
+    UPDATE public.company_research_snapshots
+       SET dossier='{"tampered":true}'::jsonb
+     WHERE company_domain='snapshot-test.invalid';
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'service_role unexpectedly updated a snapshot'; END IF;
+
+  denied := false;
+  BEGIN
+    DELETE FROM public.company_research_snapshots
+     WHERE company_domain='snapshot-test.invalid';
+  EXCEPTION WHEN insufficient_privilege THEN
+    denied := true;
+  END;
+  IF NOT denied THEN RAISE EXCEPTION 'service_role unexpectedly deleted a snapshot'; END IF;
+END
+$snapshot_service_mutation_denied$;
+RESET ROLE;
+
 ROLLBACK;
