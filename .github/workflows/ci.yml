@@ -701,7 +701,7 @@ jobs:
             echo "pgTAP reported failed lead-email authorization assertions."
             exit 1
           fi
-          grep -q '1..17' <<< "$email_authz_output"
+          grep -q '1..18' <<< "$email_authz_output"
           # Add the human-controlled CRM lifecycle and interaction history.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127210000_lead_customer_lifecycle.sql
           crm_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/lead_customer_lifecycle.test.sql)"
