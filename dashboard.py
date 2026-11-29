@@ -130,7 +130,9 @@ st.markdown(
 
     [data-testid="stSidebar"] {
         background:var(--jarvis-sidebar) !important; border-right:1px solid #142b49 !important;
-        min-width:274px !important; width:274px !important;
+    }
+    @media(min-width:761px) {
+        [data-testid="stSidebar"] { min-width:274px !important; width:274px !important; }
     }
     [data-testid="stSidebar"] > div:first-child { background:var(--jarvis-sidebar) !important; padding:22px 18px 24px !important; }
     .jarvis-sidebar-brand { text-align:center; padding:14px 0 24px; border-bottom:1px solid #18304d; margin-bottom:20px; }
@@ -210,7 +212,7 @@ st.markdown(
     [data-testid="stChatInput"] button { color:#5ecaff !important; }
     div[data-testid="stTextInput"] input { min-height:3.1rem; font-size:1.05rem !important; background:#111e35 !important; border:1px solid #2474bb !important; border-radius:12px !important; }
     div.stButton > button,div[data-testid="stFormSubmitButton"] > button { min-height:2.9rem; border-radius:12px !important; font-weight:700 !important; border:1px solid #2474bb !important; }
-    .jarvis-eyebrow { color:#8fcfff; font-size:.82rem; font-weight:800; letter-spacing:.08em; line-height:1.5; margin-bottom:.65rem; }
+    .jarvis-eyebrow { color:#8fcfff; font-size:.875rem; font-weight:800; letter-spacing:.075em; line-height:1.55; margin:1.25rem 0 .75rem; }
 
     @media(max-width:1100px) {
         .block-container { padding-left:20px !important; padding-right:20px !important; }
@@ -228,20 +230,8 @@ st.markdown(
         .jarvis-kpi-value { font-size:1.7rem; }
     }
     @media(max-width:760px) {
-        /* Start with the navigation collapsed on narrow devices. If opened,
-           it overlays the workspace instead of shrinking or clipping chat. */
-        [data-testid="stSidebar"][aria-expanded="false"] {
-            min-width:0 !important; width:0 !important; max-width:0 !important;
-        }
-        [data-testid="stSidebar"][aria-expanded="true"] {
-            position:fixed !important; inset:0 auto 0 0 !important;
-            z-index:1000 !important; width:min(274px,84vw) !important;
-            min-width:min(274px,84vw) !important; max-width:84vw !important;
-            height:100vh !important; height:100dvh !important;
-        }
-        [data-testid="stSidebar"][aria-expanded="true"] > div:first-child {
-            height:100vh !important; height:100dvh !important; overflow-y:auto !important;
-        }
+        /* Let Streamlit own the mobile collapsed/overlay state. Its sidebar
+           DOM does not expose aria-expanded consistently across browsers. */
         [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
         .block-container { padding:24px 15px 6.5rem !important; }
         .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
@@ -251,7 +241,7 @@ st.markdown(
         .jarvis-welcome { padding:clamp(5.5rem,14vh,8rem) 0 10px !important; position:relative; z-index:1; }
         .jarvis-prompts { gap:8px; margin:20px auto 28px; }
         .jarvis-prompt { min-height:46px; padding:0 13px; font-size:.82rem; }
-        .jarvis-eyebrow { font-size:.82rem !important; letter-spacing:.06em !important; line-height:1.5 !important; text-align:center; display:block; max-width:100%; overflow-wrap:anywhere; }
+        .jarvis-eyebrow { font-size:.875rem !important; letter-spacing:.045em !important; line-height:1.55 !important; text-align:center; display:block; max-width:100%; overflow-wrap:anywhere; margin-top:1.25rem !important; }
         [data-testid="stBottom"] { padding:.7rem 12px 1rem !important; }
         [data-testid="stChatMessage"] { padding:.9rem 1rem !important; }
     }
