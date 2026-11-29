@@ -67,7 +67,7 @@ A main merge utáni hibás screenshot artifact:
 | JARVIS-P0-001 | P0 | Mobil chat oldalon az oldalsáv kezdeti megjelenése / keskeny viewporton tartalomfedés | JAVÍTANDÓ | #4290 screenshotok kézi vizuális review: chat-mobile oldalsáv 390px-en mindhárom böngészőben nyitva; 320px-en WebKitben nyitva, Chromium/Firefoxban zárva. A 320/390px login és dashboard képek alapvetően rendben; a login dekoratív felső tagline részben a toolbar alá szorul. |
 | JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | KÉSZ | Main HEAD `507d390c5592c8d2dc600dcd7e38b3de4bd521ae`, JARVIS CI #4290 success; 1372 passed, 3 skipped, coverage 83,29%; PostgreSQL jobok sikeresek |
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
-| JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Teljes public+private backup/restore roundtrip sikeres; migrációs sorrend és app rollback dokumentálva |
+| JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Runbook draft elkészült: docs/JARVIS_RELEASE_ROLLBACK_RUNBOOK.md. Read-only ledger snapshot 26 bejegyzést mutatott, a repo 39 migrációt tartalmaz; több version/name eltérés és 16 repo-only fájl egyeztetendő. Nincs igazolt JARVIS app host; production rollout továbbra is NO-GO. |
 | JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
 | JARVIS-P0-006 | P0 | Titkosított backup restore: public/private/extension függőségek és RLS-jogosultságok | KÉSZ | PR #37 merge-ölve; main CI #4290 backup-restore-integráció success; production encrypted backup #45 és izolált PostgreSQL 17 restore minden lépése success |
 | JARVIS-P1-001 | P1 | Opportunity Discovery teljes adatútjának validálása | ELLENŐRIZENDŐ | Research snapshot → pain hypothesis → pattern → candidate teljes E2E igazolva |
@@ -134,6 +134,7 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - [Implementation status and roadmap](20261128_IMPLEMENTATION_STATUS_AND_ROADMAP.md)
 - [Capability gap report](JARVIS_CAPABILITY_GAP_REPORT.md)
 - [Opportunity Engine](OPPORTUNITY_ENGINE.md)
+- [Production release és rollback runbook](JARVIS_RELEASE_ROLLBACK_RUNBOOK.md)
 
 
 ## 8. 2026-11-29 – PR #35 merge és mobil UI ellenőrzés
@@ -269,3 +270,19 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 
 **Állapot:** screenshot review kész; P0-001 hibát találtunk, ezért a feladat JAVÍTANDÓ és nem lezárt. A következő lépés a mobil chat oldalsáv kezdeti állapotának és a login tagline pozíciójának célzott javítása, majd új CI screenshot review.
 
+
+
+## 15. P0-004 – production release és rollback runbook előkészítése (2026-11-29)
+
+- Új dokumentum: [JARVIS_RELEASE_ROLLBACK_RUNBOOK.md](JARVIS_RELEASE_ROLLBACK_RUNBOOK.md).
+- Runbook ID: JARVIS-P0-004-RUNBOOK-001.
+- Read-only Supabase ellenőrzés: project Jarvis / kiutreccucbegskxowek, PostgreSQL 17.11, ACTIVE_HEALTHY.
+- A production migration ledger 26 bejegyzést adott; a main repository supabase/migrations könyvtára 39 SQL migrációs fájlt tartalmaz.
+- A ledgerben több olyan bejegyzés van, amelynek neve repository migrációra utal, de a ledger version eltér a fájl timestampjétől. A ledgerben egy authenticated_company_research_snapshot_read nevű bejegyzéshez nincs azonos nevű fájl a jelenlegi repositoryban.
+- A runbook név szerinti és verzió szerinti drift táblázatot, a nem egyeztetett repository migrációk listáját, előzetes függőségi sorrendet, read-only reconciliation kapukat, PostgreSQL 17 CI bizonyítási kaput, release előtti encrypted backup gate-et, deploy/health checket, app rollback és DB restore incidens eljárást, valamint GO/NO-GO táblát tartalmaz.
+- A Supabase migration list és repository file inventory olvasásán kívül production DB művelet nem történt. Nem futott DDL/DML, migration repair, GRANT/REVOKE, Auth/RLS változtatás vagy deploy.
+- A korábbi production encrypted backup #45 izolált PostgreSQL 17 restore-ja sikeres, de minden tényleges release előtt új, release SHA-hoz kötött backup/restore futás szükséges.
+- A migrációs függőségi táblázat előzetes, SQL-forrás review és teljes CI replay által még validálandó. A privilege-lock migrációk csak RPC-kompatibilis app deploy és smoke után jöhetnek szóba.
+- A JARVIS app production host jelenleg nincs igazolva; ezért deploy/health gate blokkolt.
+- **P0-004 továbbra is BLOKKOLT / runbook DRAFT.** A dokumentáció elkészült, de a drift teljes egyeztetése, független SQL review, migrációspecifikus expand/contract terv, app host és release GO döntés hiányzik.
+- Következő lépés: a 39 repository migráció és 26 production ledger rekord géppel ellenőrzött, fájlonkénti SQL-hash/postcondition egyeztetése read-only módban; ezután a hiányzó dependency bizonyítékok pótlása izolált PostgreSQL 17 CI-ben. Production módosítás továbbra sincs engedélyezve.
