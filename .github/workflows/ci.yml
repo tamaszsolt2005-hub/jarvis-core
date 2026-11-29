@@ -696,7 +696,7 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127170000_lead_email_drafting_and_feedback.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127180000_lead_email_contact_permissions_and_queue.sql
           email_authz_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/lead_email_authz.test.sql)"
-          printf '%s\\n' "$email_authz_output"
+          printf '%s\n' "$email_authz_output"
           if grep -q '^not ok ' <<< "$email_authz_output"; then
             echo "pgTAP reported failed lead-email authorization assertions."
             exit 1
