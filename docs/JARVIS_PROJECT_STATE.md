@@ -4,7 +4,7 @@
 >
 > Utolsó dokumentációs frissítés: 2026-11-29  
 > Aktuális munkareferencia: `fix/backup-extensions-schema-restore`  
-> Aktuális PR: pgcrypto/extensions restore-fix – új PR létrehozás alatt  
+> Aktuális PR: [#37](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/37) – pgcrypto/extensions restore-fix  
 > Utoljára ellenőrzött PR #36 HEAD a dokumentációs commit előtt: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`
 
 ## 1. Állapotkezelési szabályok
@@ -171,7 +171,7 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - A merge utáni titkosított production backup #44 feltöltése, S3/KMS ellenőrzése és manifest hash-validálása sikerült, a PostgreSQL 17 restore azonban `schema "extensions" does not exist` hibával állt le.
 - A production DB read-only vizsgálata megerősítette: a `pgcrypto` és `uuid-ossp` extension az `extensions` sémában van; a public audit hash-chain trigger és verifier az `extensions.digest(...)` függvényt használja. Production oldalon semmilyen változtatás nem történt.
 - Új javító ág: `fix/backup-extensions-schema-restore`, a PR #36 merge utáni main commitból.
-- A local-only restore compatibility most a céladatbázisban létrehozza az `extensions` sémát és telepíti a PostgreSQL 17-ben elérhető `pgcrypto` extensiont oda. Ez kizárólag explicit loopback `local-test` restore esetén fut; távoli sandbox/prod DB-re nem alkalmaz semmilyen extension DDL-t.
+- A local-only restore compatibility most a céladatbázisban létrehozza az `extensions` sémát és telepíti a PostgreSQL 17-ben elérhető `pgcrypto` extensiont oda. A production backup workflow disposable PostgreSQL 17 konténerébe explicit telepíti a `postgresql-contrib-17` csomagot, hogy a kiterjesztés ténylegesen rendelkezésre álljon. Ez kizárólag explicit loopback `local-test` restore esetén fut; távoli sandbox/prod DB-re nem alkalmaz semmilyen extension DDL-t.
 - A backup integration fixture most már valódi `extensions.digest` függőséget tartalmaz, és a visszaállított célban ellenőrzi a SHA-256 digest működését.
 - Unit teszt ellenőrzi, hogy az extension bootstrap kizárólag a local compatibility SQL-ben szerepel.
-- A javítás ellenőrzése CI-ben történik; helyi teszt nem fut. A production backup #44 restore-próbáját csak a CI PostgreSQL 17 roundtrip zöld eredménye után szabad újrafuttatni.
+- PR #37: `fix/backup-extensions-schema-restore`; a workflow, a restore helper és az integration fixture módosításai elkészültek. A PR CI ellenőrzése folyamatban van; helyi teszt nem fut. A production backup #44 restore-próbáját csak a CI PostgreSQL 17 roundtrip zöld eredménye után szabad újrafuttatni.
