@@ -419,3 +419,20 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Aktuális CI státusz:** az új munkabranche módosításai után a teljes JARVIS CI, CodeQL, dependency audit és új coverage artifact még futtatandó/ellenőrizendő. A 40 migration CI replay csak a legfrissebb HEAD zöld eredménye után tekinthető igazoltnak.
 - **Release döntés:** NO-GO. A 16 repo-only migráció productionbe alkalmazása nincs jóváhagyva; a release-napi backup/restore, független SQL review, JARVIS host, production browser smoke és külön GO döntés továbbra is szükséges.
 - **Műveleti határ:** minden módosítás GitHub munkabranchen történt. Production Supabase-en csak SELECT/log read történt; nincs production DDL/DML, migration repair, GRANT/REVOKE vagy deploy. Nincs helyi teszt, worker/scheduler indítás, e-mailküldés vagy adat törlés. PR #38 továbbra sincs merge-ölve.
+
+
+## 23. 2026-11-29 – P0-001/P0-004 CI újraellenőrzés és elfogadási korlátok
+
+- **Aktuális munkabranche HEAD:** `ab799bfdc9f9a54767388673c74f4fe58f01eb68`; PR #39 OPEN, DRAFT, mergeable, base: `audit/p0-007-auth-matrix-clean-bootstrap` @ `e5b8bb65285e549f8d19b1f2f9edf47a9a255092`. PR #38 továbbra is OPEN és UNMERGED; egyik PR sem lett merge-ölve.
+- **Legfrissebb teljes JARVIS CI:** #4357, run `46297374839`, HEAD `ab799bfd...`, SUCCESS. A `test`, `backup-restore-integration` és `company-research-postgres-integration` job mind SUCCESS. A test jobban 1 372 passed, 3 skipped; Playwright Chromium/Firefox/WebKit futott.
+- **CodeQL:** #758, run `46297370023`, HEAD `ab799bfd...`, SUCCESS.
+- **Dependency audit:** #755, run `46297370032`, HEAD `ab799bfd...`, SUCCESS.
+- **Coverage:** artifact `jarvis-coverage-report`, ID `15324412820`; a CI log közvetlenül rögzíti a `coverage.xml` generálást, 8 606 összes sort, 83,29% line coverage értéket és a 82,0%-os küszöb teljesülését. Ez a legfrissebb `ab799bfd...` HEAD-re vonatkozik.
+- **P0-004 izolált migrációs replay:** a `backup-restore-integration` job SUCCESS a `7bb389c` által hozzáadott teljes production-shape migration replay és katalogus postcondition ellenőrzésekkel. Production DDL/DML vagy migration repair nem történt.
+- **P0-004 forenzikus dokumentáció:** a 13 ledger version/name eltérés eredete, a production-only snapshot-read SQL forrása és a 16 repo-only migráció precondition/postcondition/rollback mátrixa a runbookban dokumentált. A runbook továbbra is DRAFT, mert nincs igazolt JARVIS production host és nincs release-napi backup/restore + deploy + rollback validáció.
+- **P0-001 login tagline:** a Playwright teszt 390px és 320px nézetben mindhárom böngésző alatt ellenőrzi a minimum 12px betűméretet, viewporton belüliséget és a JARVIS címmel való ütközés hiányát; a teljes CI SUCCESS.
+- **P0-001 mobil sidebar:** a korábbi sidebar assertion azért bukott, mert a Streamlit `[data-testid="stSidebar"]` elemén a `aria-expanded` attribútum nem létezik (`None`) mindhárom böngészőben. A diagnosztikai commit ezt az assertiont eltávolította; a legfrissebb zöld CI így nem bizonyítja önmagában a sidebar collapsed/overlay viselkedését. A mobil CSS jelenleg `aria-expanded=false/true` attribútumokra céloz, ezért a tényleges Streamlit DOM-állapothoz illesztett, stabil Playwright ellenőrzés és szükség esetén CSS-javítás még szükséges. A P0-001 NEM KÉSZ.
+- **Screenshot artifact:** `jarvis-dashboard-responsive-screenshots`, ID `15324318153`; artifact feltöltése sikeres. Ez CI screenshot, nem production UI smoke.
+- **Production host:** Railway read-only workspace listában csak `VolleyForm` projekt található; JARVIS app/service/URL nincs igazolva. Production UI smoke ezért BLOKKOLT; nem hoztunk létre új vagy fizetős hostot.
+- **Döntés:** CI, CodeQL, dependency audit és coverage zöld ezen a munkabranchen. P0-004 migrációs reconciliation és CI replay előrehaladt, de runbook DRAFT marad. P0-001 sidebar acceptance és production host/smoke nyitott. Release továbbra is NO-GO.
+- **Műveleti határ:** nincs production deploy, DDL/DML, migration repair, GRANT/REVOKE, adatírás/törlés, fizetős staging/hosting, helyi teszt, worker/scheduler indítás vagy e-mailküldés.
