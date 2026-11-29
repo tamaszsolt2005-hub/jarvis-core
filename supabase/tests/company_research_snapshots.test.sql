@@ -28,8 +28,8 @@ BEGIN
     RAISE EXCEPTION 'service_role requires backend-only read and insert access';
   END IF;
 
-  INSERT INTO public.leads (company_name, website)
-  VALUES ('Snapshot test company', 'https://snapshot-test.invalid')
+  INSERT INTO public.leads (id, company_name, website)
+  VALUES ('10000000-0000-0000-0000-000000000004', 'Snapshot test company', 'https://snapshot-test.invalid')
   RETURNING id INTO test_lead_id;
 
   INSERT INTO public.company_research_snapshots (
@@ -95,9 +95,10 @@ BEGIN
     INSERT INTO public.company_research_snapshots (
       snapshot_id, lead_id, company_domain, schema_version, researched_at,
       content_sha256, dossier
-    ) SELECT gen_random_uuid(), id, 'snapshot-test.invalid', 1, now(),
-      repeat('b',64), '{}'::jsonb
-      FROM public.leads WHERE company_name='Snapshot test company';
+    ) VALUES (
+      gen_random_uuid(), '10000000-0000-0000-0000-000000000004',
+      'snapshot-test.invalid', 1, now(), repeat('b',64), '{}'::jsonb
+    );
     RAISE EXCEPTION 'reader unexpectedly inserted a snapshot';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
@@ -149,11 +150,7 @@ RESET ROLE;
 -- service_role is a backend-only BYPASSRLS role and may read/write snapshots.
 SET LOCAL ROLE service_role;
 DO $snapshot_service_role$
-DECLARE
-  target_lead uuid;
 BEGIN
-  SELECT id INTO target_lead FROM public.leads
-   WHERE company_name='Snapshot test company' LIMIT 1;
   IF (SELECT count(*) FROM public.company_research_snapshots) <> 1 THEN
     RAISE EXCEPTION 'service_role must read snapshots';
   END IF;
@@ -161,7 +158,7 @@ BEGIN
     snapshot_id, lead_id, company_domain, schema_version, researched_at,
     content_sha256, dossier
   ) VALUES (
-    gen_random_uuid(), target_lead, 'snapshot-test.invalid', 1, now(),
+    gen_random_uuid(), '10000000-0000-0000-0000-000000000004', 'snapshot-test.invalid', 1, now(),
     repeat('c',64), '{"backend":true}'::jsonb
   );
 END
