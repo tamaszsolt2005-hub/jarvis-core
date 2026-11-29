@@ -386,8 +386,8 @@ def restore_backup(archive_path: Path, target_ref: str, confirmed: bool = False)
         included_schemas = set(manifest.get("included_schemas") or [])
         schema_text = (work / "schema.sql").read_text(encoding="utf-8")
         required_private_helpers = (
-            r"CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+private\\.current_user_id\\s*\\(",
-            r"CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+private\\.current_user_jwt\\s*\\(",
+            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_id\s*\(",
+            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_jwt\s*\(",
         )
         if not {"public", "private"}.issubset(included_schemas) or not all(
             re.search(pattern, schema_text, re.IGNORECASE) for pattern in required_private_helpers
