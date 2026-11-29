@@ -2,7 +2,7 @@ name: JARVIS dependency vulnerability audit
 
 on:
   push:
-    branches: ["main", "docs/pre-feature-readiness-gates", "feature/opportunity-center-readonly"]
+    branches: ["main", "docs/pre-feature-readiness-gates", "feature/opportunity-center-readonly", "audit/p0-007-auth-matrix-clean-bootstrap"]
   pull_request:
     branches: ["main"]
   schedule:
