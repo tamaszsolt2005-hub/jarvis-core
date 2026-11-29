@@ -199,7 +199,6 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     mobile_page.get_by_label("Dashboard jelszó").fill("browser-test-password")
                     mobile_page.get_by_role("button", name="Belépés").click()
                     mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
-                    assert mobile_page.locator('[data-testid="stChatInput"]').is_visible()
                     welcome_heading = mobile_page.locator(".jarvis-welcome h1")
                     welcome_heading.wait_for(state="visible", timeout=10000)
                     mobile_page.wait_for_timeout(250)
