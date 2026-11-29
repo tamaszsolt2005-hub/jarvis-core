@@ -188,6 +188,16 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.screenshot(path=str(screenshot_dir / "chat-desktop.png"), full_page=True)
                 page.set_viewport_size({"width": 390, "height": 844})
                 page.wait_for_timeout(350)
+                # WebKit can retain Streamlit's expanded overlay sidebar after
+                # resizing from desktop. Close it only when it occupies the
+                # mobile viewport, so the content area is measured consistently.
+                sidebar = page.locator('[data-testid="stSidebar"]')
+                sidebar_box = sidebar.bounding_box()
+                if sidebar_box is not None and sidebar_box["width"] > 120:
+                    collapse_sidebar = page.locator('[data-testid="stSidebarCollapseButton"]')
+                    if collapse_sidebar.is_visible():
+                        collapse_sidebar.click()
+                        page.wait_for_timeout(250)
                 # Streamlit scrolls its main content container independently of
                 # window. Reset both scroll roots before measuring the welcome
                 # heading so the assertion checks layout, not a stale chat scroll.
