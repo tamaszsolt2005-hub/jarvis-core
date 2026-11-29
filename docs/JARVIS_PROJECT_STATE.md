@@ -64,10 +64,10 @@ A main merge utáni hibás screenshot artifact:
 
 | Azonosító | Prioritás | Feladat | Állapot | Lezárási feltétel |
 |---|---|---|---|---|
-| JARVIS-P0-001 | P0 | Mobil chat oldalsáv és login tagline olvashatóság | JAVÍTÁS A MUNKABRANCHEN; CI-RE VÁR | `dashboard.py` mobile `auto` sidebar + fixed overlay és olvasható tagline; Playwright 320/390px × Chromium/Firefox/WebKit assertion és screenshot review szükséges. Implementáció: `4265df5`; browser teszt: `a8a3b9f`. |
+| JARVIS-P0-001 | P0 | Mobil chat oldalsáv, login tagline és státusz/profil topbar | JAVÍTÁS A MUNKABRANCHEN; ÚJ CI/SCREENSHOT REVIEW FÜGGŐBEN | Korábbi sidebar open/close és login tesztek megvannak. A 320px képen talált topbar/header takaráshoz mobil felső padding és topbar layout fix készült (`5a2377f`), új 320/390px Playwright láthatósági/viewport assertion (`9f19fbe`); az aktuális CI még nem zárult le. |
 | JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | KÉSZ | Main HEAD `507d390c5592c8d2dc600dcd7e38b3de4bd521ae`, JARVIS CI #4290 success; 1372 passed, 3 skipped, coverage 83,29%; PostgreSQL jobok sikeresek |
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
-| JARVIS-P0-004 | P0 | Release/rollback runbook és migration reconciliation | ELLENŐRIZENDŐ; RELEASE NO-GO | A 13 version/name eltérés és a production-only SQL eredete 2026-11-27 PostgreSQL mgmt-api logokkal bizonyított; a 16 repo-only migráció ismert, még nem telepített feature. Runbook 2.2 + 10. fejezet fájlonkénti pre/post/rollback mátrixszal frissítve. A teljes 40 fájlos CI replay és a host/production smoke még nyitott. |
+| JARVIS-P0-004 | P0 | Release/rollback runbook és migration reconciliation | RÉSZBEN LEZÁRT; PRODUCTION RELEASE NO-GO | A 13 version/name eredet bizonyított; a production-only snapshot-read SQL külön `20261127154043_authenticated_company_research_snapshot_read.sql` forrásfájlba szétválasztva; 16 repo-only feature migráció külön release csomagként dokumentálva. CI lánc 41 fájl/72 hívásra bővítve, új replay CI-re vár. Runbook §16 release/rollback STOP gate-ekkel frissítve; host, független SQL review, release-napi backup és külön GO továbbra is hiányzik. |
 | JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
 | JARVIS-P0-006 | P0 | Titkosított backup restore: public/private/extension függőségek és RLS-jogosultságok | KÉSZ | PR #37 merge-ölve; main CI #4290 backup-restore-integráció success; production encrypted backup #45 és izolált PostgreSQL 17 restore minden lépése success |
 | JARVIS-P1-001 | P1 | Opportunity Discovery teljes adatútjának validálása | ELLENŐRIZENDŐ | Research snapshot → pain hypothesis → pattern → candidate teljes E2E igazolva |
@@ -574,3 +574,31 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Browser artifact review:** screenshot artifact `15333929394`, 36 PNGs across Chromium/Firefox/WebKit. 320px and 390px chat/login/analytics screenshots were reviewed. Chat workspace and composer remain in viewport; the previous lower-left sidebar-status sliver is no longer visible. A small top status/profile strip appears partially occluded in the 320px chat screenshots and remains a narrow P0-001 visual follow-up; this does not invalidate the passing browser test but prevents claiming the mobile UI is fully visually clean. These are CI screenshots, not production UI smoke.
 - **Run links:** [JARVIS CI](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46321730581), [CodeQL](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46321730544), [dependency audit](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46321730520), [commit](https://github.com/tamaszsolt2005-hub/jarvis-core/commit/cc66b42608150d0194a9dca67517e2fbee908cd7).
 - **Status:** P0-007-G automated authorization suite KÉSZ on this HEAD; full release remains NO-GO because production host/UI smoke is intentionally deferred and P0-001 has the noted 320px visual follow-up.
+
+
+## 34. 2026-11-30 – JARVIS-P0-001 / P0-004 célzott javítások és dokumentáció
+
+### P0-001 – mobil topbar/header vizuális javítás
+
+- Az előző 320px-es CI screenshot review a chat felső státusz/profil sávján részleges takarást jelzett; a korábbi sidebar-status sliver javítása ettől függetlenül megmaradt.
+- `dashboard.py`, commit `5a2377f736599c79347ea53aba630c5601986023`: mobilon a fő tartalom felső paddingje 40px-re nőtt, a topbar `position:relative`, magasabb stacking context, wrap és minimum magasságot kapott. A sidebar/navigáció tartalma nem változott.
+- `tests/test_dashboard_browser.py`, commit `9f19fbe0a6c36f268c000f0a8eff4545bd89ea83`: új Playwright acceptance assertion ellenőrzi a topbar és az Aktív/óra/profil elemek láthatóságát, viewport-határait, Streamlit header alatti elhelyezését és a vízszintes overflow hiányát 390px és 320px méreten.
+- A módosított UI teszt friss CI-futása `46323475118` (push) / `46323480666` (PR) a dokumentáláskor még futott/queued; ezért a javítás nem tekinthető CI-vel igazoltnak. A korábbi `46322986872` CI csak a korábbi HEAD-et igazolja: 1372 passed, 3 skipped, 83.29% coverage, backup-restore és Company Research PostgreSQL integráció SUCCESS.
+- A 320/390px screenshotokat az új HEAD CI-jéből ismét review-zni kell. CI screenshot nem production UI smoke.
+
+### P0-004 – migration source reconciliation és release/rollback runbook
+
+- A `20261126140000_company_research_snapshot_history.sql` visszaállt a `424363a` eredeti, production history szerinti alapmigrációra.
+- A production ledger `20261127154043` / `authenticated_company_research_snapshot_read` rekordjának SQL-je külön `supabase/migrations/20261127154043_authenticated_company_research_snapshot_read.sql` fájlban szerepel, a 2026-11-27 15:40:43.106 UTC management API SQL-log alapján. Ez már alkalmazott production SQL történeti reprezentációja; productionben tilos újrafuttatni.
+- A repository migration inventory így 41 fájl: 25 ledgerhez rendelt forrás + 16 ismert repo-only feature migráció. A 13 version/name eltérés végrehajtási eredete korábbi PostgreSQL mgmt-api logokkal bizonyított.
+- `.github/workflows/ci.yml`, commit `2beaab4940be165fcfba3c9b3c442b41ca7539c3`: a read-policy migráció a történeti sorrendben, a CRM lifecycle után fut, kétszer az idempotencia ellenőrzéséhez, majd a snapshot Auth/RLS pgTAP teszt következik. A cél 41 egyedi fájl és 72 `psql --file` hívás.
+- `docs/JARVIS_RELEASE_ROLLBACK_RUNBOOK.md`, commit `c5b184eb3438aff661803b6f034d842eb0fc298e`: §8 gate állapot és §16 részletes STOP feltételek, migrációs forrás-egyeztetés, release backup, app rollback és DB restore határok frissítve.
+- A helyi Supabase CLI nem volt elérhető, a repo clone DNS-hiba miatt meghiúsult; a történeti SQL-fájl pontos ledger-verzióból és management API logból lett rekonstruálva. CLI-alapú fájlgenerálást nem állítunk.
+- A 41/72 migration replay CI még nem igazolt; a korábbi 40/70 replay nem elegendő. A 16 repo-only feature migration továbbra sincs productionben alkalmazva.
+
+### Aktuális korlát és release döntés
+
+- Production DB-n nem történt DDL/DML, migration repair, GRANT/REVOKE vagy adatírás; production deploy és Auth/RLS smoke nem futott.
+- Production host létrehozása továbbra is elhalasztva; nincs JARVIS host/URL, ezért a valós production browser smoke blokkolt.
+- Nincs PR merge: PR #38 és #39 OPEN/DRAFT marad.
+- P0-001 új topbar acceptance és P0-004 41/72 CI replay aktuális HEAD-en még ellenőrizendő. P0-004 repository forenzikus része rendezett, de a teljes release/rollback műveleti gate **NO-GO** marad.
