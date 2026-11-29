@@ -3,8 +3,8 @@
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
 > Utolsó dokumentációs frissítés: 2026-11-29  
-> Aktuális munkareferencia: `fix/backup-private-schema-restore`  
-> Aktuális PR: [#36](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36) – backup restore javítás  
+> Aktuális munkareferencia: `fix/backup-extensions-schema-restore`  
+> Aktuális PR: pgcrypto/extensions restore-fix – új PR létrehozás alatt  
 > Utoljára ellenőrzött PR #36 HEAD a dokumentációs commit előtt: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`
 
 ## 1. Állapotkezelési szabályok
@@ -69,7 +69,7 @@ A main merge utáni hibás screenshot artifact:
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
 | JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Teljes public+private backup/restore roundtrip sikeres; migrációs sorrend és app rollback dokumentálva |
 | JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
-| JARVIS-P0-006 | P0 | Titkosított backup restore: private RLS-segédfüggvények és jogosultságok | ELLENŐRIZENDŐ | PR #36: public+private séma mentése, helper grants visszaállítása, legacy public-only backup korai elutasítása; végső CI és production backup restore #44 zöld |
+| JARVIS-P0-006 | P0 | Titkosított backup restore: public/private/extension függőségek és RLS-jogosultságok | ELLENŐRIZENDŐ | A local restore a public/private sémán túl a production extensions.pgcrypto függőségét is előkészíti; PostgreSQL 17 roundtrip és titkosított production backup #44 zöld |
 | JARVIS-P1-001 | P1 | Opportunity Discovery teljes adatútjának validálása | ELLENŐRIZENDŐ | Research snapshot → pain hypothesis → pattern → candidate teljes E2E igazolva |
 | JARVIS-P1-002 | P1 | CRM ügyfél-életciklus teljes lezárása | ELLENŐRIZENDŐ | Jóváhagyott leadtől ügyfélig tartó státuszok és audit igazolva |
 | JARVIS-P1-003 | P1 | Bejövő e-mail és CRM összekapcsolás | NYITOTT | Bejövő üzenetek biztonságos feldolgozása, hozzárendelése és auditja |
@@ -164,3 +164,14 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - A PR #36 PostgreSQL 17 backup/restore integration job #4259 sikeres volt, és ellenőrzi a két private helper függvényt, az authenticated USAGE/EXECUTE jogokat és az anon tiltását.
 - Legfrissebb PR #36 HEAD: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`; JARVIS CI #4267, CodeQL #723 és dependency audit #722 futás/indítás alatt.
 - Nincs helyi tesztfuttatás; minden ellenőrzés CI-ben történik.
+
+
+## 11. 2026-11-29 – backup restore extensions sémahiba
+
+- A merge utáni titkosított production backup #44 feltöltése, S3/KMS ellenőrzése és manifest hash-validálása sikerült, a PostgreSQL 17 restore azonban `schema "extensions" does not exist` hibával állt le.
+- A production DB read-only vizsgálata megerősítette: a `pgcrypto` és `uuid-ossp` extension az `extensions` sémában van; a public audit hash-chain trigger és verifier az `extensions.digest(...)` függvényt használja. Production oldalon semmilyen változtatás nem történt.
+- Új javító ág: `fix/backup-extensions-schema-restore`, a PR #36 merge utáni main commitból.
+- A local-only restore compatibility most a céladatbázisban létrehozza az `extensions` sémát és telepíti a PostgreSQL 17-ben elérhető `pgcrypto` extensiont oda. Ez kizárólag explicit loopback `local-test` restore esetén fut; távoli sandbox/prod DB-re nem alkalmaz semmilyen extension DDL-t.
+- A backup integration fixture most már valódi `extensions.digest` függőséget tartalmaz, és a visszaállított célban ellenőrzi a SHA-256 digest működését.
+- Unit teszt ellenőrzi, hogy az extension bootstrap kizárólag a local compatibility SQL-ben szerepel.
+- A javítás ellenőrzése CI-ben történik; helyi teszt nem fut. A production backup #44 restore-próbáját csak a CI PostgreSQL 17 roundtrip zöld eredménye után szabad újrafuttatni.
