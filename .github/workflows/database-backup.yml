@@ -176,6 +176,7 @@ jobs:
             if docker exec jarvis-restore-target pg_isready -U postgres; then break; fi
             sleep 2
           done
+          docker exec -u root jarvis-restore-target bash -lc 'apt-get update && apt-get install --yes postgresql-contrib-17'
           docker exec jarvis-restore-target psql -U postgres -v ON_ERROR_STOP=1 \
             -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;"
 
