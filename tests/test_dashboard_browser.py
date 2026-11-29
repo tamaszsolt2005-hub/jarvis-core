@@ -193,24 +193,70 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 # heading so the assertion checks layout, not a stale chat scroll.
                 page.evaluate("""() => {
                     window.scrollTo(0, 0);
-                    const main = document.querySelector('[data-testid="stMain"]');
-                    if (main) main.scrollTo(0, 0);
+                    const roots = [
+                        document.scrollingElement,
+                        document.querySelector('[data-testid="stAppViewContainer"]'),
+                        document.querySelector('[data-testid="stApp"]'),
+                        document.querySelector('[data-testid="stMain"]'),
+                        document.querySelector('[data-testid="stMainBlockContainer"]'),
+                    ];
+                    for (const root of roots) {
+                        if (root) root.scrollTo(0, 0);
+                    }
+                    // Streamlit may move scrolling to a nested overflow container
+                    // during viewport changes; reset every actual scrollable node.
+                    for (const node of document.querySelectorAll('body *')) {
+                        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = 0;
+                    }
                 }""")
                 page.wait_for_function("""() => {
-                    const main = document.querySelector('[data-testid="stMain"]');
-                    return window.scrollY === 0 && (!main || main.scrollTop === 0);
+                    const roots = [
+                        document.scrollingElement,
+                        document.querySelector('[data-testid="stAppViewContainer"]'),
+                        document.querySelector('[data-testid="stApp"]'),
+                        document.querySelector('[data-testid="stMain"]'),
+                        document.querySelector('[data-testid="stMainBlockContainer"]'),
+                    ].filter(Boolean);
+                    return window.scrollY === 0
+                        && roots.every(root => root.scrollTop === 0)
+                        && [...document.querySelectorAll('body *')]
+                            .filter(node => node.scrollHeight > node.clientHeight + 1)
+                            .every(node => node.scrollTop === 0);
                 }""")
                 assert page.locator('[data-testid="stChatInput"]').is_visible()
                 welcome_heading = page.locator(".jarvis-welcome h1")
                 welcome_heading.wait_for(state="visible", timeout=10000)
                 page.evaluate("""() => {
                     window.scrollTo(0, 0);
-                    const main = document.querySelector('[data-testid="stMain"]');
-                    if (main) main.scrollTo(0, 0);
+                    const roots = [
+                        document.scrollingElement,
+                        document.querySelector('[data-testid="stAppViewContainer"]'),
+                        document.querySelector('[data-testid="stApp"]'),
+                        document.querySelector('[data-testid="stMain"]'),
+                        document.querySelector('[data-testid="stMainBlockContainer"]'),
+                    ];
+                    for (const root of roots) {
+                        if (root) root.scrollTo(0, 0);
+                    }
+                    // Streamlit may move scrolling to a nested overflow container
+                    // during viewport changes; reset every actual scrollable node.
+                    for (const node of document.querySelectorAll('body *')) {
+                        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = 0;
+                    }
                 }""")
                 page.wait_for_function("""() => {
-                    const main = document.querySelector('[data-testid="stMain"]');
-                    return window.scrollY === 0 && (!main || main.scrollTop === 0);
+                    const roots = [
+                        document.scrollingElement,
+                        document.querySelector('[data-testid="stAppViewContainer"]'),
+                        document.querySelector('[data-testid="stApp"]'),
+                        document.querySelector('[data-testid="stMain"]'),
+                        document.querySelector('[data-testid="stMainBlockContainer"]'),
+                    ].filter(Boolean);
+                    return window.scrollY === 0
+                        && roots.every(root => root.scrollTop === 0)
+                        && [...document.querySelectorAll('body *')]
+                            .filter(node => node.scrollHeight > node.clientHeight + 1)
+                            .every(node => node.scrollTop === 0);
                 }""")
                 heading_box = welcome_heading.bounding_box()
                 heading_metrics = page.evaluate("""() => {
@@ -223,7 +269,22 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                         innerWidth: window.innerWidth,
                         headingMarginTop: style?.marginTop,
                         welcomePaddingTop: parentStyle?.paddingTop,
-                        documentTop: rect ? rect.top + window.scrollY : null
+                        documentTop: rect ? rect.top + window.scrollY : null,
+                        scrollRoots: [
+                            document.scrollingElement,
+                            document.querySelector('[data-testid="stAppViewContainer"]'),
+                            document.querySelector('[data-testid="stApp"]'),
+                            document.querySelector('[data-testid="stMain"]'),
+                            document.querySelector('[data-testid="stMainBlockContainer"]'),
+                            welcome
+                        ].filter(Boolean).map(node => ({
+                            testid: node.getAttribute('data-testid'),
+                            className: typeof node.className === 'string' ? node.className : '',
+                            scrollTop: node.scrollTop,
+                            scrollHeight: node.scrollHeight,
+                            clientHeight: node.clientHeight,
+                            top: node.getBoundingClientRect().top
+                        }))
                     };
                 }""")
                 page.screenshot(path=str(screenshot_dir / "chat-mobile.png"), full_page=True)
@@ -235,12 +296,35 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.wait_for_function("window.scrollY === 0")
                 page.evaluate("""() => {
                     window.scrollTo(0, 0);
-                    const main = document.querySelector('[data-testid="stMain"]');
-                    if (main) main.scrollTo(0, 0);
+                    const roots = [
+                        document.scrollingElement,
+                        document.querySelector('[data-testid="stAppViewContainer"]'),
+                        document.querySelector('[data-testid="stApp"]'),
+                        document.querySelector('[data-testid="stMain"]'),
+                        document.querySelector('[data-testid="stMainBlockContainer"]'),
+                    ];
+                    for (const root of roots) {
+                        if (root) root.scrollTo(0, 0);
+                    }
+                    // Streamlit may move scrolling to a nested overflow container
+                    // during viewport changes; reset every actual scrollable node.
+                    for (const node of document.querySelectorAll('body *')) {
+                        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = 0;
+                    }
                 }""")
                 page.wait_for_function("""() => {
-                    const main = document.querySelector('[data-testid="stMain"]');
-                    return window.scrollY === 0 && (!main || main.scrollTop === 0);
+                    const roots = [
+                        document.scrollingElement,
+                        document.querySelector('[data-testid="stAppViewContainer"]'),
+                        document.querySelector('[data-testid="stApp"]'),
+                        document.querySelector('[data-testid="stMain"]'),
+                        document.querySelector('[data-testid="stMainBlockContainer"]'),
+                    ].filter(Boolean);
+                    return window.scrollY === 0
+                        && roots.every(root => root.scrollTop === 0)
+                        && [...document.querySelectorAll('body *')]
+                            .filter(node => node.scrollHeight > node.clientHeight + 1)
+                            .every(node => node.scrollTop === 0);
                 }""")
                 small_mobile_box = welcome_heading.bounding_box()
                 page.screenshot(path=str(screenshot_dir / "chat-small-mobile.png"), full_page=True)
