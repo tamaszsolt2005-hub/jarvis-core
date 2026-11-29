@@ -480,3 +480,20 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Auth/RLS:** a 41 pontos shared-workspace mátrix és az 5 pontos service-role mátrix korábbi izolált PostgreSQL CI logja SUCCESS; company-research PostgreSQL integration SUCCESS. CodeQL és dependency audit a `2a3ee83` HEAD-en SUCCESS volt. A teljes CI viszont ezen a HEAD-en FAIL, ezért a release gate nem zöld.
 - **Nyitott:** a `stMainBlockContainer` locator és a valódi mobil sidebar open/close/overlay/no-overflow assertionök csak az `acda236` HEAD sikeres Playwright CI-je után tekinthetők igazoltnak. A mobil UI elfogadás és production smoke továbbra sem lezárt.
 - **Műveleti határ:** kizárólag GitHub munkabranchen tesztkód-módosítás történt. Nincs helyi tesztfuttatás, production DB művelet, live Auth workflow, deploy, PR merge, scheduler/worker indítás, e-mailküldés vagy fizetős staging/hosting. PR #38/#39 OPEN, UNMERGED.
+
+
+
+## 27. 2026-11-29 – P0-001: zöld CI, mobil screenshot review és 320px sidebar maradvány javítása
+
+- **Zöld ellenőrzött HEAD:** `5572e9a22391d29f5c4bba83349ead9db30f62db`.
+- **JARVIS CI:** run `46301616710` SUCCESS; mindhárom job SUCCESS: `test`, `backup-restore-integration`, `company-research-postgres-integration`.
+- **Security:** CodeQL `46301612411` SUCCESS; dependency vulnerability audit `46301612519` SUCCESS.
+- **Coverage artifact:** `15326332209`; a coverage.xml közvetlenül ellenőrizve: 7168/8606 sor, line-rate **83.29%**, meghaladja a 82%-os kaput.
+- **Screenshot artifact:** `15326610813`; 36 kép (Chromium, Firefox, WebKit; login/chat/analytics, desktop és 320/390 px mobil nézetek). A friss mobil chat screenshotok most már elkészültek mindhárom böngészőből; ezeket vizuálisan átnéztük.
+- **Vizuális review eredmény:** a 390px chat nézetek rendben: a chat tartalom teljes szélességben látszik, a fejléc, welcome promptok és chat input nem lógnak ki. A 320px képeken viszont a bezárt sidebar bal alsó sarkánál egy keskeny, lekerekített paneldarab látszott. A login 320px screenshoton a tagline 14px, olvasható, a bejelentkezési mező és gomb a viewporton belül marad.
+- **Újonnan talált P0-001 vizuális hiba:** a `.jarvis-sidebar-status` korábban `position:fixed` volt; mobilon ez a bezárt/off-canvas sidebar transzformációjából kiszabaduló, bal alsó sarokban látható maradványt okozott.
+- **Célzott javítás:** commit `34178fcd51434ecba82075a3479e6f304d21bc88` – kizárólag a `dashboard.py` mobil CSS-e módosult: a sidebar belső wrapper pozicionált konténer lett, a status panel mobilon `position:absolute`-ra váltott. A navigáció tartalma és működése nem változott.
+- **Új CI:** a `34178fc` HEAD-en JARVIS CI `46302106339`, CodeQL `46302106347`, dependency audit `46302106306` elindult; a rögzítéskor még queued/in progress, tehát a CSS javítás még nem tekinthető igazoltnak.
+- **P0-001 döntés:** a `5572e9a` HEAD-en a funkcionális sidebar open/close, 390/320px szélesség/overflow tesztek, login és minden böngészős teszt CI-ben zöld; de a vizuális review egy 320px-es maradványhibát talált, ezért a P0-001 végleges lezárása a `34178fc` HEAD új CI-jének és új screenshot artifactjának ellenőrzéséig nyitott.
+- **Release:** a CI/security/coverage kapuk a `5572e9a` HEAD-en teljesültek, de a teljes release továbbra is NO-GO: az új CSS fix ellenőrzése függőben, production host/UI smoke nincs, PR #38/#39 OPEN/DRAFT és UNMERGED, nincs production deploy vagy migráció.
+- **Műveleti határ:** GitHub munkabranchen célzott UI CSS módosítás; nincs helyi tesztfuttatás, production DB művelet, live Auth workflow, deploy, PR merge, scheduler/worker indítás, e-mailküldés vagy fizetős staging/hosting.
