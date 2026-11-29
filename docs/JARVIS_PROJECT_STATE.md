@@ -315,3 +315,38 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - A 13 eltérő ledger version történeti eredete még nem teljesen bizonyított, és a production-only migráció forrása sincs megtalálva. A CI sikeres, de ez nem pótolja az eredeti production SQL artifactot vagy a teljes Auth/JWT role matrix külön bizonyítékát.
 - Műveleti határ: production kizárólag SELECT/migration-history olvasás és hash számítás; DDL/DML, migration repair, GRANT/REVOKE, deploy és adatírás nem történt. Fizetős staging/DB branch nem jött létre; worker/scheduler nem indult.
 - **JARVIS-P0-007: ELLENŐRIZENDŐ / részben kész. Production migráció: NO-GO.** Következő: a 13 ledger sor eredetének commit/deploy-log bizonyítása, production-only SQL forrás felkutatása, valamint a külön Auth/JWT role matrix és a teljes 40-fájl clean bootstrap kérdésének lezárása.
+
+
+## 18. 2026-11-29 – P0-007 folytatás, CI lezárás és hátralévő munka összesítő
+
+- Ellenőrzött main HEAD: `3e8dab3bd84bb8a5cd992d9b23ea6f1f504d68ce` (`docs: record P0-007 isolated migration replay evidence`).
+- JARVIS CI #4299 (run `46289703358`): **SUCCESS** ezen a HEAD-en. Mindhárom job sikeres: `test`, `company-research-postgres-integration`, `backup-restore-integration`. A test jobban a unit/AppTest/browser tesztlépés és a coverage artifact feltöltése sikeres. A backup-restore job migrációs drift/legacy adat pgTAP teszteket, audit/RBAC catalog postconditionöket és titkosított backup/restore roundtripet is sikeresen végrehajtott.
+- CodeQL #743 (run `46289703374`): **SUCCESS** ugyanazon a HEAD-en.
+- Dependency audit #742 (run `46289703385`): **SUCCESS** ugyanazon a HEAD-en.
+- A korábbi `b19c67e` commiton futó #4298/#742/#741 ellenőrzések cancelled státuszúak; a jelenlegi minősítés kizárólag a fenti, `3e8dab3` HEAD-hez kötött zöld futásokon alapul.
+- A CI #4299 coverage artifactja elérhető (`jarvis-coverage-report`), de az auditkörben a százalékos érték külön nem lett kiolvasva. Emiatt a korábbi 83,29%-os értéket nem szabad automatikusan erre a HEAD-re átörökíteni; a 82%-os release-küszöb számszerű teljesülését az artifactból kell rögzíteni.
+- A P0-007 tartalmi korlátai változatlanok: a 13 eltérő ledger-verzió pontos eredete nincs mind a 13 sorra bizonyítva; a `authenticated_company_research_snapshot_read` eredeti SQL-forrása nem került elő; a teljes Auth/JWT/RLS role-mátrix még nem teljes; a CI nem 40 fájlos, üres Supabase clean bootstrap, hanem célzott migrációs replay production-shape fixture-rel.
+- A production DB-n továbbra sem történt DDL/DML, migration repair, GRANT/REVOKE, deploy vagy adatírás. A P0-007 audit kizárólag read-only production vizsgálat és izolált CI ellenőrzés marad.
+
+### Hátralévő feladatok – végrehajtási sorrend
+
+| Sorrend / azonosító | Prioritás | Mi hiányzik még | Lezárási bizonyíték |
+|---|---|---|---|
+| 1. JARVIS-P0-007-A | P0 | A 13 eltérő ledger version eredetének soronkénti bizonyítása | GitHub commit/file history + eredeti deploy/migration artifact vagy hiteles futtatási napló minden érintett rekordhoz; ha nincs meg, dokumentáltan ismeretlen eredet |
+| 2. JARVIS-P0-007-B | P0 | `authenticated_company_research_snapshot_read` eredeti SQL-forrásának felkutatása | Eredeti SQL artifact/commit/deploy log és a production objektumokkal való read-only egyeztetés; forrás hiányában explicit unresolved kockázat |
+| 3. JARVIS-P0-007-C | P0 | Auth/JWT/RLS teljes role-mátrix | Izolált PostgreSQL 17 CI-ben anon/reader/operator/admin/service_role mátrix; táblánkénti SELECT/INSERT/UPDATE/DELETE, RPC EXECUTE, JWT app_metadata vs user_metadata, RLS policy és SECURITY DEFINER vizsgálat; pgTAP bizonyíték |
+| 4. JARVIS-P0-007-D | P0 | 40 migrációs fájl clean bootstrap kérdésének lezárása | Vagy izolált, ingyenes CI job teljes Supabase-kompatibilis üres adatbázis bootstrapra és minden migráció/postcondition futtatására, worker/scheduler nélkül; vagy írásos, technikai okokkal alátámasztott elfogadott korlát. Paid staging nem opció |
+| 5. JARVIS-P0-004 | P0 | Migrációs release sorrend és runbook véglegesítése | Fájlonkénti precondition/postcondition, expand/contract és rollback/forward-fix terv, backup gate, app compatibility és smoke gate; minden ismeretlen production drift lezárása vagy kifejezett elfogadása |
+| 6. JARVIS-P0-001 | P0 | Mobil chat oldalsáv és login tagline javítása | 320/390px × Chromium/Firefox/WebKit friss screenshotok, vizuális review, determinisztikus mobil sidebar kezdeti állapot; a navigáció tartalma nem módosítható |
+| 7. JARVIS-P0-004-HOST | P0 | Production app host és valós UI smoke lehetőség | Meglévő ingyenes host igazolása és kontrollált smoke; ha nincs, dokumentált release blocker/elfogadott korlát. Fizetős hostot ne hozzunk létre |
+| 8. RELEASE-GATE | P0 | Végső release döntés | Legfrissebb HEAD-en minden CI success, coverage legalább 82% számszerűen igazolva, CodeQL/dependency audit success, P0 UI screenshot review, runbook, backup/restore és elérhető production smoke; külön jóváhagyott migrációs/deploy terv |
+| 9. JARVIS-P1-001/002 | P1 | Opportunity Discovery és CRM teljes üzleti E2E | Provider nélküli fixture tesztek: snapshot→pain→pattern→candidate→human review; lead→owner→follow-up→inbound reply→human outcome. E-mailt nem küldünk |
+| 10. JARVIS-P1-003/004/005 | P1 | Inbound e-mail, ajánlat/pilot/bevétel, WTP validáció | Biztonságos inbound feldolgozás és audit; üzleti státuszriport; tényleges interjú/pilot és fizetési hajlandóság bizonyíték |
+| 11. JARVIS-P2-001/003/004 | P2 | Provider hard cost cap, monitoring/riasztás, research quality mérés | Költségkeret és provider oldali limit, usage/latency/worker monitoring, minőségi metrikák; ezek előtt scheduler nem aktiválható |
+
+### Aktuális döntés
+
+- **CI/security gate:** a `3e8dab3` HEAD-en zöld (JARVIS CI #4299, CodeQL #743, dependency audit #742).
+- **Release:** továbbra is **NEM KIADÁSRA KÉSZ**; a coverage százalék, P0-001, P0-004/runbook és production UI smoke még nem teljesen igazolt.
+- **Production migráció:** **NO-GO**. A migration history eltérések és a production-only migráció eredete tisztázatlan; nincs migrációs alkalmazás, repair vagy deploy.
+- **Változatlan korlátok:** nincs fizetős staging/DB branch/hosting, nincs adat törlés vagy e-mailküldés, nincs sidebar/navigation tartalmi módosítás, nincs Gemini worker/scheduler indítás, nincs helyi tesztfuttatás.
