@@ -350,3 +350,39 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Release:** továbbra is **NEM KIADÁSRA KÉSZ**; a coverage százalék, P0-001, P0-004/runbook és production UI smoke még nem teljesen igazolt.
 - **Production migráció:** **NO-GO**. A migration history eltérések és a production-only migráció eredete tisztázatlan; nincs migrációs alkalmazás, repair vagy deploy.
 - **Változatlan korlátok:** nincs fizetős staging/DB branch/hosting, nincs adat törlés vagy e-mailküldés, nincs sidebar/navigation tartalmi módosítás, nincs Gemini worker/scheduler indítás, nincs helyi tesztfuttatás.
+
+
+## 19. 2026-11-29 – P0-007-B/C/D forrás- és Auth/RLS vizsgálat
+
+### P0-007-B – `authenticated_company_research_snapshot_read` eredete
+
+- A production migration ledger read-only lekérdezése megerősítette a két külön rekordot:
+  - `20261127153912 / 20261126140000_company_research_snapshot_history`
+  - `20261127154043 / authenticated_company_research_snapshot_read`
+- A GitHub fájlelőzmény szerint a `20261126140000_company_research_snapshot_history.sql` fájlt a `dff005f7579d29d95a3573852d4d072227d2937a` commit adta hozzá 2026-11-26 13:34:59Z időpontban. Az eredeti fájl létrehozó diffje táblát, indexeket, RLS bekapcsolást és service_role SELECT/INSERT grantet tartalmazott; **nem tartalmazta** az authenticated SELECT grantet és a shared-read policyt.
+- A jelenlegi repositoryban ugyanez a későbbi policy az eredeti migrációs fájlban szerepel, de a külön nevű production ledger rekordhoz tartozó eredeti SQL artifact/commit/deploy napló nem található. A GitHub kódkeresés nem adott külön SQL-fájlt vagy azonos nevű commitot.
+- A production katalógus read-only lekérdezése alapján a tényleges policy:
+  `FOR SELECT TO authenticated USING ((SELECT private.current_user_jwt() -> 'app_metadata' ->> 'role') IN ('admin','operator','reader'))`.
+  A táblán authenticated SELECT, service_role SELECT/INSERT grant van; anon nem kapott hozzáférést. A service_role production role BYPASSRLS attribútuma true.
+- **Minősítés: ELLENŐRIZENDŐ / eredeti artifact nem bizonyított.** A repository migrációja a policy jelenlegi logikai forrása/egyezése, de nem bizonyítja a 2026-11-27-i külön ledger rekordban ténylegesen lefuttatott SQL byte-szintű eredetét. A ledger nem őriz SQL tartalmat vagy hash-t. Production oldalon nem történt írás vagy jogosultságváltoztatás.
+
+### P0-007-C – Auth/JWT/RLS role-mátrix
+
+- A meglévő `shared_workspace_role_access.test.sql` 36 pgTAP állítása a shared-workspace reader/operator/admin viselkedését, anon tiltását és a `user_metadata.role` hamisítás elutasítását ellenőrzi; a `catalog_postconditions.test.sql` ACL/RLS/function postconditionöket ellenőriz.
+- Kiegészítés készült a `company_research_snapshots.test.sql` tesztben: anon közvetlen SELECT tiltás; authenticated reader/operator/admin olvasás; `user_metadata.role=admin` hamisítás elutasítása; authenticated snapshot INSERT tiltása; service_role backend SELECT/INSERT ellenőrzése. A teszt ugyanabban az izolált PostgreSQL 17 CI jobban fut, amely a snapshot/worker migrációkat futtatja.
+- A production read-only katalógusvizsgálat megerősítette a snapshot policy `app_metadata.role` használatát és a service_role BYPASSRLS attribútumát. Ez nem helyettesíti a CI szerepkörös futtatási bizonyítékot.
+- **Minősítés: ELLENŐRZENDŐ a PR CI lefutásáig.** A teljes repository-wide mátrix továbbra sem minden egyes public táblára és RPC-re szerepkörönkénti adatművelet-próba; a catalog ACL/postcondition és célzott pgTAP tesztek együtt fedik le a jelenlegi kritikus határokat. A hiányzó táblákra/funkciókra vonatkozó tesztet nem szabad production készültségnek tekinteni.
+
+### P0-007-D – 40 migrációs clean bootstrap döntés
+
+- A repository jelenleg nem tartalmaz `supabase/config.toml` fájlt, ezért a Supabase CLI szabványos, teljes helyi Supabase stack bootstrapja a repository jelenlegi konfigurációjával nem futtatható.
+- A JARVIS CI két külön PostgreSQL 17 útvonalat használ: (1) célzott snapshot/worker migrációk minimális lead/Auth helper fixture-rel; (2) audit/backup integráció production-shape fixture-rel, amely a migrációkat függőségi sorrendben és postconditionökkel futtatja. Ez nem azonos a 40 SQL-fájl üres Supabase projektből történő clean bootstrapjával.
+- A 40 fájl között vannak legacy alaptáblákra, meglévő Auth/role helper-ekre, extensionökre, előzetes adatállapotra és migrációs függőségekre épülő migrációk. A mostani workflow fixture-jei nem állítják elő az összes Supabase által kezelt Auth/Storage/platform objektumot, és nem bizonyítják a teljes lánc nulláról való alkalmazhatóságát.
+- **Döntés: ELFOGADOTT TECHNIKAI KORLÁT (ideiglenes).** Nem állítunk be paid staginget, nem futtatunk migrációt productionben, és nem nevezünk clean bootstrapnak egy részleges replayt. A teljes bootstrap csak akkor nyitható újra, ha ingyenes CI-ben a hiányzó Supabase platform fixture/config és a 40 migráció determinisztikus precondition lánca reprodukálható. Addig a két izolált PostgreSQL 17 integrációs útvonal a dokumentált ellenőrzési szint.
+
+### CI és végrehajtási állapot
+
+- A változtatások külön ágon készülnek: `audit/p0-007-auth-matrix-clean-bootstrap`.
+- Kiinduló main HEAD: `f45e242561055d2f6320e208eef2be486e8573f2`.
+- A kiinduló JARVIS CI #4300 run `46290925655` PostgreSQL snapshot/worker és backup/restore jobjai SUCCESS állapotban befejeződtek; a fő tesztjob akkor még futott. A CodeQL #743 és dependency audit #743 ezen a HEAD-en SUCCESS.
+- A jelen ágon bővített snapshot role tesztek CI-bizonyítéka PR futás után rögzítendő. Production migráció továbbra is NO-GO.
