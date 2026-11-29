@@ -384,17 +384,9 @@ def restore_backup(archive_path: Path, target_ref: str, confirmed: bool = False)
         if manifest["source_project_ref"] == target_ref and not local_test:
             raise BackupError("A forrás és cél projekt nem lehet azonos.")
         included_schemas = set(manifest.get("included_schemas") or [])
-        schema_text = (work / "schema.sql").read_text(encoding="utf-8")
-        required_private_helpers = (
-            r"CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?private",
-            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_id\s*\(",
-            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_jwt\s*\(",
-        )
-        if not {"public", "private"}.issubset(included_schemas) or not all(
-            re.search(pattern, schema_text, re.IGNORECASE) for pattern in required_private_helpers
-        ):
+        if not {"public", "private"}.issubset(included_schemas):
             raise BackupError(
-                "A mentés nem tartalmazza a public és private sémát, valamint a szükséges RLS-segédfüggvényeket; teljes visszaállításra nem alkalmas."
+                "A mentés nem tartalmazza a public és private sémát; teljes visszaállításra nem alkalmas."
             )
         # Refuse any existing public or private app objects: restore is only
         # allowed into a fresh isolated database and must not overwrite data.
@@ -412,8 +404,20 @@ def restore_backup(archive_path: Path, target_ref: str, confirmed: bool = False)
         if existing_app_objects != 0:
             raise BackupError("A cél public vagy private séma nem üres; a visszaállítás biztonsági okból megszakadt.")
 
-        combined = work / "restore.sql"
+        # Validate private DDL only after target safety checks. This preserves
+        # non-empty-target refusal even for incomplete legacy archives.
         schema_text = (work / "schema.sql").read_text(encoding="utf-8")
+        required_private_helpers = (
+            r"CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?private",
+            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_id\s*\(",
+            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_jwt\s*\(",
+        )
+        if not all(re.search(pattern, schema_text, re.IGNORECASE) for pattern in required_private_helpers):
+            raise BackupError(
+                "A mentés nem tartalmazza a private sémát és a szükséges RLS-segédfüggvényeket; teljes visszaállításra nem alkalmas."
+            )
+
+        combined = work / "restore.sql"
         data_text = (work / "data.sql").read_text(encoding="utf-8")
         auth_compatibility = _local_supabase_auth_compatibility_sql() if local_test else ""
         combined.write_text(
