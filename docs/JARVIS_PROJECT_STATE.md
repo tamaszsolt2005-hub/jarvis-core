@@ -436,3 +436,15 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Production host:** Railway read-only workspace listában csak `VolleyForm` projekt található; JARVIS app/service/URL nincs igazolva. Production UI smoke ezért BLOKKOLT; nem hoztunk létre új vagy fizetős hostot.
 - **Döntés:** CI, CodeQL, dependency audit és coverage zöld ezen a munkabranchen. P0-004 migrációs reconciliation és CI replay előrehaladt, de runbook DRAFT marad. P0-001 sidebar acceptance és production host/smoke nyitott. Release továbbra is NO-GO.
 - **Műveleti határ:** nincs production deploy, DDL/DML, migration repair, GRANT/REVOKE, adatírás/törlés, fizetős staging/hosting, helyi teszt, worker/scheduler indítás vagy e-mailküldés.
+
+
+
+## 24. 2026-11-29 – Teljes kódbeli funkcióleltár és részleges képességek
+
+- Elkészült az átfogó [JARVIS – működő funkciók és részleges képességek leltára](JARVIS_IMPLEMENTED_AND_PARTIAL_CAPABILITIES.md). Ez az irányadó összesítő különválasztja a kódban implementált, CI-ben ellenőrzött, élő integrációval igazolt és productionben aktív állapotot.
+- A leltár dokumentálja a meglévő Streamlit/chat, Leadkutatás, cégdosszié/snapshot, Lead scoring/review, Task Engine, CRM, E-mail központ, Opportunity Discovery, Intelligence evidence/graph, kutatási worker/queue, Research Ops/analitika és Auth/RLS komponenseket.
+- Külön rész sorolja a még részleges vagy nem bizonyított folyamatokat: mobil sidebar elfogadás, teljes Lead→task→CRM→outcome E2E, owner/follow-up, inbound email→CRM, Opportunity Discovery üzleti minőség és valós fizetési hajlandóság, élő Gemini/provider smoke, provider hard budget, scheduleres folyamatos üzem, külső monitoring/riasztás, teljes staging/production Auth/RLS smoke, production host/UI smoke és release/rollback.
+- A dokumentum rögzíti a szándékos biztonsági kapukat is: outbound email hard-disabled, emberi jóváhagyás, scheduler kikapcsolva, production deploy/migráció külön release gate.
+- **Kódreferencia:** a leltár a `cfb58d301477e0cd96099075b348388a34bb48c0` PR #39 munkabranche HEAD fájljai és a meglévő részletes domain-dokumentáció alapján készült. A dokumentációs commit `e47389365676fd8cc6096aa619d205fb6f9d15b2` létrehozta az új leltárfájlt; a központi állapotnapló frissítése külön dokumentációs commit.
+- **CI-korlát:** a `cfb58d3` HEAD JARVIS CI #4364 (run `46299662872`) a leltár készítésekor IN_PROGRESS volt; a company-research PostgreSQL integration SUCCESS, a test és backup/restore job még futott. CodeQL és dependency audit check sikeres volt ezen a kód-HEAD-en. A dokumentációs commit utáni aktuális HEAD CI-jét újra ellenőrizni kell; a korábbi coverage érték nem örökíthető át automatikusan.
+- **Release állapot:** P0-001 mobil sidebar acceptance még nyitott; production UI smoke host hiányában blokkolt; release NO-GO. PR #38 és #39 OPEN/DRAFT, egyik sincs merge-ölve. Nincs production deploy, migráció, worker/scheduler indítás, outbound e-mail vagy fizetős staging/hosting.
