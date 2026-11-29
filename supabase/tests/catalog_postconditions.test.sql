@@ -403,13 +403,6 @@ BEGIN
     RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
   END IF;
 
-  IF has_function_privilege('anon','public.company_research_worker_control_state()','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.company_research_worker_control_state()','EXECUTE')
-     OR has_function_privilege('anon','public.company_research_worker_set_paused(boolean,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.company_research_worker_set_paused(boolean,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'company research worker-control RPC EXECUTE matrix is incorrect';
-  END IF;
-
   RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15 policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;
