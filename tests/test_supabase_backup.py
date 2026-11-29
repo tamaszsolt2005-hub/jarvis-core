@@ -371,10 +371,17 @@ def test_restore_success_is_mocked_and_uses_single_transaction(monkeypatch, tmp_
 
     def fake_extract(_archive, destination):
         (destination / "schema.sql").write_text(
-            "CREATE SCHEMA public;\nCREATE TABLE public.sample(id integer);"
+            "CREATE SCHEMA public;\n"
+            "CREATE SCHEMA private;\n"
+            "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';\n"
+            "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS 'SELECT '{}'::jsonb';\n"
+            "CREATE TABLE public.sample(id integer);"
         )
         (destination / "data.sql").write_text("COPY public.sample (id) FROM stdin;\n1\n\\.\n")
-        return {"source_project_ref": backup.PRODUCTION_PROJECT_REF}
+        return {
+            "source_project_ref": backup.PRODUCTION_PROJECT_REF,
+            "included_schemas": ["public", "private"],
+        }
 
     monkeypatch.setattr(backup, "_safe_extract", fake_extract)
     commands = []
@@ -390,6 +397,14 @@ def test_restore_success_is_mocked_and_uses_single_transaction(monkeypatch, tmp_
         if args[0] == "psql" and "--file" in args:
             sql = Path(args[args.index("--file") + 1]).read_text()
             assert "CREATE SCHEMA public" not in sql
+            assert "CREATE SCHEMA private" in sql
+            assert "CREATE FUNCTION private.current_user_id()" in sql
+            assert "CREATE FUNCTION private.current_user_jwt()" in sql
+            assert "REVOKE ALL ON SCHEMA private FROM PUBLIC, anon" in sql
+            assert "GRANT USAGE ON SCHEMA private TO authenticated" in sql
+            assert "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC, anon" in sql
+            assert "GRANT EXECUTE ON FUNCTION private.current_user_id() TO authenticated" in sql
+            assert "GRANT EXECUTE ON FUNCTION private.current_user_jwt() TO authenticated" in sql
             assert "CREATE TABLE public.sample" in sql
             assert "ALTER DEFAULT PRIVILEGES IN SCHEMA public" in sql
             return ""
@@ -478,13 +493,25 @@ def test_backup_uses_one_pg_dump_snapshot_for_schema_and_data(monkeypatch, tmp_p
     )
     commands = []
 
+    captured_archive = tmp_path / "captured-backup.tar.gz"
+
     def fake_run_checked(args, *, env=None):
         commands.append(args)
         if args[0] == "pg_dump":
             Path(args[args.index("--file") + 1]).write_bytes(b"one consistent snapshot")
         elif args[0] == "pg_restore":
-            Path(args[args.index("--file") + 1]).write_text("SELECT 1;")
+            output = Path(args[args.index("--file") + 1])
+            if "--schema-only" in args:
+                output.write_text(
+                    "CREATE SCHEMA private;\n"
+                    "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';\n"
+                    "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS 'SELECT '{}'::jsonb';\n"
+                    "CREATE TABLE public.sample(id integer);"
+                )
+            else:
+                output.write_text("COPY public.sample (id) FROM stdin;\n1\n\\.\n")
         elif args[0] == "age":
+            captured_archive.write_bytes(Path(args[-1]).read_bytes())
             Path(args[args.index("--output") + 1]).write_bytes(b"encrypted")
         return ""
 
@@ -492,10 +519,18 @@ def test_backup_uses_one_pg_dump_snapshot_for_schema_and_data(monkeypatch, tmp_p
     backup.create_backup(tmp_path / "private")
 
     assert sum(command[0] == "pg_dump" for command in commands) == 1
+    assert "--schema=public" in commands[0]
+    assert "--schema=private" in commands[0]
     assert sum(command[0] == "pg_restore" for command in commands) == 2
     assert commands[0][commands[0].index("--file") + 1].endswith("database.dump")
     assert commands[1][-1] == commands[0][commands[0].index("--file") + 1]
     assert commands[2][-1] == commands[0][commands[0].index("--file") + 1]
+    with tarfile.open(captured_archive, "r:gz") as archive:
+        manifest = json.load(archive.extractfile("manifest.json"))
+        schema_sql = archive.extractfile("schema.sql").read().decode("utf-8")
+    assert manifest["included_schemas"] == ["public", "private"]
+    assert "private.current_user_id" in schema_sql
+    assert "private.current_user_jwt" in schema_sql
 
 
 
