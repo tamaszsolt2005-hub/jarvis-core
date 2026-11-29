@@ -168,8 +168,10 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 tagline_box = login_tagline.bounding_box()
                 tagline_font_size = float(login_tagline.evaluate("(el) => getComputedStyle(el).fontSize.replace('px', '')"))
                 heading_box = login_heading.bounding_box()
+                header_box = page.locator('[data-testid="stHeader"]').bounding_box()
                 assert tagline_box is not None and 0 <= tagline_box["x"] and tagline_box["x"] + tagline_box["width"] <= 390, ("mobile login tagline overflows viewport", tagline_box)
                 assert tagline_font_size >= 12, ("mobile login tagline is too small", tagline_font_size)
+                assert header_box is not None and tagline_box["y"] >= header_box["y"] + header_box["height"], ("mobile login tagline is covered by Streamlit toolbar", tagline_box, header_box)
                 assert heading_box is not None and tagline_box["y"] + tagline_box["height"] <= heading_box["y"], ("mobile login tagline overlaps heading", tagline_box, heading_box)
                 password_box = login_password.bounding_box()
                 button_box = login_button.bounding_box()
@@ -181,8 +183,10 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 small_tagline_box = login_tagline.bounding_box()
                 small_tagline_font_size = float(login_tagline.evaluate("(el) => getComputedStyle(el).fontSize.replace('px', '')"))
                 small_heading_box = login_heading.bounding_box()
+                small_header_box = page.locator('[data-testid="stHeader"]').bounding_box()
                 assert small_tagline_box is not None and 0 <= small_tagline_box["x"] and small_tagline_box["x"] + small_tagline_box["width"] <= 320, ("small-mobile login tagline overflows viewport", small_tagline_box)
                 assert small_tagline_font_size >= 12, ("small-mobile login tagline is too small", small_tagline_font_size)
+                assert small_header_box is not None and small_tagline_box["y"] >= small_header_box["y"] + small_header_box["height"], ("small-mobile login tagline is covered by Streamlit toolbar", small_tagline_box, small_header_box)
                 assert small_heading_box is not None and small_tagline_box["y"] + small_tagline_box["height"] <= small_heading_box["y"], ("small-mobile login tagline overlaps heading", small_tagline_box, small_heading_box)
                 small_password_box = login_password.bounding_box()
                 small_button_box = login_button.bounding_box()
@@ -213,12 +217,62 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     mobile_page.get_by_role("button", name="Belépés").click()
                     mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
                     sidebar = mobile_page.locator('[data-testid="stSidebar"]')
-                    sidebar_diagnostics = mobile_page.locator('[data-testid*="Sidebar"]').evaluate_all(
-                        "(els) => els.map(el => ({testid: el.getAttribute('data-testid'), tag: el.tagName, attrs: Array.from(el.attributes).map(a => [a.name, a.value]), rect: (() => { const r = el.getBoundingClientRect(); return {x:r.x, y:r.y, width:r.width, height:r.height}; })(), position: getComputedStyle(el).position, transform: getComputedStyle(el).transform}))"
-                    )
-                    print("JARVIS_MOBILE_SIDEBAR_DIAGNOSTICS", sidebar_diagnostics)
                     open_sidebar_controls = mobile_page.locator('[data-testid="stSidebarCollapsedControl"]')
-                    print("JARVIS_MOBILE_SIDEBAR_OPEN_CONTROL_COUNT", open_sidebar_controls.count())
+
+                    def sidebar_is_closed() -> bool:
+                        state = sidebar.evaluate(
+                            "(el) => { const r=el.getBoundingClientRect(); const s=getComputedStyle(el); "
+                            "return {right:r.right,width:r.width,visibility:s.visibility,display:s.display,opacity:Number(s.opacity)}; }"
+                        )
+                        return (
+                            state["right"] <= 1 or state["width"] <= 1
+                            or state["visibility"] == "hidden" or state["display"] == "none"
+                            or state["opacity"] <= 0.01
+                        )
+
+                    def exercise_mobile_sidebar(width: int) -> None:
+                        assert open_sidebar_controls.count() == 1 and open_sidebar_controls.is_visible(), (
+                            "collapsed sidebar must expose Streamlit's open control", width
+                        )
+                        assert sidebar_is_closed(), (
+                            "mobile sidebar must start collapsed and leave the workspace unobstructed",
+                            width,
+                            sidebar.evaluate("(el) => { const r=el.getBoundingClientRect(); return {x:r.x,right:r.right,width:r.width,transform:getComputedStyle(el).transform}; }"),
+                        )
+                        open_sidebar_controls.click()
+                        mobile_page.wait_for_function(
+                            "() => { const el=document.querySelector('[data-testid=stSidebar]'); "
+                            "if (!el) return false; const r=el.getBoundingClientRect(); const s=getComputedStyle(el); "
+                            "return r.width > 1 && r.right > 1 && s.visibility !== 'hidden' && s.display !== 'none'; }",
+                            timeout=10000,
+                        )
+                        main_geometry = mobile_page.locator('[data-testid="stMain"]').evaluate(
+                            "(el) => { const r=el.getBoundingClientRect(); return {x:r.x,width:r.width,scrollWidth:document.documentElement.scrollWidth}; }"
+                        )
+                        assert main_geometry["width"] >= width - 2, (
+                            "opening the mobile sidebar must overlay, not squeeze, the chat workspace",
+                            width,
+                            main_geometry,
+                        )
+                        assert main_geometry["scrollWidth"] <= width + 1, (
+                            "mobile sidebar must not create horizontal page overflow",
+                            width,
+                            main_geometry,
+                        )
+                        close_sidebar_controls = mobile_page.locator('[data-testid="stSidebarCollapseButton"]')
+                        assert close_sidebar_controls.count() == 1 and close_sidebar_controls.is_visible(), (
+                            "expanded sidebar must expose Streamlit's close control", width
+                        )
+                        close_sidebar_controls.click()
+                        mobile_page.wait_for_function(
+                            "() => { const el=document.querySelector('[data-testid=stSidebar]'); "
+                            "if (!el) return false; const r=el.getBoundingClientRect(); const s=getComputedStyle(el); "
+                            "return r.right <= 1 || r.width <= 1 || s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) <= 0.01; }",
+                            timeout=10000,
+                        )
+                        assert sidebar_is_closed(), ("sidebar did not collapse after close action", width)
+
+                    exercise_mobile_sidebar(390)
                     welcome_heading = mobile_page.locator(".jarvis-welcome h1")
                     welcome_heading.wait_for(state="visible", timeout=10000)
                     mobile_page.wait_for_timeout(250)
@@ -229,6 +283,7 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
 
                     mobile_page.set_viewport_size({"width": 320, "height": 720})
                     mobile_page.wait_for_timeout(350)
+                    exercise_mobile_sidebar(320)
                     small_mobile_box = welcome_heading.bounding_box()
                     mobile_page.screenshot(path=str(screenshot_dir / "chat-small-mobile.png"), full_page=True)
                     assert small_mobile_box is not None and small_mobile_box["y"] >= 96, ("small-mobile welcome heading overlaps Streamlit header", small_mobile_box)
