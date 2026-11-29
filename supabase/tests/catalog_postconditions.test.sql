@@ -261,12 +261,22 @@ BEGIN
     RAISE EXCEPTION 'company identity RPC execution boundary is incorrect';
   END IF;
 
-  -- Approval state is isolated in an unexposed schema. Application roles
-  -- execute only the narrow SECURITY DEFINER RPCs, never table DML.
+  -- The private schema also contains SECURITY INVOKER JWT helpers used by
+  -- optimized RLS policies. Authenticated therefore needs schema USAGE and
+  -- EXECUTE on those two helpers, but must never receive table DML access.
   IF has_schema_privilege('anon', 'private', 'USAGE')
-     OR has_schema_privilege('authenticated', 'private', 'USAGE')
+     OR NOT has_schema_privilege('authenticated', 'private', 'USAGE')
      OR has_schema_privilege('service_role', 'private', 'USAGE') THEN
-    RAISE EXCEPTION 'private approval schema is exposed to an API role';
+    RAISE EXCEPTION 'private schema USAGE grants do not match the RLS-helper boundary';
+  END IF;
+
+  IF has_function_privilege('anon', 'private.current_user_jwt()', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.current_user_jwt()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.current_user_jwt()', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.current_user_id()', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.current_user_id()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.current_user_id()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'private JWT/UID helper EXECUTE grants are incorrect';
   END IF;
 
   IF has_table_privilege('anon', 'private.task_approvals', 'SELECT')
