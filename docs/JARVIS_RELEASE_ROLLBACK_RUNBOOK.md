@@ -291,3 +291,77 @@ Következő, továbbra is read-only/CI feladatok:
 - No production DDL/DML, migration repair, GRANT/REVOKE, deploy, or data writes occurred. No paid staging/DB branch was created and no research worker/scheduler was started.
 
 **Decision: NO-GO for production migrations.** CI is green on the checked HEAD, but the 13 ledger version origins, production-only SQL source, and independent Auth/JWT role matrix evidence are still open. Keep P0-007 ELLENŐRIZENDŐ until those are resolved. No production migration should be inferred safe from the successful isolated CI run alone.
+
+
+## 10. 2026-11-29 – forenzikus migration-history reconciliation és 40-fájlos CI gate
+
+### 10.1 Vizsgálati módszer és bizonyíték
+
+- Production projekt: `kiutreccucbegskxowek`, PostgreSQL 17.11. A vizsgálat kizárólag Supabase unified PostgreSQL log SELECT, migration history listázás és `pg_default_acl` katalógus SELECT lekérdezés volt.
+- Logablak: 2026-11-27 00:00–2026-11-28 00:00 UTC; `source='postgres_logs'`, `application_name='mgmt-api'`, `event_message ILIKE '%apply sql from post body%'`.
+- A lekérdezés 19 management API SQL-végrehajtási eseményt talált. A migration history aktuális read-only listája 25 rekordot ad; a 13 eltérő version érték mindegyikéhez a logban azonosítható a repository migráció neve és a végrehajtási idő.
+- A verzióeltérés tehát nem 13 ismeretlen vagy hiányzó migráció: a Supabase management API a fájl timestampje helyett a végrehajtás idején generált version értéket rögzítette. Az eredetet az alábbi naplóesemények támasztják alá.
+
+| Production ledger version | Ledger name / repository SQL | PostgreSQL log UTC | Eredmény |
+|---|---|---|---|
+| 20261127153912 | 20261126140000_company_research_snapshot_history | 15:39:12.631 | Az alap snapshot tábla/index és service_role jogosultság végrehajtva; a későbbi authenticated read külön művelet |
+| 20261127153931 | 20261127100000_opportunity_engine_core | 15:39:31.374 | Repository SQL-tartalommal egyezik |
+| 20261127153933 | 20261127140000_intelligence_evidence_store | 15:39:33.466 | Repository SQL-tartalommal egyezik |
+| 20261127153935 | 20261127160000_lead_review_workflow | 15:39:35.393 | Repository SQL-tartalommal egyezik |
+| 20261127153937 | 20261127170000_lead_email_drafting_and_feedback | 15:39:37.499 | Repository SQL-tartalommal egyezik |
+| 20261127153939 | 20261127180000_lead_email_contact_permissions_and_queue | 15:39:39.599 | Repository SQL-tartalommal egyezik |
+| 20261127153942 | 20261127210000_lead_customer_lifecycle | 15:39:42.260 | Repository SQL-tartalommal egyezik |
+| 20261127154023 | 20261120090000_expand_logs_audit_fields | 15:40:23.699 | Repository SQL-tartalommal egyezik |
+| 20261127154025 | 20261123093000_admin_audit_access_and_hash_chain | 15:40:25.608 | Repository SQL-tartalommal egyezik |
+| 20261127154037 | 20261124130000_shared_workspace_role_access | 15:40:37.115 | A sikeres végrehajtás a repository SQL-tartalommal egyezik |
+| 20261127205028 | 20261126153000_company_research_jobs | 20:50:28.076 | Repository SQL-tartalommal egyezik |
+| 20261127205033 | 20261126170000_company_research_daily_hard_budget_cap | 20:50:33.612 | Repository SQL-tartalommal egyezik |
+| 20261127205037 | 20261127220000_company_research_worker_ops | 20:50:37.001 | Repository SQL-tartalommal egyezik |
+
+### 10.2 Snapshot-read és a production-only ledger sor eredete
+
+A `20261127153912` rekordhoz tartozó 15:39:12.631 logban végrehajtott SQL a snapshot alaptáblát, indexeket, RLS-t és a service_role jogosultságot hozta létre. A jelenlegi repository `20261126140000_company_research_snapshot_history.sql` fájl ezen felül authenticated SELECT hozzáférést és shared-read policy-t is tartalmaz.
+
+A külön production-only `authenticated_company_research_snapshot_read` ledger sor forrása bizonyított: a 2026-11-27 15:40:43.106 UTC management API log teljes SQL-t tartalmazott:
+- `GRANT SELECT ON TABLE public.company_research_snapshots TO authenticated`
+- a `company_research_snapshots_shared_read` policy létrehozása;
+- a trusted `auth.jwt() -> 'app_metadata' ->> 'role'` role-lista ellenőrzése (`admin`, `operator`, `reader`).
+
+A repository snapshot migration és a külön naplózott policy művelet együtt magyarázza a production végállapotot. Nem kell és nem szabad új, azonos hatású migrációt hozzáadni vagy productionben újrafuttatni.
+
+### 10.3 Shared-workspace migráció sikertelen első kísérlete
+
+- 15:40:27.514 UTC-kor egy `20261124130000_shared_workspace_role_access` nevű SQL-kísérlet a repository fájlon felüli `ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin` blokkot is tartalmazta.
+- Ugyanebben a sessionben 15:40:27.540 UTC-kor PostgreSQL `ERROR 42501: permission denied to change default privileges` hibát naplózott. Ez a tranzakció nem tekinthető sikeresnek.
+- 15:40:37.115 UTC-kor külön végrehajtásban a repository migrációs fájl tartalma sikeresen lefutott.
+- A live `pg_default_acl` read-only katalóguslekérdezés azt mutatta, hogy a `supabase_admin` public sémára vonatkozó default ACL-jeiben az anon/authenticated jogosultságok továbbra is szerepelnek. Ez összhangban van az első, hibás kísérlet rollbackjével; a sikertelen default-privilege blokk nem része a production állapotnak.
+
+### 10.4 A név szerint timestamp nélküli négy ledger-migráció
+
+A következő négy rekordhoz is megvan a production management API SQL-log. A végrehajtott SQL a repository fájlokkal egyezik a megjegyzések, formázás és a management API által hozzáadott tranzakciós elválasztó figyelmen kívül hagyásával:
+- `20261127205055_add_missing_foreign_key_indexes.sql` – 20:50:55.774 UTC
+- `20261127205134_index_company_research_jobs_lead_id.sql` – 20:51:34.426 UTC
+- `20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql` – 20:52:50.054 UTC
+- `20261127205410_make_backend_only_rls_denials_explicit.sql` – 20:54:10.336 UTC
+
+Ezzel a 13 verzióeltérés eredete, az egy production-only ledger sor SQL-forrása, valamint a négy további production ledger migráció végrehajtási naplója azonosított. A production history egyeztetése **forenzikus szempontból lezárt**; ez nem jelenti azt, hogy a repo-only feature migrációk már productionben telepítve vannak.
+
+### 10.5 A 16 repo-only migráció minősítése
+
+A 16 repository-only fájl nem rejtett ledger-eltérés: a 2026-11-29-i production ledgerben nincs hozzájuk bejegyzés, és a read-only katalógus/postcondition vizsgálat több hozzájuk tartozó objektum hiányát is megerősítette. Ezek ismert, még nem telepített funkcióbővítések. A dependency sorrend és a fájlonkénti precondition/postcondition a 2.2 szakaszban szerepel. Production alkalmazásuk külön release-engedélyhez kötött; a ledger repair önmagában nem telepíti a sémát.
+
+### 10.6 Teljes repository migrációs replay
+
+A `.github/workflows/ci.yml` új `Replay remaining production-ledger migrations and verify all 40 files` lépése a korábban kimaradt négy fájlt is beköti a PostgreSQL 17 audit fixture-be, a company-research táblákat pedig ugyanabban a fixture-ben provisionálja. A lépés ellenőrzi a kilenc indexet, a hat backend-only deny policy-t és a két private auth helper meglétét, majd a globális catalog postcondition teszt fut.
+
+**CI-státusz:** a workflow módosítása elkészült; a sikeres CI bizonyítékot kizárólag az új commiton futó GitHub Actions eredmény adhatja. A lokális tesztfuttatás nem megengedett.
+
+### 10.7 Frissített release döntés
+
+- A 13 version/name eltérés és az egy production-only ledger sor eredete bizonyított.
+- A 16 repo-only migráció ismert, dokumentált és nem tekintendő már productionben alkalmazottnak.
+- A teljes 40 fájlos CI replay és a 82% feletti coverage ugyanazon új HEAD-en még CI-bizonyítékra vár.
+- A production app host továbbra sincs igazolva; ezért valós production UI smoke nem végezhető.
+- A release-napi encrypted backup/restore, független SQL review, app host, Auth/RLS smoke, migrációs jóváhagyás és konkrét GO döntés továbbra is kötelező.
+
+**Döntés: production migráció és deploy továbbra is NO-GO.** A forenzikus migration-history reconciliation lezárható, de a 16 repo-only migráció productionbe telepítése, valamint a teljes release kapu nem.
