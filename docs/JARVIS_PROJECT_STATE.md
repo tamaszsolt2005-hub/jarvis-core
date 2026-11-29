@@ -3,9 +3,9 @@
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
 > Utolsó dokumentációs frissítés: 2026-11-29  
-> Aktuális munkareferencia: `feature/opportunity-center-readonly`  
-> Aktuális PR: [#35](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/35)  
-> Utoljára ellenőrzött PR HEAD: `eed92a3e226a7be85780fc74b4ec75aaeb8048a7`
+> Aktuális munkareferencia: `fix/backup-private-schema-restore`  
+> Aktuális PR: [#36](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36) – backup restore javítás  
+> Utoljára ellenőrzött PR #36 HEAD a dokumentációs commit előtt: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`
 
 ## 1. Állapotkezelési szabályok
 
@@ -27,38 +27,49 @@ Minden állapotváltozásnál rögzíteni kell a dátumot, a commit SHA-t, a CI 
 
 ## 2. Aktuális release-állapot
 
-**Release státusz: NEM KIADÁSRA KÉSZ.** PR #35 nyitott és draft állapotú; zöld teljes CI nélkül nem merge-elhető.
+**Release státusz: NEM KIADÁSRA KÉSZ.** PR #35 squash merge megtörtént, de a merge utáni main CI a WebKit 320px tesztben hibát talált, és a titkosított production backup restore-próbája a `private` RLS-segédfüggvények hiánya miatt megbukott. A javítások PR #36-ban futnak.
 
-A 2026-11-29-én ellenőrzött PR HEAD: `eed92a3e226a7be85780fc74b4ec75aaeb8048a7`.
+- PR #35 merge commit: `2b87a1da42d68334382361cde791778d02e08cbd`.
+- PR #35 végső ellenőrzött HEAD: `66bf50f42f4b159923a5a287f70e64e7d883b56f`.
+- PR #36 munkabranche: `fix/backup-private-schema-restore`; PR #36: [link](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36); aktuális HEAD: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`.
+- Main HEAD a PR #35 merge után: `2b87a1da42d68334382361cde791778d02e08cbd`.
 
 | Ellenőrzés | Eredmény | Megjegyzés |
 |---|---|---|
-| JARVIS CI | FUT | A `eed92a3` HEAD-en új futás indult; eredmény még nincs |
-| Coverage | 83,28% | A 82%-os minimum teljesült |
-| PostgreSQL integration | SIKERES | Izolált CI adatbázis |
-| Backup/restore integration | SIKERES | CI job |
-| CodeQL | SIKERES | A fenti HEAD-en |
-| Dependency audit | SIKERES | A fenti HEAD-en |
-| Böngészős UI tesztek | FUT | A mobil scroll-root mérési javítása után újraellenőrzés alatt |
-| Valós production UI ellenőrzés | NINCS IGAZOLVA | CI böngészőteszt nem egyenlő production smoke teszttel |
+| PR #35 JARVIS CI #4240 | SIKERES | 1370 passed, 3 skipped; coverage 83,28% |
+| PR #35 PostgreSQL integration | SIKERES | Izolált CI adatbázis |
+| PR #35 backup/restore integration | SIKERES | Izolált CI környezet |
+| PR #35 CodeQL #715 | SIKERES | PR HEAD-en |
+| PR #35 dependency audit #714 | SIKERES | PR HEAD-en |
+| PR #35 böngészős screenshotok | SIKERES | Chromium, Firefox, WebKit; 390px és 320px képek ellenőrizve |
+| Main JARVIS CI #4241 | SIKERTELEN | 1369 passed, 3 skipped; egy WebKit 320px hiba; coverage 83,28% |
+| Main PostgreSQL integration | SIKERES | Izolált CI adatbázis |
+| Main backup/restore integration | SIKERES | A CI-ben futó izolált roundtrip |
+| Main CodeQL #716 | SIKERES | Merge utáni main HEAD |
+| Main dependency audit #715 | SIKERES | Merge utáni main HEAD |
+| Titkosított production backup #43 | SIKERTELEN | S3/KMS feltöltés és hash-ellenőrzés sikerült; a PostgreSQL 17 restore a hiányzó `private` sémánál megállt |
+| Valós production UI smoke | NINCS IGAZOLVA | Az alkalmazás nincs production hostra telepítve |
 
-A hibás tesztek:
-`tests/test_dashboard_browser.py::test_cross_browser_responsive_dashboard_and_analytics_interactions[chromium]`
-`tests/test_dashboard_browser.py::test_cross_browser_responsive_dashboard_and_analytics_interactions[firefox]`
+A main CI hibája:
 `tests/test_dashboard_browser.py::test_cross_browser_responsive_dashboard_and_analytics_interactions[webkit]`
+A 320px-es nézetben a fejléc címe `y=-135.2px` pozícióba került, amikor a chat input fókuszban maradt a viewport szűkítésekor. PR #36 a fókusz elengedését, az összes dokumentum/overflow scroll-root visszaállítását és a hibánál kiírt diagnosztikai adatokat teszi stabilabbá.
 
-Korábbi hiba: 390px szélességű mobil viewporton a teszt kb. 13px-es címpozíciót mért a 96px-es elvárással szemben. A teszt korábban csak a window scrollját nullázta, a Streamlit külön görgethető `stMain` konténerét nem. A `eed92a3` commit mindkét görgetési gyökér nullázását és ellenőrzését beépítette; az új CI futás még igazolja, hogy ez a helyes diagnózis. A korábbi CI screenshot artifact elérhető:
-[CI futás és artifactok](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46164089220).
+A PR #35 végső screenshot artifactjai:
+[CI #4240 screenshot artifactok](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46263079952)
+
+A main merge utáni hibás screenshot artifact:
+[CI #4241 screenshot artifactok](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46263603597)
 
 ## 3. Nyitott és blokkoló feladatok
 
 | Azonosító | Prioritás | Feladat | Állapot | Lezárási feltétel |
 |---|---|---|---|---|
-| JARVIS-P0-001 | P0 | Mobil üdvözlőfejléc átfedés / görgetési pozíció ellenőrzése | ELLENŐRIZENDŐ | `eed92a3` tesztjavítás után Chromium, Firefox, WebKit zöld; screenshot ellenőrizve |
-| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | ELLENŐRIZENDŐ | `eed92a3` HEAD CI futás minden kötelező jobja success |
-| JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | ELLENŐRIZENDŐ | RLS, RPC, trigger, grants, migrációk és CodeQL megállapítások dokumentált lezárása |
-| JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | NYITOTT | Backup/restore, migrációs sorrend, rollback és production ellenőrzési lépések dokumentálva |
-| JARVIS-P0-005 | P0 | PR #35 merge és stabil release | BLOKKOLT | P0-001..004 lezárva, friss CI zöld, coverage legalább 82% |
+| JARVIS-P0-001 | P0 | Mobil üdvözlőfejléc átfedés / WebKit 320px állapotváltás | ELLENŐRIZENDŐ | PR #36 végső HEAD-en Chromium, Firefox, WebKit 390px és 320px zöld; screenshotok ellenőrizve |
+| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | BLOKKOLT | PR #36 végső HEAD-en minden kötelező job success, coverage legalább 82% |
+| JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
+| JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | BLOKKOLT | Teljes public+private backup/restore roundtrip sikeres; migrációs sorrend és app rollback dokumentálva |
+| JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
+| JARVIS-P0-006 | P0 | Titkosított backup restore: private RLS-segédfüggvények és jogosultságok | ELLENŐRIZENDŐ | PR #36: public+private séma mentése, helper grants visszaállítása, legacy public-only backup korai elutasítása; végső CI és production backup restore #44 zöld |
 | JARVIS-P1-001 | P1 | Opportunity Discovery teljes adatútjának validálása | ELLENŐRIZENDŐ | Research snapshot → pain hypothesis → pattern → candidate teljes E2E igazolva |
 | JARVIS-P1-002 | P1 | CRM ügyfél-életciklus teljes lezárása | ELLENŐRIZENDŐ | Jóváhagyott leadtől ügyfélig tartó státuszok és audit igazolva |
 | JARVIS-P1-003 | P1 | Bejövő e-mail és CRM összekapcsolás | NYITOTT | Bejövő üzenetek biztonságos feldolgozása, hozzárendelése és auditja |
@@ -125,11 +136,31 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - [Opportunity Engine](OPPORTUNITY_ENGINE.md)
 
 
-## 8. 2026-11-29 – mobil fejléc / CI folytatás
+## 8. 2026-11-29 – PR #35 merge és mobil UI ellenőrzés
 
-- Módosított fájl: `tests/test_dashboard_browser.py`.
-- Commit: `eed92a3e226a7be85780fc74b4ec75aaeb8048a7`.
-- A mobil fejléc ellenőrzése előtt a teszt most a `window` és a Streamlit `[data-testid="stMain"]` scroll pozícióját is nullázza, majd mindkettőn ellenőrzi a nullás állapotot.
-- A 96px-es minimális fejlécpozíció-elvárás változatlan; a tesztet nem lazítottuk.
-- A commiton a JARVIS CI #4234, CodeQL #709 és dependency audit #708 elindult. A friss futás eredménye a dokumentum frissítésekor még folyamatban volt.
-- Nincs helyi tesztfuttatás; a következő döntés kizárólag a CI eredménye és a feltöltött screenshot artifact alapján történhet.
+- PR #35 squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`.
+- PR #35 zöld PR HEAD: `66bf50f42f4b159923a5a287f70e64e7d883b56f`; JARVIS CI #4240: 1370 passed, 3 skipped, 83,28% coverage; CodeQL és dependency audit sikeres.
+- A screenshotok Chromium, Firefox és WebKit 390px/320px képeit tartalmazták. A welcome heading a felső Streamlit fejléc alatt volt, a 96px-es minimum elvárás teljesült.
+- A main merge utáni CI #4241 egy WebKit 320px viewport hibát mutatott: `y=-135.2px`, amikor a chat input fókuszban maradt. Ezért a P0-001 és P0-002 még nincs lezárva.
+- PR #36 célzottan a chat input blur és a WebKit scroll-root visszaállítási sorrendjét javítja; app CSS-t és oldalsáv/navigáció kódot nem módosít.
+
+## 9. 2026-11-29 – Security/migrációs review és backup restore hiba
+
+- A production Security Advisor 8 `SECURITY DEFINER` figyelmeztetését áttekintettük. A függvények üres `search_path`-tal futnak, `anon` nem kap execute jogot, a módosító RPC-k belső role checket használnak. A figyelmeztetések dokumentált, elfogadott findingok; jogosultság-lazítás nem történt.
+- A production private séma két RLS helper függvényt tartalmaz: `private.current_user_id()`, `private.current_user_jwt()`. Az `authenticated` role kap USAGE/EXECUTE jogot; `anon` nem.
+- A production encrypted backup #43 S3/KMS feltöltése, objektum-metadata és manifest hash ellenőrzése sikerült, de a PostgreSQL 17 restore azért bukott, mert a mentés csak a `public` sémát tartalmazta, a public RLS policy-k viszont a `private` helper függvényeket hívják.
+- A hibás backup archive nem tekinthető teljesen visszaállítható mentésnek; a restore-próba nem módosította a production adatbázist. A PR #36 a public és private sémát egy konzisztens dumpban menti, explicit authenticated-only private helper grantokat állít vissza, és korán elutasítja a régi public-only mentéseket.
+- PR #36: [Fix encrypted backup restore for private RLS helpers](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36), branch `fix/backup-private-schema-restore`, a dokumentációs commit előtt HEAD `7c36ec40e8bb913517bdde6c9c2d7e46db703ea5`.
+- Production migration history eltérések továbbra is fennállnak. Az alábbi PR #35 migrációkat a production alkalmazás előtt sorrendben kell kezelni, külön backup-restore ellenőrzéssel: `20261127110000_opportunity_scoring`, `20261127120000_opportunity_score_evidence`, `20261127130000_opportunity_assessment_approvals`, `20261127150000_intelligence_graph`, `20261127190000_cross_company_pattern_discovery`, `20261127200000_market_pattern_review_workflow`, `20261128100000_reject_assessments_for_rejected_opportunities`, `20261128110000_saas_opportunity_review_workflow`, `20261128120000_crm_owner_assignment`, `20261128130000_crm_inbound_reply_events`.
+- PR #35 merge nem telepítette az alkalmazást production hostra, és ezek a production migrációk sem kerültek alkalmazásra. A rollback a main kódra `git revert 2b87a1d`; az additive DB migrációkat későbbi rolloutnál nem szabad vakon DROP-pal visszagörgetni, app rollback után a sémát meg kell tartani.
+- PR #36 legutóbbi teljes CI #4259 futásában két restore-guard teszt és a WebKit scroll-wait hibázott; a célzott javítások után a #4267 futás a `27ecdc` HEAD-en indul. A backup-restore-integráció külön PostgreSQL 17 jobja #4259-ben sikeres. A release a #4267 teljes zöld eredményéig nincs lezárva.
+
+
+## 10. 2026-11-29 – PR #36 CI javítások
+
+- PR #36 első teljes CI #4259: 1368 passed, 3 failed, 3 skipped; coverage 83,26%.
+- A két `test_supabase_backup.py` hiba oka az új private-schema ellenőrzés túl korán futott a meglévő nem-üres céladatbázis védelméhez képest. A javítás a manifest public/private ellenőrzését korán tartja, de a schema SQL parsingot a target safety check utánra teszi; a legacy public-only mentés továbbra is DB kapcsolat előtt elutasított.
+- A WebKit timeout oka a teszt minden scrollozható DOM elemének nullás scrollTop állapotára várt, beleértve a belső chat konténert is. A javítás elengedi a chat input fókuszát a viewportváltás előtt, minden releváns elemen egyszer visszaállítja a scrollt, de csak a dokumentum/Streamlit fő scroll gyökereken vár nullás állapotot.
+- A PR #36 PostgreSQL 17 backup/restore integration job #4259 sikeres volt, és ellenőrzi a két private helper függvényt, az authenticated USAGE/EXECUTE jogokat és az anon tiltását.
+- Legfrissebb PR #36 HEAD: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`; JARVIS CI #4267, CodeQL #723 és dependency audit #722 futás/indítás alatt.
+- Nincs helyi tesztfuttatás; minden ellenőrzés CI-ben történik.

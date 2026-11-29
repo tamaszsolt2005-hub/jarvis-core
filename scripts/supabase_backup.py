@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Encrypted, off-site logical backup and guarded restore for the JARVIS Supabase DB.
 
-Backups contain the complete public schema and public data. They deliberately do
-not dump Supabase-managed auth/storage/realtime schemas or Storage object binaries.
+Backups contain the complete public schema/data and the private application
+helper schema required by public RLS policies. They deliberately do not dump
+Supabase-managed auth/storage/realtime schemas or Storage object binaries.
 """
 from __future__ import annotations
 
@@ -223,7 +224,7 @@ def create_backup(output_dir: Path) -> Path:
         safe_url, db_env = _connection_env_and_url(db_url, work)
         run_checked([
             "pg_dump", "--no-password", "--dbname", safe_url,
-            "--schema=public", "--no-owner", "--no-privileges",
+            "--schema=public", "--schema=private", "--no-owner", "--no-privileges",
             "--format=custom", "--file", str(dump),
         ], env=db_env)
         run_checked([
@@ -242,8 +243,11 @@ def create_backup(output_dir: Path) -> Path:
             "backup_id": backup_id,
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
             "source_project_ref": actual_ref,
-            "included_schemas": ["public"],
-            "included_objects": "all public schema objects and table data, including legacy public tables",
+            "included_schemas": ["public", "private"],
+            "included_objects": (
+                "all public schema objects and table data, including legacy public tables, "
+                "plus private application helper functions used by public RLS policies"
+            ),
             "snapshot_consistency": "schema and data extracted from one pg_dump custom archive",
             "excluded": [
                 "Supabase-managed auth/storage/realtime schemas and platform internals",
@@ -379,24 +383,41 @@ def restore_backup(archive_path: Path, target_ref: str, confirmed: bool = False)
         )
         if manifest["source_project_ref"] == target_ref and not local_test:
             raise BackupError("A forrás és cél projekt nem lehet azonos.")
-        # Refuse any non-empty public schema: restore is only allowed into a fresh,
-        # isolated project. This prevents overwriting existing data.
+        included_schemas = set(manifest.get("included_schemas") or [])
+        if not {"public", "private"}.issubset(included_schemas):
+            raise BackupError(
+                "A mentés nem tartalmazza a public és private sémát; teljes visszaállításra nem alkalmas."
+            )
+        # Refuse any existing public or private app objects: restore is only
+        # allowed into a fresh isolated database and must not overwrite data.
         safe_url, db_env = _connection_env_and_url(db_url, work)
         count = run_checked([
             "psql", "--no-psqlrc", "--tuples-only", "--no-align",
             "--command",
-            "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S')) + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public') + (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typtype IN ('c','d','e','r','m'));",
+            "SELECT (SELECT count(*) FROM pg_namespace WHERE nspname='private') + (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','private') AND c.relkind IN ('r','p','v','m','f','S')) + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','private')) + (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname IN ('public','private') AND t.typtype IN ('c','d','e','r','m'));",
             "--dbname", safe_url,
         ], env=db_env)
         try:
-            public_tables = int(count.strip())
+            existing_app_objects = int(count.strip())
         except ValueError as exc:
-            raise BackupError("Nem sikerült ellenőrizni a cél public séma ürességét.") from exc
-        if public_tables != 0:
-            raise BackupError("A cél public séma nem üres; a visszaállítás biztonsági okból megszakadt.")
+            raise BackupError("Nem sikerült ellenőrizni a cél public/private sémájának ürességét.") from exc
+        if existing_app_objects != 0:
+            raise BackupError("A cél public vagy private séma nem üres; a visszaállítás biztonsági okból megszakadt.")
+
+        # Validate private DDL only after target safety checks. This preserves
+        # non-empty-target refusal even for incomplete legacy archives.
+        schema_text = (work / "schema.sql").read_text(encoding="utf-8")
+        required_private_helpers = (
+            r"CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?private",
+            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_id\s*\(",
+            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+private\.current_user_jwt\s*\(",
+        )
+        if not all(re.search(pattern, schema_text, re.IGNORECASE) for pattern in required_private_helpers):
+            raise BackupError(
+                "A mentés nem tartalmazza a private sémát és a szükséges RLS-segédfüggvényeket; teljes visszaállításra nem alkalmas."
+            )
 
         combined = work / "restore.sql"
-        schema_text = (work / "schema.sql").read_text(encoding="utf-8")
         data_text = (work / "data.sql").read_text(encoding="utf-8")
         auth_compatibility = _local_supabase_auth_compatibility_sql() if local_test else ""
         combined.write_text(
@@ -404,7 +425,14 @@ def restore_backup(archive_path: Path, target_ref: str, confirmed: bool = False)
             + "-- Restrict default table privileges before restoring the public schema." + chr(10)
             + "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;" + chr(10)
             + "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;" + chr(10)
-            + _restore_sql_text(schema_text, data_text),
+            + _restore_sql_text(schema_text, data_text)
+            + chr(10)
+            + "-- Recreate the narrowly scoped private helper permissions required by public RLS policies." + chr(10)
+            + "REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;" + chr(10)
+            + "GRANT USAGE ON SCHEMA private TO authenticated;" + chr(10)
+            + "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC, anon;" + chr(10)
+            + "GRANT EXECUTE ON FUNCTION private.current_user_id() TO authenticated;" + chr(10)
+            + "GRANT EXECUTE ON FUNCTION private.current_user_jwt() TO authenticated;" + chr(10),
             encoding="utf-8",
         )
         run_checked([
@@ -435,7 +463,7 @@ def restore_backup(archive_path: Path, target_ref: str, confirmed: bool = False)
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    backup_parser = sub.add_parser("backup", help="Encrypted logical backup of JARVIS public schema")
+    backup_parser = sub.add_parser("backup", help="Encrypted logical backup of JARVIS public and private app schemas")
     backup_parser.add_argument("--output-dir", type=Path, default=Path(".private-backups"))
     verify_parser = sub.add_parser("verify", help="Decrypt and verify a backup archive and its SHA-256 manifest")
     verify_parser.add_argument("--archive", type=Path, required=True)

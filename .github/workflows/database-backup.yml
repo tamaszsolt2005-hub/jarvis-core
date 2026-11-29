@@ -202,7 +202,10 @@ jobs:
               'tables', (SELECT jsonb_agg(tablename ORDER BY tablename) FROM pg_tables WHERE schemaname='public'),
               'leads', (SELECT count(*) FROM public.leads),
               'logs', (SELECT count(*) FROM public.logs),
-              'settings', (SELECT count(*) FROM public.settings)
+              'settings', (SELECT count(*) FROM public.settings),
+              'private_helper_count', (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='private' AND p.proname IN ('current_user_id','current_user_jwt')),
+              'private_authenticated_execute', (SELECT bool_and(has_function_privilege('authenticated',p.oid,'EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='private' AND p.proname IN ('current_user_id','current_user_jwt')),
+              'private_anon_denied', (SELECT bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='private' AND p.proname IN ('current_user_id','current_user_jwt'))
             )::text;")"
           printf '%s\n' "$summary" | python3 -c '
           import json, sys
@@ -215,11 +218,17 @@ jobs:
           for table in ("leads", "logs", "settings"):
               if not isinstance(result.get(table), int):
                   raise SystemExit(f"Missing restored row-count check for {table}")
-          print(f"Separate PostgreSQL 17 restore verified: {len(actual)} public tables; all core tables present; row counts captured.")
+          if result.get("private_helper_count") != 2:
+              raise SystemExit("Restored private RLS helper function inventory is incomplete")
+          if result.get("private_authenticated_execute") is not True:
+              raise SystemExit("Authenticated role cannot execute restored private RLS helpers")
+          if result.get("private_anon_denied") is not True:
+              raise SystemExit("Anon unexpectedly has execute access to private RLS helpers")
+          print(f"Separate PostgreSQL 17 restore verified: {len(actual)} public tables; private RLS helpers and grants are correct; row counts captured.")
           '
           echo "## Separate-database restore drill passed" >> "$GITHUB_STEP_SUMMARY"
           echo "- Downloaded the encrypted S3 object, decrypted it, verified manifest hashes, and restored it to a fresh PostgreSQL 17 container." >> "$GITHUB_STEP_SUMMARY"
-          echo "- Verified the exact eight-table production public-schema inventory and recorded leads/logs/settings row counts." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Verified the exact eight-table public-schema inventory, private RLS helper functions and authenticated-only grants, plus leads/logs/settings row counts." >> "$GITHUB_STEP_SUMMARY"
           echo "- No production database writes were performed." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove local backup files and restore container

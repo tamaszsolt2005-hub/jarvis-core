@@ -46,6 +46,11 @@ def test_encrypted_backup_can_be_decrypted_verified_and_restored(tmp_path, monke
 
     _psql(
         source_url,
+        "CREATE SCHEMA private;"
+        "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql STABLE SET search_path TO '' "
+        "AS $function$ SELECT NULL::uuid $function$;"
+        "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql STABLE SET search_path TO '' "
+        "AS $function$ SELECT '{}'::jsonb $function$;"
         "CREATE TABLE public.backup_fixture (id bigint PRIMARY KEY, payload text NOT NULL);"
         "CREATE INDEX backup_fixture_payload_idx ON public.backup_fixture(payload);"
         "INSERT INTO public.backup_fixture(id, payload) VALUES (1, 'jarvis-backup-roundtrip'), (2, 'unicode-áéő');",
@@ -68,6 +73,7 @@ def test_encrypted_backup_can_be_decrypted_verified_and_restored(tmp_path, monke
 
     manifest = backup.verify_backup(archive)
     assert manifest["source_project_ref"] == "local-test"
+    assert manifest["included_schemas"] == ["public", "private"]
     assert manifest["files"]["schema.sql"]["sha256"]
     assert manifest["files"]["data.sql"]["sha256"]
 
@@ -84,3 +90,19 @@ def test_encrypted_backup_can_be_decrypted_verified_and_restored(tmp_path, monke
         "AND indexname='backup_fixture_payload_idx';",
     )
     assert index_count.strip() == "1"
+    private_helpers = _psql(
+        target_url,
+        "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+        "WHERE n.nspname='private' AND p.proname IN ('current_user_id','current_user_jwt');",
+    )
+    assert private_helpers.strip() == "2"
+    private_grants = _psql(
+        target_url,
+        "SELECT has_schema_privilege('authenticated','private','USAGE') "
+        "AND has_function_privilege('authenticated','private.current_user_id()','EXECUTE') "
+        "AND has_function_privilege('authenticated','private.current_user_jwt()','EXECUTE') "
+        "AND NOT has_schema_privilege('anon','private','USAGE') "
+        "AND NOT has_function_privilege('anon','private.current_user_id()','EXECUTE') "
+        "AND NOT has_function_privilege('anon','private.current_user_jwt()','EXECUTE');",
+    )
+    assert private_grants.strip() == "t"

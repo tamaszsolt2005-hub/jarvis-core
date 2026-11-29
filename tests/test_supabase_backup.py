@@ -135,7 +135,10 @@ def test_restore_refuses_nonempty_sandbox_without_running_restore(monkeypatch, t
     archive = tmp_path / "backup.tar.gz.age"
     archive.write_bytes(b"encrypted-placeholder")
     monkeypatch.setattr(backup.shutil, "which", lambda _: "/usr/bin/fake")
-    monkeypatch.setattr(backup, "_safe_extract", lambda *_: {"source_project_ref": backup.PRODUCTION_PROJECT_REF})
+    monkeypatch.setattr(backup, "_safe_extract", lambda *_: {
+        "source_project_ref": backup.PRODUCTION_PROJECT_REF,
+        "included_schemas": ["public", "private"],
+    })
     with patch.object(backup, "run_checked", side_effect=["", "2"]) as runner:
         with pytest.raises(backup.BackupError, match="nem üres"):
             backup.restore_backup(archive, target_ref, confirmed=True)
@@ -371,10 +374,17 @@ def test_restore_success_is_mocked_and_uses_single_transaction(monkeypatch, tmp_
 
     def fake_extract(_archive, destination):
         (destination / "schema.sql").write_text(
-            "CREATE SCHEMA public;\nCREATE TABLE public.sample(id integer);"
+            "CREATE SCHEMA public;\n"
+            "CREATE SCHEMA private;\n"
+            "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS $function$ SELECT NULL::uuid $function$;\n"
+            "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS $function$ SELECT '{}'::jsonb $function$;\n"
+            "CREATE TABLE public.sample(id integer);"
         )
         (destination / "data.sql").write_text("COPY public.sample (id) FROM stdin;\n1\n\\.\n")
-        return {"source_project_ref": backup.PRODUCTION_PROJECT_REF}
+        return {
+            "source_project_ref": backup.PRODUCTION_PROJECT_REF,
+            "included_schemas": ["public", "private"],
+        }
 
     monkeypatch.setattr(backup, "_safe_extract", fake_extract)
     commands = []
@@ -390,6 +400,14 @@ def test_restore_success_is_mocked_and_uses_single_transaction(monkeypatch, tmp_
         if args[0] == "psql" and "--file" in args:
             sql = Path(args[args.index("--file") + 1]).read_text()
             assert "CREATE SCHEMA public" not in sql
+            assert "CREATE SCHEMA private" in sql
+            assert "CREATE FUNCTION private.current_user_id()" in sql
+            assert "CREATE FUNCTION private.current_user_jwt()" in sql
+            assert "REVOKE ALL ON SCHEMA private FROM PUBLIC, anon" in sql
+            assert "GRANT USAGE ON SCHEMA private TO authenticated" in sql
+            assert "REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC, anon" in sql
+            assert "GRANT EXECUTE ON FUNCTION private.current_user_id() TO authenticated" in sql
+            assert "GRANT EXECUTE ON FUNCTION private.current_user_jwt() TO authenticated" in sql
             assert "CREATE TABLE public.sample" in sql
             assert "ALTER DEFAULT PRIVILEGES IN SCHEMA public" in sql
             return ""
@@ -404,6 +422,43 @@ def test_restore_success_is_mocked_and_uses_single_transaction(monkeypatch, tmp_
     assert "--set" in commands[2]
     assert "ON_ERROR_STOP=1" in commands[2]
     assert "SELECT tablename FROM pg_tables" in commands[3][commands[3].index("--command") + 1]
+
+
+def test_restore_rejects_legacy_public_only_backup_before_database_access(monkeypatch, tmp_path):
+    target_ref = "abcdefghijklmnopqrst"
+    monkeypatch.setenv(
+        "JARVIS_RESTORE_DB_URL",
+        f"postgresql://postgres:mock-password@db.{target_ref}.supabase.co:5432/postgres",
+    )
+    monkeypatch.setenv("JARVIS_RESTORE_ALLOWED_PROJECT_REF", target_ref)
+    identity = tmp_path / "identity.txt"
+    identity.write_text("mock identity")
+    identity.chmod(0o600)
+    monkeypatch.setenv("AGE_IDENTITY_FILE", str(identity))
+    archive = tmp_path / "legacy-backup.tar.gz.age"
+    archive.write_bytes(b"mock encrypted data")
+    monkeypatch.setattr(backup.shutil, "which", lambda _name: "/usr/bin/mock")
+
+    def fake_extract(_archive, destination):
+        (destination / "schema.sql").write_text("CREATE TABLE public.sample(id integer);")
+        (destination / "data.sql").write_text("")
+        return {
+            "source_project_ref": backup.PRODUCTION_PROJECT_REF,
+            "included_schemas": ["public"],
+        }
+
+    monkeypatch.setattr(backup, "_safe_extract", fake_extract)
+    monkeypatch.setattr(
+        backup, "run_checked",
+        lambda args, **_kwargs: (
+            Path(args[args.index("--output") + 1]).write_bytes(b"decrypted archive") or ""
+            if args[0] == "age" else (_ for _ in ()).throw(AssertionError("database command must not run"))
+        ),
+    )
+    with patch.object(backup, "_connection_env_and_url") as connect:
+        with pytest.raises(backup.BackupError, match="private sémát"):
+            backup.restore_backup(archive, target_ref, confirmed=True)
+        connect.assert_not_called()
 
 
 def test_restore_rejects_overly_permissive_age_identity_file(monkeypatch, tmp_path):
@@ -440,7 +495,8 @@ def test_restore_rejects_unparseable_empty_schema_count(monkeypatch, tmp_path):
     archive.write_bytes(b"mock")
     monkeypatch.setattr(backup.shutil, "which", lambda _name: "/usr/bin/mock")
     monkeypatch.setattr(backup, "_safe_extract", lambda _archive, _destination: {
-        "source_project_ref": backup.PRODUCTION_PROJECT_REF
+        "source_project_ref": backup.PRODUCTION_PROJECT_REF,
+        "included_schemas": ["public", "private"],
     })
     with patch.object(backup, "run_checked", side_effect=["", "not-a-number"]):
         with pytest.raises(backup.BackupError, match="Nem sikerült ellenőrizni"):
@@ -478,13 +534,25 @@ def test_backup_uses_one_pg_dump_snapshot_for_schema_and_data(monkeypatch, tmp_p
     )
     commands = []
 
+    captured_archive = tmp_path / "captured-backup.tar.gz"
+
     def fake_run_checked(args, *, env=None):
         commands.append(args)
         if args[0] == "pg_dump":
             Path(args[args.index("--file") + 1]).write_bytes(b"one consistent snapshot")
         elif args[0] == "pg_restore":
-            Path(args[args.index("--file") + 1]).write_text("SELECT 1;")
+            output = Path(args[args.index("--file") + 1])
+            if "--schema-only" in args:
+                output.write_text(
+                    "CREATE SCHEMA private;\n"
+                    "CREATE FUNCTION private.current_user_id() RETURNS uuid LANGUAGE sql AS $function$ SELECT NULL::uuid $function$;\n"
+                    "CREATE FUNCTION private.current_user_jwt() RETURNS jsonb LANGUAGE sql AS $function$ SELECT '{}'::jsonb $function$;\n"
+                    "CREATE TABLE public.sample(id integer);"
+                )
+            else:
+                output.write_text("COPY public.sample (id) FROM stdin;\n1\n\\.\n")
         elif args[0] == "age":
+            captured_archive.write_bytes(Path(args[-1]).read_bytes())
             Path(args[args.index("--output") + 1]).write_bytes(b"encrypted")
         return ""
 
@@ -492,10 +560,18 @@ def test_backup_uses_one_pg_dump_snapshot_for_schema_and_data(monkeypatch, tmp_p
     backup.create_backup(tmp_path / "private")
 
     assert sum(command[0] == "pg_dump" for command in commands) == 1
+    assert "--schema=public" in commands[0]
+    assert "--schema=private" in commands[0]
     assert sum(command[0] == "pg_restore" for command in commands) == 2
     assert commands[0][commands[0].index("--file") + 1].endswith("database.dump")
     assert commands[1][-1] == commands[0][commands[0].index("--file") + 1]
     assert commands[2][-1] == commands[0][commands[0].index("--file") + 1]
+    with tarfile.open(captured_archive, "r:gz") as archive:
+        manifest = json.load(archive.extractfile("manifest.json"))
+        schema_sql = archive.extractfile("schema.sql").read().decode("utf-8")
+    assert manifest["included_schemas"] == ["public", "private"]
+    assert "private.current_user_id" in schema_sql
+    assert "private.current_user_jwt" in schema_sql
 
 
 
