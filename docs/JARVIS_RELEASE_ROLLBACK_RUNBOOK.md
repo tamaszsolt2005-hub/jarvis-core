@@ -83,7 +83,7 @@ A fenti táblázat előzetes logikai függőségi sorrend, nem végrehajtási en
 ### Gate A – drift reconciliation (read-only)
 
 1. Friss list_migrations és read-only schema snapshot.
-2. A 26 ledger sor és a 39 repository fájl pontos egyeztetése: verzió, név, SQL SHA-256, létrejött objektumok és postcondition.
+2. A 25 ledger sor és a 40 repository fájl pontos egyeztetése: verzió, név, SQL SHA-256, létrejött objektumok és postcondition.
 3. A ledgerben eltérő verzió alatt szereplő migrációk eredetének tisztázása.
 4. A repo nélküli authenticated_company_research_snapshot_read migráció forrásának visszakeresése.
 5. A 16 repository-only fájl esetén megállapítani, hogy a hatás hiányzik, részben jelen van vagy más migrációval lefedett.
