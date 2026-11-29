@@ -277,7 +277,7 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - Új dokumentum: [JARVIS_RELEASE_ROLLBACK_RUNBOOK.md](JARVIS_RELEASE_ROLLBACK_RUNBOOK.md).
 - Runbook ID: JARVIS-P0-004-RUNBOOK-001.
 - Read-only Supabase ellenőrzés: project Jarvis / kiutreccucbegskxowek, PostgreSQL 17.11, ACTIVE_HEALTHY.
-- A production migration ledger 26 bejegyzést adott; a main repository supabase/migrations könyvtára 39 SQL migrációs fájlt tartalmaz.
+- A friss read-only lekérdezés 25 production migration ledger bejegyzést és 40 main repository SQL migrációs fájlt mutatott (a korábbi 26/39 számlálás pontatlan volt).
 - A ledgerben több olyan bejegyzés van, amelynek neve repository migrációra utal, de a ledger version eltér a fájl timestampjétől. A ledgerben egy authenticated_company_research_snapshot_read nevű bejegyzéshez nincs azonos nevű fájl a jelenlegi repositoryban.
 - A runbook név szerinti és verzió szerinti drift táblázatot, a nem egyeztetett repository migrációk listáját, előzetes függőségi sorrendet, read-only reconciliation kapukat, PostgreSQL 17 CI bizonyítási kaput, release előtti encrypted backup gate-et, deploy/health checket, app rollback és DB restore incidens eljárást, valamint GO/NO-GO táblát tartalmaz.
 - A Supabase migration list és repository file inventory olvasásán kívül production DB művelet nem történt. Nem futott DDL/DML, migration repair, GRANT/REVOKE, Auth/RLS változtatás vagy deploy.
@@ -285,4 +285,19 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - A migrációs függőségi táblázat előzetes, SQL-forrás review és teljes CI replay által még validálandó. A privilege-lock migrációk csak RPC-kompatibilis app deploy és smoke után jöhetnek szóba.
 - A JARVIS app production host jelenleg nincs igazolva; ezért deploy/health gate blokkolt.
 - **P0-004 továbbra is BLOKKOLT / runbook DRAFT.** A dokumentáció elkészült, de a drift teljes egyeztetése, független SQL review, migrációspecifikus expand/contract terv, app host és release GO döntés hiányzik.
-- Következő lépés: a 39 repository migráció és 26 production ledger rekord géppel ellenőrzött, fájlonkénti SQL-hash/postcondition egyeztetése read-only módban; ezután a hiányzó dependency bizonyítékok pótlása izolált PostgreSQL 17 CI-ben. Production módosítás továbbra sincs engedélyezve.
+- Következő lépés: a 40 repository migráció és 25 production ledger rekord géppel ellenőrzött, fájlonkénti SQL-hash/postcondition egyeztetése read-only módban; ezután a hiányzó dependency bizonyítékok pótlása izolált PostgreSQL 17 CI-ben. Production módosítás továbbra sincs engedélyezve.
+
+
+## 16. Production migration history és CRM / Opportunity / RLS read-only audit (2026-11-29)
+
+- Vizsgált main SHA: bcf55d2437a52487f57e9633bc47dee527d86bdd.
+- Production projekt: Jarvis / kiutreccucbegskxowek, PostgreSQL 17.11, ACTIVE_HEALTHY.
+- Friss számlálás: 25 production migration history rekord, 40 repository SQL migrációs fájl, 16 repository-only fájl, 1 production-only ledger név. 13 ledger sor version mezője eltér a repositoryban szereplő migráció timestampjétől.
+- A korábbi P0-004 szöveg 26/39 számlálása hibás volt; a runbook 9. fejezete javítva és a friss production objektum-audittal kibővítve.
+- CRM: a lead_customer_lifecycle és lead_customer_lifecycle_events táblák productionben léteznek, RLS enabled és shared-read policy jelen van. A CRM owner assignment migráció nincs a ledgerben; assigned_to, assigned_to_user_id oszlopok és list_crm_assignable_users / assign_lead_customer_owner függvények hiányoznak. Az inbound reply migráció sincs a ledgerben; source_message_id, inbound_reply_recorded event és record_crm_inbound_reply hiányzik.
+- Opportunity Engine: a core táblák (business_pain_hypotheses, market_problem_patterns, market_pattern_pains, saas_opportunities) productionben jelen vannak és RLS enabled. A scoring/evidence kiegészítő oszlopok nem láthatók; opportunity_assessments, market_pattern_review_events, saas_opportunity_review_events, intelligence_entities és intelligence_relationships táblák hiányoznak. Az erre épülő assessment, graph és review migrációk repository-only állapotúak.
+- RLS: a vizsgált public base táblák mindegyikén RLS enabled; a lekérdezett role-based policyk admin/operator/reader szerepeket használnak. A policy definíciók private.current_user_jwt() helperen keresztül app_metadata.role értéket olvasnak. RLS FORCE egyik vizsgált táblán sem volt beállítva. A nem létező táblák RLS policyi live nem auditálhatók.
+- A pg_proc read-only ellenőrzésben a vizsgált SECURITY DEFINER függvények üres search_path beállítással futottak; a CRM owner/inbound és Opportunity Engine assessment/graph függvények hiányoznak.
+- Műveleti határ: kizárólag migration history listázás, GitHub fájlolvasás és SELECT alapú catalog/information_schema/pg_policies/pg_proc audit történt. Production DDL/DML, migration repair, GRANT/REVOKE, adatírás vagy deploy nem történt.
+- Részletes eredmények: [JARVIS_RELEASE_ROLLBACK_RUNBOOK.md – 9. fejezet](JARVIS_RELEASE_ROLLBACK_RUNBOOK.md#9-2026-11-29--célzott-production-objektum-postcondition-audit-read-only).
+- **Döntés: NO-GO.** A CRM owner/inbound, Opportunity scoring/assessment/graph/review migrációk productionre telepítése nincs engedélyezve. Következő lépés a 16 repository-only migráció SQL-függőségeinek és postconditionjeinek teljes elemzése, majd izolált PostgreSQL 17 CI replay és Auth/JWT/RLS role-matrix ellenőrzés.
