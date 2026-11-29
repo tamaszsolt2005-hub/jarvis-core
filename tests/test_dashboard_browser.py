@@ -217,7 +217,7 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     mobile_page.get_by_role("button", name="Belépés").click()
                     mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
                     sidebar = mobile_page.locator('[data-testid="stSidebar"]')
-                    open_sidebar_controls = mobile_page.locator('[data-testid="stSidebarCollapsedControl"]')
+                    open_sidebar_controls = mobile_page.locator('[data-testid="stExpandSidebarButton"]')
 
                     def sidebar_is_closed() -> bool:
                         state = sidebar.evaluate(
