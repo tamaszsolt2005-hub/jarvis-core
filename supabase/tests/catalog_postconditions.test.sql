@@ -59,6 +59,16 @@ BEGIN
      -- Include base/partitioned tables plus views, materialized views,
      -- and foreign tables exposed in the public API schema.
      AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+     -- Ignore relations installed as members of extensions (e.g. pgTAP
+     -- diagnostic views); application-created relations remain in scope.
+     AND NOT EXISTS (
+       SELECT 1
+         FROM pg_depend d
+        WHERE d.classid = 'pg_class'::regclass
+          AND d.objid = c.oid
+          AND d.refclassid = 'pg_extension'::regclass
+          AND d.deptype = 'e'
+     )
      AND (
        has_table_privilege('anon', c.oid, 'SELECT')
        OR has_table_privilege('anon', c.oid, 'INSERT')
