@@ -155,10 +155,10 @@ Ezeknél a kód egy része már rendelkezésre áll, de a teljes üzleti, integr
 
 ### 3.1 P0 – UI és kiadási stabilitás
 
-1. **Mobil sidebar:** CSS és Playwright nyitás/zárás teszt készült, de a Streamlit tényleges selectorát korábban rosszul azonosítottuk. A selector javítása a `cfb58d3` commitban került be; a legfrissebb teljes CI még fut. Nincs végleges elfogadás.
+1. **Mobil sidebar és topbar:** a sidebar nyitás/zárás és login 320/390 px Playwright tesztjei már léteznek. A 320 px screenshot review külön felső státusz/profil topbar-takarást jelzett; erre mobil felső padding és topbar layout fix készült (`5a2377f`), valamint új 320/390 px Playwright viewport/header-visibility assertion (`9f19fbe`). Az új HEAD CI és screenshot review még szükséges; addig nincs végleges vizuális elfogadás.
 2. **Login mobilnézet:** 320/390 px méret, minimum betűméret, viewporton belüliség és heading/toolbar ütközés tesztje megvan. A korábbi CI screenshotokon a login form elfért; a friss módosítások aktuális HEAD-en futó CI- és screenshot-ellenőrzése még szükséges.
 3. **Production UI smoke:** nincs igazolt JARVIS production app-host/URL, ezért valódi production böngészős smoke nem végezhető.
-4. **Release runbook:** migrációs eltérések és pre/postcondition mátrix dokumentált, de a runbook DRAFT; nincs release-napi backup/restore, deploy és rollback teljes igazolás.
+4. **Release runbook és migrációs forrás-egyeztetés:** a 13 ledger version/name eltérés eredete bizonyított, a korábbi production-only snapshot-read SQL külön repository fájlban reprezentált, a 16 repo-only feature migráció fájlonkénti pre/postcondition/rollback mátrixa és a release STOP gate-ek dokumentáltak. A 41 fájlos CI replay újraellenőrzése, független SQL review, release-napi backup/restore, jóváhagyott host és tényleges deploy/rollback smoke továbbra sincs igazolva; production release NO-GO.
 
 ### 3.2 Lead → task → CRM → outcome teljes folyamat
 
