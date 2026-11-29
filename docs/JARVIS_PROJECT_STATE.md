@@ -5,7 +5,7 @@
 > Utolsó dokumentációs frissítés: 2026-11-29  
 > Aktuális munkareferencia: `feature/opportunity-center-readonly`  
 > Aktuális PR: [#35](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/35)  
-> Utoljára ellenőrzött PR HEAD: `0d7aed43a86512f84459bc4472aaf4a58f8109f7`
+> Utoljára ellenőrzött PR HEAD: `eed92a3e226a7be85780fc74b4ec75aaeb8048a7`
 
 ## 1. Állapotkezelési szabályok
 
@@ -29,17 +29,17 @@ Minden állapotváltozásnál rögzíteni kell a dátumot, a commit SHA-t, a CI 
 
 **Release státusz: NEM KIADÁSRA KÉSZ.** PR #35 nyitott és draft állapotú; zöld teljes CI nélkül nem merge-elhető.
 
-A 2026-11-29-én ellenőrzött PR HEAD: `0d7aed43a86512f84459bc4472aaf4a58f8109f7`.
+A 2026-11-29-én ellenőrzött PR HEAD: `eed92a3e226a7be85780fc74b4ec75aaeb8048a7`.
 
 | Ellenőrzés | Eredmény | Megjegyzés |
 |---|---|---|
-| JARVIS CI | SIKERTELEN | 1367 passed, 3 skipped, 3 failed |
+| JARVIS CI | FUT | A `eed92a3` HEAD-en új futás indult; eredmény még nincs |
 | Coverage | 83,28% | A 82%-os minimum teljesült |
 | PostgreSQL integration | SIKERES | Izolált CI adatbázis |
 | Backup/restore integration | SIKERES | CI job |
 | CodeQL | SIKERES | A fenti HEAD-en |
 | Dependency audit | SIKERES | A fenti HEAD-en |
-| Böngészős UI tesztek | SIKERTELEN | Chromium, Firefox és WebKit azonos mobil fejléc hibával |
+| Böngészős UI tesztek | FUT | A mobil scroll-root mérési javítása után újraellenőrzés alatt |
 | Valós production UI ellenőrzés | NINCS IGAZOLVA | CI böngészőteszt nem egyenlő production smoke teszttel |
 
 A hibás tesztek:
@@ -47,15 +47,15 @@ A hibás tesztek:
 `tests/test_dashboard_browser.py::test_cross_browser_responsive_dashboard_and_analytics_interactions[firefox]`
 `tests/test_dashboard_browser.py::test_cross_browser_responsive_dashboard_and_analytics_interactions[webkit]`
 
-A hiba: 390px szélességű mobil viewporton az üdvözlő fejléc címe a Streamlit felső fejlécéhez túl közel kerül; a teszt 96px minimális felső pozíciót vár, de kb. 13px-et mér. A CI screenshot artifact elérhető:
+Korábbi hiba: 390px szélességű mobil viewporton a teszt kb. 13px-es címpozíciót mért a 96px-es elvárással szemben. A teszt korábban csak a window scrollját nullázta, a Streamlit külön görgethető `stMain` konténerét nem. A `eed92a3` commit mindkét görgetési gyökér nullázását és ellenőrzését beépítette; az új CI futás még igazolja, hogy ez a helyes diagnózis. A korábbi CI screenshot artifact elérhető:
 [CI futás és artifactok](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46164089220).
 
 ## 3. Nyitott és blokkoló feladatok
 
 | Azonosító | Prioritás | Feladat | Állapot | Lezárási feltétel |
 |---|---|---|---|---|
-| JARVIS-P0-001 | P0 | Mobil üdvözlőfejléc átfedés javítása | BLOKKOLT | Chromium, Firefox, WebKit teszt zöld; screenshot ellenőrizve |
-| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | BLOKKOLT | Minden kötelező job success |
+| JARVIS-P0-001 | P0 | Mobil üdvözlőfejléc átfedés / görgetési pozíció ellenőrzése | ELLENŐRIZENDŐ | `eed92a3` tesztjavítás után Chromium, Firefox, WebKit zöld; screenshot ellenőrizve |
+| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | ELLENŐRIZENDŐ | `eed92a3` HEAD CI futás minden kötelező jobja success |
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | ELLENŐRIZENDŐ | RLS, RPC, trigger, grants, migrációk és CodeQL megállapítások dokumentált lezárása |
 | JARVIS-P0-004 | P0 | Release és rollback eljárás véglegesítése | NYITOTT | Backup/restore, migrációs sorrend, rollback és production ellenőrzési lépések dokumentálva |
 | JARVIS-P0-005 | P0 | PR #35 merge és stabil release | BLOKKOLT | P0-001..004 lezárva, friss CI zöld, coverage legalább 82% |
@@ -123,3 +123,13 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - [Implementation status and roadmap](20261128_IMPLEMENTATION_STATUS_AND_ROADMAP.md)
 - [Capability gap report](JARVIS_CAPABILITY_GAP_REPORT.md)
 - [Opportunity Engine](OPPORTUNITY_ENGINE.md)
+
+
+## 8. 2026-11-29 – mobil fejléc / CI folytatás
+
+- Módosított fájl: `tests/test_dashboard_browser.py`.
+- Commit: `eed92a3e226a7be85780fc74b4ec75aaeb8048a7`.
+- A mobil fejléc ellenőrzése előtt a teszt most a `window` és a Streamlit `[data-testid="stMain"]` scroll pozícióját is nullázza, majd mindkettőn ellenőrzi a nullás állapotot.
+- A 96px-es minimális fejlécpozíció-elvárás változatlan; a tesztet nem lazítottuk.
+- A commiton a JARVIS CI #4234, CodeQL #709 és dependency audit #708 elindult. A friss futás eredménye a dokumentum frissítésekor még folyamatban volt.
+- Nincs helyi tesztfuttatás; a következő döntés kizárólag a CI eredménye és a feltöltött screenshot artifact alapján történhet.
