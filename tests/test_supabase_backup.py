@@ -197,6 +197,12 @@ def test_local_restore_auth_compatibility_is_scoped_to_isolated_restore():
     assert "GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role" in sql
 
 
+def test_local_restore_extensions_compatibility_is_scoped_to_isolated_restore():
+    sql = backup._local_supabase_extensions_compatibility_sql()
+    assert "CREATE SCHEMA IF NOT EXISTS extensions" in sql
+    assert "CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions" in sql
+
+
 def test_restore_sql_reuses_existing_public_schema():
     schema = "CREATE SCHEMA public;" + chr(10) + "ALTER SCHEMA public OWNER TO postgres;" + chr(10) + "CREATE TABLE public.sample(id integer);"
     data = "COPY public.sample (id) FROM stdin;" + chr(10) + "1" + chr(10) + "\\." + chr(10)
