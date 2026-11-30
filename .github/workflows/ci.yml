@@ -779,7 +779,7 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128110000_saas_opportunity_review_workflow.sql
           # Verify the full cross-company pattern -> SaaS shortlist -> assessment path.
           opportunity_e2e_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/opportunity_discovery_e2e.test.sql)"
-          printf '%s\\n' "$opportunity_e2e_output"
+          printf '%s\n' "$opportunity_e2e_output"
           if grep -q '^not ok ' <<< "$opportunity_e2e_output"; then
             echo "pgTAP reported failed Opportunity Discovery E2E assertions."
             exit 1
