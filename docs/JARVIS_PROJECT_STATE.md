@@ -962,3 +962,28 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - A későbbi többfelhasználós modell külön feladat lesz. Ez a domain-specifikus egyszerűsítés nem változtatja meg a JARVIS többi moduljának meglévő RBAC szabályait.
 
 **Állapot:** terv dokumentációja frissítve; SQL migration, RLS, GRANT/REVOKE, RPC, idempotency és pgTAP implementáció továbbra sincs kész. Production DB nem módosult. A CLI migration létrehozásához szükséges fejlesztői checkout továbbra sem áll rendelkezésre ebben a GitHub-only munkamenetben; helyi parancsot nem kérünk a telefonról.
+
+
+## 42. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-002: Customer Validation domain input hardening
+
+**Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-002`  
+**Branch:** `feat/opportunity-customer-validation-v2`  
+**PR:** [#43](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/43), OPEN/DRAFT, nem merge-ölt.
+
+### 42.1 Javítások
+- `_iso_date`: teljes dátumsztringet ellenőriz, nem fogad el ISO dátum után fűzött szöveget vagy datetime suffixet.
+- `recording_stored`: szigorú boolean típusellenőrzés; a `"false"` szöveg nem válhat igaz értékké. Hangfelvétel továbbra is csak `explicit_recording` consent mellett jelölhető tároltnak.
+- Pénzösszeg: a két tizedesre kerekített értéknek is pozitívnak kell maradnia; a 0.001/0.004 összeg nem fogadható el úgy, hogy 0.00-ként kerüljön vissza.
+- Regressziós tesztek bővítve hibás dátum utáni suffixre, datetime bemenetre, string booleanre és cent alatti összegekre.
+
+### 42.2 Commitok és CI
+- Domain hardening commit: `a00420f4724e4186573f1eaf16067e53eb3eb3f1`.
+- Regressziós teszt commit: `cebd9dd71e2ec7b4f9e9d7362b7e681f3345c68e`.
+- A két commit után új JARVIS CI, CodeQL és dependency audit futás indult; az eredményük még nem tekinthető sikeresnek, amíg be nem fejeződnek és a legfrissebb HEAD-et nem fedik.
+- Helyi teszt nem futott.
+
+### 42.3 Korlátok
+- Ez kizárólag Python domain validáció és unit teszt változás; SQL schema/RLS/RPC/pgTAP továbbra sincs implementálva.
+- Production DB, Supabase migration, customer data, provider, worker, scheduler és outbound email nem érintett.
+- A korábban parkolópályára tett 320px topbar assertiont nem módosítottuk.
+- PR #43 OPEN/DRAFT; merge nem történt.
