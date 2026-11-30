@@ -178,3 +178,8 @@ A javítás a repository-only `20261127130000_opportunity_assessment_approvals.s
 - a `tests/test_opportunity_discovery_e2e.py` a tényleges Python discovery és evaluator kódot komponálja determinisztikus fake DB-vel és mock providerrel; kétszeri discovery idempotencia, shortlist gate, forrásvalidáció és nem perzisztáló preview ellenőrzéssel.
 
 Minden új teszt CI-ben fut; production adatbázison egyik migráció sem futott le. Nincs élő provider hívás, nincs assessment automatikus mentés, nincs scheduler vagy outbound email.
+
+
+## Ügyfélvalidáció, WTP és pilot
+
+A technikai Opportunity Score nem igazolja a tényleges ügyféligényt vagy fizetési hajlandóságot. A first-party interjú, árteszt, LOI és pilot-bizonyítékok külön kezelési módszertana és a következő adatmodell terve a [Opportunity Customer Validation Playbook](OPPORTUNITY_CUSTOMER_VALIDATION_PLAYBOOK.md) dokumentumban található. A publikus desk-research evidence-t nem szabad interjú- vagy fizetési bizonyítékként feltüntetni.
