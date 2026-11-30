@@ -331,3 +331,11 @@ Minden modul külön azonosítót kap; előbb forráskód- és séma-audit, majd
 - A meglévő approval SQL teszt 15 assertionre bővült.
 - CI eredmény a `cc9c33c` HEAD-en: SQL E2E 18/18 és approval matrix 15/15 PASS; backup/restore + migration replay és Company Research PostgreSQL integration SUCCESS; CodeQL és dependency audit SUCCESS. Python/AppTest/Playwright: 1372 PASS, 3 SKIP, 3 FAIL, 83.30% coverage. A három bukás kizárólag a korábban parkolópályára tett 320px topbar vizuális assertion; az új Opportunity composed Python E2E a sikeres tesztek között van. A teljes JARVIS CI emiatt FAIL, nem release-ready.
 - Nem igazolt: élő provider, valós fizetési hajlandóság, ügyfélinterjú/pilot, production DB, production UI és deploy. A teljes release továbbra is NO-GO.
+
+
+## 11. Opportunity ügyfélvalidáció – módszertan dokumentálva, implementáció nyitott
+
+- `docs/OPPORTUNITY_CUSTOMER_VALIDATION_PLAYBOOK.md` rögzíti a desk research, problem interview, solution validation, WTP, LOI, paid pilot és repeatability bizonyítéki szintjeit.
+- Külön kezeli a nyilvános forrásbizonyítékot és a first-party ügyfélinterjú / kereskedelmi bizonyítékot.
+- Meghatározza az interjúk rögzítési minimumát, a W0–W5 fizetési hajlandóság létrát, a pilot elfogadási kaput, az előre rögzítendő validációs küszöböket és az adatminimalizálási elveket.
+- **Állapot:** dokumentált módszertan; nincs még validation adatmodell, dashboard tab, ügyféladat vagy valós pilot. Ezek külön fejlesztési és felhasználói tevékenységet igényelnek.

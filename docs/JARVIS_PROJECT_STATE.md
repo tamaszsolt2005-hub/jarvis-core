@@ -899,3 +899,35 @@ A jelenlegi táblákban nincs dedikált, append-only ügyfélvalidációs esemé
 - A következő implementáció előtt a Supabase CLI-vel kell létrehozni a migrációt; a schema/RLS/pgTAP ellenőrzés kizárólag izolált CI PostgreSQL-ben történhet.
 
 **Állapot:** specifikáció elkészült; implementáció és üzleti bizonyíték NYITOTT. A teljes release továbbra is NO-GO.
+
+## 40. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: Opportunity ügyfél-, WTP- és pilot-validáció
+
+**Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
+**Branch:** `docs/opportunity-validation-playbook`  
+**Kiinduló Opportunity E2E HEAD:** `7b672d88c08214ed087b4051938c4047ad854198`  
+**Dokumentációs commit:** `762d0dae0d0ae359788d75275ac7927949eeca09`  
+**PR:** #42 – dokumentációs munkacsomag; a merge a PR #41 ügyfélvalidációs specifikációjával együtt történik.
+
+### 39.1 Miért szükséges
+A PR #40 technikailag igazolja a source-backed pain → market pattern → SaaS candidate → shortlist → evaluator preview / approval utat, de a technikai pontszám nem igazolja a valós ügyféligényt, a WTP-t vagy a pilot-eredményt. A jelenlegi score evidence kizárólag a pain rekordokban tárolt, pontosan egyező publikus HTTP(S) forrásokat fogadja el; first-party interjú, árteszt, LOI és pilot bizonyíték külön adatmodellt igényel.
+
+### 39.2 Dokumentált validációs módszertan
+Új dokumentum: `docs/OPPORTUNITY_CUSTOMER_VALIDATION_PLAYBOOK.md`.
+- Desk research, problem interview, solution validation, commercial intent, paid pilot és repeatability külön bizonyítéki szintek.
+- 8–12 független interjúra irányadó mintavétel; konkrét múltbeli esetek, gyakoriság, baseline, workaround és cáfoló bizonyíték.
+- WTP létra W0–W5: nincs adat → általános érdeklődés → konkrét árreakció → budget/beszerzési út → írásos kereskedelmi szándék → ténylegesen fizetett pilot.
+- Pilot gate: ügyfél/döntéshozó, scope, 1–3 KPI baseline/target, időkeret, kereskedelmi feltétel, kockázat, stop feltétel és explicit jóváhagyás.
+- A javasolt validációs küszöböket az eredmények áttekintése előtt kell rögzíteni; utólagos küszöb-lazítás tilos.
+- Adatminimalizálás: anonimizált jegyzet, minimális szerepkör-adat, felvétel csak külön hozzájárulással és jóváhagyott adatkezeléssel.
+- A playbook különválasztja a publikus desk-research evidence-t a first-party customer evidence-től.
+
+### 39.3 Következő implementációs lépés
+Külön adatmodell szükséges validation cycle, customer interview, commercial/WTP signal, pilot proposal és append-only decision event táblákkal. A dashboard új Ügyfélvalidáció tabja csak authenticated admin/operator írást, reader számára kontrollált anonimizált olvasást adhat. Minden RLS/RPC authz kizárólag app_metadata szerepkört használhat. A részletes sémát, consent-mezőket, retentiont, státuszátmeneteket és role-mátrixot a migráció előtt véglegesíteni kell.
+
+### 39.4 Biztonsági és scope-határok
+- Ez a commit kizárólag dokumentáció; nincs SQL migráció, DB írás vagy production művelet.
+- Nincs ügyfélmegkeresés, e-mail, élő provider/API hívás, scheduler vagy worker.
+- Nincs személyes adat vagy ügyfélinterjú-adat létrehozva.
+- PR #40 továbbra is OPEN/DRAFT és nem merge-ölt; PR #38/#39 merge-elése továbbra is külön engedélyhez kötött.
+- A dokumentált küszöbök kezdeti operatív javaslatok, nem statisztikai bizonyítékok.
+- **Státusz: módszertan dokumentálva; adatmodell, dashboard és valós ügyfél-validáció még NYITOTT.**
