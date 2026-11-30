@@ -58,6 +58,7 @@ Az alábbiak korábbi read-only production katalógus- és SQL-vizsgálatokból 
 4. Minden eltérő verzió SQL- és katalógus-postcondition összevetése: alkalmazott hatás, részleges alkalmazás, ténylegesen hiányzó objektum.
 5. Verzió/név eltérés külön dokumentálása, változtatás nélkül.
 6. Függőségi és adatmegőrzési terv elkészítése. Éles DDL/DML, GRANT/REVOKE vagy migrációalkalmazás csak külön konkrét jóváhagyással.
+7. A hivatalos Supabase CLI futtatására alkalmas shell/checkout környezet nem állt rendelkezésre; ezért a CLI-parancsok nem futottak le. A katalógusvizsgálat csak kiegészítő read-only bizonyíték, nem a CLI-egyeztetés helyettesítője.
 
 **Tilos:** vak migráció-replay, `db push`, `migration repair`, kézi ledger-átírás, illetve a hivatalos CLI workflow megkerülése.
 
