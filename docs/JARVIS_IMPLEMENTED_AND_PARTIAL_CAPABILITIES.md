@@ -329,5 +329,5 @@ Minden modul külön azonosítót kap; előbb forráskód- és séma-audit, majd
 - Új SQL E2E: `supabase/tests/opportunity_discovery_e2e.test.sql` (18 assertion), két külön cég source-backed pain adataival, role-spoof negatív esetekkel, pattern review, SaaS review, shortlist és assessment mentés.
 - Új Python composed E2E: `tests/test_opportunity_discovery_e2e.py`, valós discovery/evaluator függvények fake DB és mock provider mellett; idempotencia, shortlist gate és nem perzisztáló preview.
 - A meglévő approval SQL teszt 15 assertionre bővült.
-- **CI/CodeQL/dependency audit még folyamatban** a branch legfrissebb HEAD-jén; a sikeresség nem állítható addig, amíg a runok le nem zárulnak.
+- CI eredmény a `cc9c33c` HEAD-en: SQL E2E 18/18 és approval matrix 15/15 PASS; backup/restore + migration replay és Company Research PostgreSQL integration SUCCESS; CodeQL és dependency audit SUCCESS. Python/AppTest/Playwright: 1372 PASS, 3 SKIP, 3 FAIL, 83.30% coverage. A három bukás kizárólag a korábban parkolópályára tett 320px topbar vizuális assertion; az új Opportunity composed Python E2E a sikeres tesztek között van. A teljes JARVIS CI emiatt FAIL, nem release-ready.
 - Nem igazolt: élő provider, valós fizetési hajlandóság, ügyfélinterjú/pilot, production DB, production UI és deploy. A teljes release továbbra is NO-GO.
