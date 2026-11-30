@@ -13,6 +13,8 @@ from jarvis_errors import report_error
 
 
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
+_APPROVAL_TOKEN = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
+_APPROVAL_PRINCIPAL = re.compile(r"^(?:legacy|auth):[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
 _PRIORITIES = {"normal", "high", "urgent"}
 _LOCAL_TZ = ZoneInfo("Europe/Budapest")
 
@@ -239,9 +241,9 @@ def execute_task_action(
         raise PermissionError("A feladatművelethez adatbázisban rögzített jóváhagyás szükséges.")
     token = approval.get("token")
     principal = approval.get("principal")
-    if not isinstance(token, str) or len(token) < 32:
+    if not isinstance(token, str) or not _APPROVAL_TOKEN.fullmatch(token):
         raise PermissionError("A jóváhagyási token hiányzik vagy érvénytelen.")
-    if not isinstance(principal, str) or not principal.strip() or len(principal) > 100:
+    if not isinstance(principal, str) or not _APPROVAL_PRINCIPAL.fullmatch(principal):
         raise PermissionError("A jóváhagyás felhasználói kötése hiányzik vagy érvénytelen.")
 
     # The enforcement helper swaps the legacy service client for a verified
