@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(10);
+SELECT plan(14);
 
 SELECT ok(
   EXISTS (
@@ -36,6 +36,11 @@ VALUES ('CRM inbound customer fixture','https://crm-inbound-customer.invalid')
 RETURNING id \gset inbound_customer_lead_
 INSERT INTO public.lead_review_states (lead_id,review_status)
 VALUES (:'inbound_customer_lead_id','approved');
+INSERT INTO public.leads (company_name,website)
+VALUES ('CRM inbound conflict fixture','https://crm-inbound-conflict.invalid')
+RETURNING id \\gset inbound_conflict_lead_
+INSERT INTO public.lead_review_states (lead_id,review_status)
+VALUES (:'inbound_conflict_lead_id','approved');
 INSERT INTO public.lead_customer_lifecycle (lead_id,stage,updated_by)
 VALUES (:'inbound_customer_lead_id','customer','00000000-0000-0000-0000-000000000001');
 
@@ -101,6 +106,47 @@ SELECT is(
   (SELECT stage FROM public.lead_customer_lifecycle WHERE lead_id=:'inbound_customer_lead_id'),
   'customer',
   'later lifecycle stages are never moved backwards by an inbound reply'
+);
+
+SELECT throws_ok(
+  'SELECT public.record_crm_inbound_reply(' ||
+  quote_literal(:'inbound_lead_id') || '::uuid,' ||
+  quote_literal('   ') || ',' ||
+  quote_literal('interested') || ',' ||
+  quote_literal('Valid inbound reply summary') || ')',
+  '22023',
+  'crm_inbound_message_id_invalid',
+  'blank source message IDs are rejected'
+);
+SELECT throws_ok(
+  'SELECT public.record_crm_inbound_reply(' ||
+  quote_literal(:'inbound_lead_id') || '::uuid,' ||
+  quote_literal('<inbound-invalid-category>') || ',' ||
+  quote_literal('forged') || ',' ||
+  quote_literal('Valid inbound reply summary') || ')',
+  '22023',
+  'crm_inbound_reply_category_invalid',
+  'unknown reply categories are rejected'
+);
+SELECT throws_ok(
+  'SELECT public.record_crm_inbound_reply(' ||
+  quote_literal(:'inbound_lead_id') || '::uuid,' ||
+  quote_literal('<inbound-invalid-summary>') || ',' ||
+  quote_literal('interested') || ',' ||
+  quote_literal('  ') || ')',
+  '22023',
+  'crm_inbound_reply_summary_required',
+  'empty summaries are rejected'
+);
+SELECT throws_ok(
+  'SELECT public.record_crm_inbound_reply(' ||
+  quote_literal(:'inbound_conflict_lead_id') || '::uuid,' ||
+  quote_literal('<inbound-unique-1>') || ',' ||
+  quote_literal('later') || ',' ||
+  quote_literal('Same message ID cannot belong to another lead') || ')',
+  '23505',
+  'crm_inbound_message_id_conflict',
+  'a source message ID cannot be replayed against a different lead'
 );
 RESET ROLE;
 SELECT * FROM finish();
