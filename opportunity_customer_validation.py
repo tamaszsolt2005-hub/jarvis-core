@@ -47,9 +47,12 @@ def _optional_text(payload: Mapping[str, Any], key: str, *, maximum: int = 4000)
 def _iso_date(payload: Mapping[str, Any], key: str) -> date:
     raw = _required_text(payload, key, maximum=32)
     try:
-        return date.fromisoformat(raw[:10])
+        parsed = date.fromisoformat(raw)
     except ValueError as exc:
         raise CustomerValidationError(f"{key}_must_be_iso_date") from exc
+    if parsed.isoformat() != raw:
+        raise CustomerValidationError(f"{key}_must_be_iso_date")
+    return parsed
 
 
 def _positive_amount(payload: Mapping[str, Any], key: str = "amount") -> Decimal:
@@ -59,7 +62,10 @@ def _positive_amount(payload: Mapping[str, Any], key: str = "amount") -> Decimal
         raise CustomerValidationError(f"{key}_must_be_positive_number") from None
     if not amount.is_finite() or amount <= 0 or amount > Decimal("1000000000000"):
         raise CustomerValidationError(f"{key}_must_be_positive_number")
-    return amount.quantize(Decimal("0.01"))
+    rounded = amount.quantize(Decimal("0.01"))
+    if rounded <= 0:
+        raise CustomerValidationError(f"{key}_must_be_positive_number")
+    return rounded
 
 
 def validate_customer_interview(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -79,10 +85,13 @@ def validate_customer_interview(payload: Mapping[str, Any]) -> dict[str, Any]:
     consent = str(payload.get("consent_status") or "").strip()
     if consent not in CONSENT_STATUSES:
         raise CustomerValidationError("consent_status_invalid")
-    if payload.get("recording_stored") and consent != "explicit_recording":
+    recording_stored = payload.get("recording_stored", False)
+    if not isinstance(recording_stored, bool):
+        raise CustomerValidationError("recording_stored_must_be_boolean")
+    if recording_stored and consent != "explicit_recording":
         raise CustomerValidationError("recording_requires_explicit_consent")
     normalized["consent_status"] = consent
-    normalized["recording_stored"] = bool(payload.get("recording_stored", False))
+    normalized["recording_stored"] = recording_stored
     return normalized
 
 
