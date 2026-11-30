@@ -254,6 +254,7 @@ def test_close_and_update_parser_rejects_invalid_commands(command, expected):
     {**_create_action(), "unexpected": True},
     {**_create_action(), "notes": 3},
     {**_create_action(), "notes": "x" * 1001},
+    {"type": "update", "id": TASK_ID, "updates": {"outcome": "pozitív:\\nrejtett második sor"}, "operation_id": OPERATION_ID},
     {**_create_action(), "due_at": "not-a-date"},
     {**_create_action(), "lead_id": "not-a-uuid"},
     {**_create_action(), "lead_id": None},
