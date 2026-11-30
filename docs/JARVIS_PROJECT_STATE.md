@@ -1024,3 +1024,10 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Ez specifikációs dokumentációs commit; nincs alkalmazáskód, SQL migration, pgTAP, DB vagy production változás.
 - PR #43 OPEN/DRAFT, nem merge-ölt. A PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
 - A be0bd281d8704f00aebc8c14567d7f71f429583a HEAD-en CodeQL és dependency audit SUCCESS; JARVIS CI test job még futott az utolsó ellenőrzéskor; backup/restore és Company Research Postgres integráció SUCCESS.
+## 47. 2026-11-30 – JARVIS-P1-007: lock-sorrend és FK-integritás pontosítása
+- A Task owner/follow-up tervet párhuzamossági szempontból tovább pontosítottam: minden Task+CRM multi-row tranzakció egységes Task → lifecycle lock-sorrendet követ. CRM link/cancel először lock nélkül kiolvassa a Task ID-t, majd Task FOR UPDATE, lifecycle FOR UPDATE és pointer recheck; Task close/update ugyanezt a sorrendet használja.
+- Referenciális integritás: tasks UNIQUE(id, lead_id), lifecycle composite FK(next_action_task_id, lead_id), partial UNIQUE index a next_action_task_id mezőn. Az open státusz és approved lead zárolás alatti RPC-ellenőrzés marad.
+- Ez megelőzi a Task close és CRM cancel/link közötti lock-order deadlockot, és DB-szinten is tiltja a másik lead Taskjára mutató follow-upot. A teljes versenyhelyzet tesztmátrix dokumentálva.
+- Környezet-ellenőrzés: Supabase projekt `kiutreccucbegskxowek` branch listája továbbra is üres. A Supabase `create_branch` eszköz explicit óradíjas/compute költséget jelez, ezért nem hoztam létre fizetős DB branchet; production `apply_migration`/`execute_sql` nem használható erre a feladatra. Railway fork-exec eszköz létezik, de fork-create eszköz nincs, így repo checkout sandboxot sem lehet ebből a sessionből létrehozni.
+- CI a `14b9097` HEAD-en: CodeQL SUCCESS, dependency audit SUCCESS; JARVIS CI két runban még fut. Mindkettőn Company Research PostgreSQL integráció SUCCESS, test és backup/restore még in_progress az utolsó ellenőrzéskor.
+- Nincs SQL migration, pgTAP, alkalmazáskód vagy adatbázis-változás. Production DB érintetlen. PR #43 OPEN, nem merge-ölt; a tiltott PR-ek merge-tilalma változatlan.
