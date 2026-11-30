@@ -229,7 +229,15 @@ BEGIN
         'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE')
      OR NOT has_function_privilege('service_role',
         'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'lead identity/consent writes are not restricted to the atomic company RPC';
+    RAISE EXCEPTION
+       'lead identity/consent writes are not restricted to the atomic company RPC (aliases_select=%, candidates_select=%, leads_insert=%, leads_delete=%, leads_table_update=%, status_column_update=%, company_name_update=%)',
+       has_table_privilege('service_role', 'public.lead_company_aliases', 'SELECT'),
+       has_table_privilege('service_role', 'public.lead_contact_candidates', 'SELECT'),
+       has_table_privilege('service_role', 'public.leads', 'INSERT'),
+       has_table_privilege('service_role', 'public.leads', 'DELETE'),
+       has_table_privilege('service_role', 'public.leads', 'UPDATE'),
+       has_column_privilege('service_role', 'public.leads', 'status', 'UPDATE'),
+       has_column_privilege('service_role', 'public.leads', 'company_name', 'UPDATE');
   END IF;
 
   IF EXISTS (
