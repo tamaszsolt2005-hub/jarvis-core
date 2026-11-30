@@ -1,3 +1,5 @@
+> **Aktuális, felülíró állapot – 2026-11-30:** a részletes, main HEAD `5b97520e0a9fafd11363ecc5cd5ac529d3b30e12` alapján készült rendszeráttekintés és prioritásos hiánylista: [2026-11-30 teljes rendszeráttekintés](docs/20261130_SYSTEM_AUDIT_AND_NEXT_STEPS.md). A korábbi PR/branch/CI pillanatképek történetiek; a legfrissebb igazolt JARVIS CI, CodeQL és dependency audit ezen a HEAD-en sikeres. Az éles Supabase drift és a Task approval rollout továbbra is blokkoló; a CI nem production-validáció.
+
 ## 2026-11-30 – mobil WebKit teszt és GitHub Actions karbantartás
 
 - **Mobil/WebKit tesztstabilizálás:** a `tests/test_dashboard_browser.py` 320 px-es mobil ágában az oldalsáv nyitása/zárása után a Streamlit scroll-to-bottom konténer ismét eltolhatta az üdvözlő fejléc mérését. A teszt most megvárja az oldalsáv bezárási/rerun átmenetét, majd külön visszaállítja az app konténer, a dokumentum és a window scroll pozícióját, és csak a nullához közeli scroll állapot után végzi el a változatlan szigorú fejléc-pozíció és viewport-határok ellenőrzését. A tesztelvárásokat nem lazítottuk.

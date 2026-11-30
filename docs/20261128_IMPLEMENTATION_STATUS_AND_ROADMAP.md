@@ -1,3 +1,5 @@
+> **TÖRTÉNETI ÁLLAPOTFELVÉTEL – 2026-11-28:** ez a dokumentum a megadott napon rögzített állapotot őrzi, nem a jelenlegi main állapotot. A régi PR-, branch-, CI- és production állításokat ne használd aktuális státuszként. Az aktuális összesített felmérés: [2026-11-30 teljes rendszeráttekintés](20261130_SYSTEM_AUDIT_AND_NEXT_STEPS.md).
+
 # JARVIS – aktuális funkcióleltár, hiánylista és fejlesztési terv
 
 ## Kiegészítés – P1/P2 fejlesztési lépések (2026-11-28)

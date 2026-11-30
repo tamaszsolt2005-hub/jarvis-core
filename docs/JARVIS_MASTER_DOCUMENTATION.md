@@ -1,3 +1,5 @@
+> **Aktuális, felülíró állapot – 2026-11-30:** a részletes, main HEAD `5b97520e0a9fafd11363ecc5cd5ac529d3b30e12` alapján készült rendszeráttekintés és prioritásos hiánylista: [2026-11-30 teljes rendszeráttekintés](docs/20261130_SYSTEM_AUDIT_AND_NEXT_STEPS.md). A korábbi PR/branch/CI pillanatképek történetiek; a legfrissebb igazolt JARVIS CI, CodeQL és dependency audit ezen a HEAD-en sikeres. Az éles Supabase drift és a Task approval rollout továbbra is blokkoló; a CI nem production-validáció.
+
 # Aktuális funkcióleltár és fejlesztési terv – 2026-11-28
 
 A teljes, frissített funkcióleltár, a megvalósított/részleges/nem igazolt képességek, a hiánylista és a P0–P3 fejlesztési javaslatok az [aktuális állapot- és roadmap dokumentumban](20261128_IMPLEMENTATION_STATUS_AND_ROADMAP.md) találhatók. Ez a dokumentum a korábbi dátumozott összefoglalók mellett az aktuális PR #35 állapotát tekinti irányadónak.
