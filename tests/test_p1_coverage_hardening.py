@@ -325,7 +325,7 @@ def test_lead_research_actions_returns_existing_active_job_without_new_provider_
 
     db = _ActionDB(
         [{"id": "lead-1", "company_name": "Example Ltd"}],
-        [{"lead_id": "lead-1", "operation_id": "op-existing", "status": "running", "created_at": "2026-11-27T10:00:00Z"}],
+        [{"lead_id": "lead-1", "operation_id": "123e4567-e89b-12d3-a456-426614174002", "status": "running", "created_at": "2026-11-27T10:00:00Z"}],
     )
     monkeypatch.setattr(
         actions.CompanyResearchRuntimeConfig, "from_env",
