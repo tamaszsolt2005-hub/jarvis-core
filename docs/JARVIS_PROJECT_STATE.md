@@ -843,10 +843,17 @@ A SQL E2E adatbázis-oldali review/approval workflow-t teszteli; a Python fake D
 - `.github/workflows/ci.yml`: a 18 assertiones integrált Opportunity E2E futtatása a pattern review, assessment és SaaS review migrációk CI telepítése után; az approval teszt elvárt assertion száma 15.
 - `.github/workflows/codeql.yml` és `.github/workflows/dependency-audit.yml`: az új feature branch bekerült a push trigger branch listájába.
 - `docs/OPPORTUNITY_ENGINE.md`: a DB shortlist/validated gate és a zárolási garancia dokumentálva.
-- CI legfrissebb ismert futás a dokumentáció előtti kódon túl a branch jelenlegi HEAD-jén: [JARVIS CI #4498 / run 46369524220](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46369524220) – **IN PROGRESS**.
-- [CodeQL run 46369524152](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46369524152) – **IN PROGRESS**.
-- [Dependency audit run 46369524176](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46369524176) – **IN PROGRESS**.
-- A korábbi köztes commitokra indult futások a gyors egymás utáni pushok miatt cancel állapotba kerültek; csak a legfrissebb HEAD teljes futása számít.
+- A végleges kód-/teszt-HEAD `cc9c33ca96983b82d7bc93df7fd55bf0bbffca55` CI eredménye:
+  - [Push JARVIS CI run 46370117187](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46370117187): **FAIL** kizárólag a 320px-es, korábban parkolópályára tett topbar assertion miatt.
+  - [PR JARVIS CI run 46370123513](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46370123513): ugyanaz a **FAIL**.
+  - Python/AppTest/Playwright: **1372 passed, 3 failed, 3 skipped**; mindhárom bukás a `test_cross_browser_responsive_dashboard_and_analytics_interactions` 320px topbar mérés Chromium/Firefox/WebKit alatt. Az új Opportunity Discovery Python composed E2E a sikeres tesztek között futott.
+  - Coverage: **83.30%**, a 82%-os gate felett; artifact `15353728539`.
+  - Responsive screenshot artifact: `15353843154` (CI screenshotok, nem production UI smoke).
+  - Backup/restore + teljes migráció replay + pgTAP security/E2E: **SUCCESS**; az új Opportunity E2E 18/18, az assessment approval matrix 15/15.
+  - Company Research PostgreSQL integration: **SUCCESS**.
+  - [CodeQL run 46370118141](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46370118141): **SUCCESS**.
+  - [Dependency audit run 46370117264](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46370117264): **SUCCESS**.
+- A 320px topbar vizuális eltérés felhasználói döntés alapján továbbra is parkolópályán marad; nem javítottuk és nem számoltuk át zöld CI-vé. A release gate emiatt összességében továbbra sem zöld.
 
 ### 38.5 Biztonsági és scope-határok
 
@@ -855,5 +862,5 @@ A SQL E2E adatbázis-oldali review/approval workflow-t teszteli; a Python fake D
 - Nincs host vagy production UI smoke.
 - PR #40 draft; nem merge-ölt. PR #38/#39 változatlanul nyitott és merge-tiltott.
 - A score technikai működése nem bizonyít valós WTP-t, ügyféligényt vagy pilot-validációt.
-- **Státusz: CI és security eredményre vár; release/production NO-GO.**
+- **Státusz: Opportunity SQL E2E és security CI zöld; a teljes JARVIS CI a parkolt 320px topbar assertion miatt piros. PR #40 draft; release/production NO-GO.**
 
