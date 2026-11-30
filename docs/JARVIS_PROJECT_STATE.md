@@ -3,9 +3,9 @@
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
 > Utolsó dokumentációs frissítés: 2026-11-30  
-> Aktuális munkareferencia: `fix/p0-001-p0-004-release-gates`  
-> Aktuális PR: [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) – OPEN/DRAFT, nem merge-ölt; base: PR #38 branch  
-> A PR #38 és #39 merge-elése külön felhasználói engedély nélkül tilos.
+> Aktuális munkareferencia: `main`  
+> Aktuális JARVIS feature-PR-ek: #38, #39, #40, #41, #42, #43 – mind MERGED a `main` ágba 2026-11-30-án.  
+> A #38–#43 PR-lánc merge-engedélye megadva és végrehajtva; a 320px-es topbar vizuális assertion a merge-hez elfogadott kivétel, de a hiba nincs kijavítva.
 
 ## 1. Állapotkezelési szabályok
 
@@ -27,12 +27,14 @@ Minden állapotváltozásnál rögzíteni kell a dátumot, a commit SHA-t, a CI 
 
 ## 2. Aktuális release-állapot
 
-**Release státusz: NEM KIADÁSRA KÉSZ.** A PR #37 merge-ölve; a legfrissebb main HEAD `507d390c5592c8d2dc600dcd7e38b3de4bd521ae` teljes JARVIS CI-je, CodeQL-je és dependency auditja sikeres. A production encrypted backup #45 teljesen sikeres, a restore izolált PostgreSQL 17 célba igazolt. A P0-006 lezárható. A P0-001 screenshotok vizuális áttekintése, a P0-004 release/rollback runbook és a valós production UI smoke továbbra sincs igazolva; ezért a teljes release nem kész.
+**Release státusz: NEM KIADÁSRA KÉSZ.** A JARVIS feature PR #38–#43 mind merge-ölve a `main` ágba; merge utáni HEAD: `58b6804fc60a17cfc9d00855ad2d31565026ab92`. A PR #43 előtti teljes kódteszt (`46391170495`) 1390 passed, 3 failed, 3 skipped eredményt és 83,11% coverage-et adott; mindhárom hiba ugyanaz a korábban parkolt 320px-es topbar/Streamlit toolbar assertion. A felhasználó ezt a vizuális eltérést kifejezetten merge-kivételként elfogadta; a hiba nem javult meg, és nem tekintendő sikeres UI acceptance-nek. A PostgreSQL-integráció és backup/restore sikeres, CodeQL és dependency audit sikeres. A merge utáni main CI (`46393845538`) dokumentáláskor még fut; a két PostgreSQL job sikeres, a teszt job a Playwright böngészők telepítésénél tart, CodeQL és dependency audit sikeres. Production deploy, production migration és valós production UI smoke nem történt, ezért a teljes release továbbra sem kész.
 
 - PR #35 merge commit: `2b87a1da42d68334382361cde791778d02e08cbd`.
 - PR #35 végső ellenőrzött HEAD: `66bf50f42f4b159923a5a287f70e64e7d883b56f`.
 - PR #36 munkabranche: `fix/backup-private-schema-restore`; PR #36: [link](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/36); aktuális HEAD: `27ecdcdaa297dd883c53643b9a9f62bab99b5916`.
 - Main HEAD a PR #35 merge után: `2b87a1da42d68334382361cde791778d02e08cbd`.
+
+> **Történeti pillanatkép:** az alábbi PR #35/#36/#37 táblázat a korábbi release-állapotot rögzíti; a PR #38–#43 merge utáni, frissebb állapotát és CI-bizonyítékait az 50. fejezet tartalmazza.
 
 | Ellenőrzés | Eredmény | Megjegyzés |
 |---|---|---|
@@ -64,8 +66,8 @@ A main merge utáni hibás screenshot artifact:
 
 | Azonosító | Prioritás | Feladat | Állapot | Lezárási feltétel |
 |---|---|---|---|---|
-| JARVIS-P0-001 | P0 | Mobil chat oldalsáv, login tagline és státusz/profil topbar | JAVÍTÁS A MUNKABRANCHEN; ÚJ CI/SCREENSHOT REVIEW FÜGGŐBEN | Korábbi sidebar open/close és login tesztek megvannak. A 320px képen talált topbar/header takaráshoz mobil felső padding és topbar layout fix készült (`5a2377f`), új 320/390px Playwright láthatósági/viewport assertion (`9f19fbe`); az aktuális CI még nem zárult le. |
-| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | KÉSZ | Main HEAD `507d390c5592c8d2dc600dcd7e38b3de4bd521ae`, JARVIS CI #4290 success; 1372 passed, 3 skipped, coverage 83,29%; PostgreSQL jobok sikeresek |
+| JARVIS-P0-001 | P0 | Mobil chat oldalsáv, login tagline és státusz/profil topbar | RÉSZBEN LEZÁRT; 320px TOPBAR ELFOGADOTT MERGE-KIVÉTEL | A sidebar/login javítások és CI-ellenőrzések bekerültek mainbe. A 320px topbar/toolbar takarási assertion továbbra is bukik; a felhasználó a merge-hez kivételként elfogadta, de a vizuális hiba nincs kijavítva és a UI smoke nincs igazolva. |
+| JARVIS-P0-002 | P0 | Teljes CI zöldre hozása a legfrissebb HEAD-en | POST-MERGE ELLENŐRZÉS FUT; PIXEL ASSERTION KIVÉTEL | Main HEAD `58b6804fc60a17cfc9d00855ad2d31565026ab92`; CodeQL és dependency audit success, PostgreSQL és backup/restore job success; a JARVIS CI `46393845538` teszt jobja még fut. A legutóbbi teljes kódtesztben 1390 passed, 3 failed (mind a jóváhagyott 320px topbar assertion), 3 skipped, coverage 83,11%. |
 | JARVIS-P0-003 | P0 | Release előtti security és jogosultsági review | KÉSZ | 2026-11-29: RLS, RPC, trigger, grants, migrációk és CodeQL review lezárva; 8 meglévő SECURITY DEFINER advisor figyelmeztetés ellenőrzött, szándékos |
 | JARVIS-P0-004 | P0 | Release/rollback runbook és migration reconciliation | RÉSZBEN LEZÁRT; PRODUCTION RELEASE NO-GO | A 13 version/name eredet bizonyított; a production-only snapshot-read SQL külön `20261127154043_authenticated_company_research_snapshot_read.sql` forrásfájlba szétválasztva; 16 repo-only feature migráció külön release csomagként dokumentálva. CI lánc 41 fájl/72 hívásra bővítve, új replay CI-re vár. Runbook §16 release/rollback STOP gate-ekkel frissítve; host, független SQL review, release-napi backup és külön GO továbbra is hiányzik. |
 | JARVIS-P0-005 | P0 | PR #35 merge | KÉSZ | Squash merge: `2b87a1da42d68334382361cde791778d02e08cbd`; a merge utáni main CI külön ellenőrzés alatt |
@@ -218,8 +220,8 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 
 | Azonosító | Új állapot | Bizonyíték / megjegyzés |
 |---|---|---|
-| JARVIS-P0-001 | JAVÍTANDÓ | Kézi screenshot review befejezve: a chat nézeten a nyitott oldalsáv 390px-en mindhárom motorban, 320px-en WebKitben a hasznos tartalom jelentős részét elfedi/összenyomja. A login 320/390px mezői és gombja láthatóak; a felső dekoratív tagline a toolbarhoz túl közel/levágva jelenik meg. A dashboard 320/390px kártyái a képeken a viewporton belül maradnak; képi bizonyíték alapján nincs nyilvánvaló vízszintes kilógás. |
-| JARVIS-P0-002 | KÉSZ | Main CI #4290 success, 1372 passed, 3 skipped, 83,29% coverage; mindkét PostgreSQL integráció success. |
+| JARVIS-P0-001 | ELFOGADOTT MERGE-KIVÉTEL | A 320px-es státusz/profil topbar és Streamlit toolbar takarási eltérés a felhasználó kifejezett döntése alapján nem blokkolta a PR #38–#43 merge-et. A vizuális eltérés továbbra is fennáll; külön UI acceptance vagy production smoke nem igazolt. |
+| JARVIS-P0-002 | POST-MERGE ELLENŐRZÉS FUT | A main merge HEAD `58b6804`; CodeQL/dependency audit és mindkét PostgreSQL-integráció sikeres, a `46393845538` JARVIS CI teszt job még fut. A 320px-es topbar assertionre elfogadott merge-kivétel érvényes. |
 | JARVIS-P0-006 | KÉSZ | Main backup integráció és production encrypted backup #45 izolált restore success. |
 | JARVIS-P0-004 | BLOKKOLT | A backup/restore technikai bizonyíték rendelkezésre áll, de a teljes, végrehajtható migrációs sorrend + app deploy/rollback + incidens-helyreállítási runbook még nincs véglegesítve. |
 
@@ -1073,3 +1075,43 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Coverage artifact: `15361996888`; responsive screenshot artifact: `15362241476`. Ezek CI-artifactok, nem külön böngészős UI acceptance jóváhagyás.
 - A CRM Task owner/follow-up munkacsomag továbbra is specifikációs és read-only kódaudit fázisban van. Nincs Task owner mező, CRM–Task FK, új CRM completion/cancel RPC, migration, pgTAP teszt vagy DB-változás. A szabályos `supabase migration new` futtatásához szükséges repository CLI/checkout továbbra sem érhető el ebben a munkamenetben.
 - Production DB-t nem módosítottam; fizetős Supabase branchet nem hoztam létre. PR #43 OPEN/DRAFT, nem merge-ölt; PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
+
+
+## 50. 2026-11-30 – JARVIS-P1-008-STACKED-PR-MERGE-001: PR #38–#43 merge és mainline dokumentáció
+
+**Feladatazonosító:** `JARVIS-P1-008-STACKED-PR-MERGE-001`  
+**Cél:** a jóváhagyott JARVIS feature PR-lánc teljes integrálása a `main` ágba és a merge-kori állapot rögzítése.
+
+### 50.1 Végrehajtott merge-ek
+
+Mind a hat JARVIS feature PR sikeresen merge-ölve a `main` ágba, GitHub merge commit módszerrel, a dependency sorrend megtartásával:
+
+| PR | Tartalom | Merge commit |
+|---|---|---|
+| #38 | P0-007 Auth/JWT/RLS role-mátrix | `4ca1f8bf929bc2025acfd1d98f009445c38613e9` |
+| #39 | P0-001/P0-004 mobil, migration replay és release runbook | `18a2e8f5a779b2ba53b8262e8c897b555115c45e` |
+| #40 | Opportunity shortlist gate és E2E | `d0ec9722d3e0690629038d8fb323a2478d6892ff` |
+| #41 | Customer validation/WTP/pilot specifikáció | `1109e30d7cb63f2ae0f8edaf15445e1f9561e819` |
+| #42 | Customer validation playbook | `68b52432e5c0c4321535d533b80081c0ddc5bd26` |
+| #43 | Customer Validation domain és Opportunity Center read-only tab | `58b6804fc60a17cfc9d00855ad2d31565026ab92` |
+
+A PR-eket a megfelelő előfeltétel merge-je után `main` alapra állítottam. A #41 és #42 testvér-PR-ek voltak; a #42 állapotnapló-ütközését úgy rendeztem, hogy a #41 specifikációja külön §39, a #42 playbook pedig §40 maradjon. A #43 integrálásakor a #41/#42 mainline állapotot megtartottam, a #43 korábbi §40–§48 bejegyzéseit §41–§49 sorszámokra emeltem. A CodeQL és dependency workflow branchlistája mindkét customer-validation feature branchet megőrzi.
+
+### 50.2 CI és biztonsági bizonyíték
+
+- A PR #43 kód HEAD-jén (`e390b720211db4ffb6b9853b0dd290b6828ad471`) a JARVIS CI run `46391170495`: **1390 passed, 3 failed, 3 skipped**, coverage **83,11%**. Mindhárom bukás a 320px-es mobil topbar/Streamlit toolbar takarási assertion Chromium, Firefox és WebKit alatt; ez a korábban parkolópályára tett vizuális eltérés.
+- Ugyanezen a kód HEAD-en a Company Research PostgreSQL-integráció és a backup/restore integráció sikeres; CodeQL és dependency audit sikeres.
+- A PR #43 merge előtti, mainbe integrált merge-commit HEAD-jén (`d9f4eb4f033486bec4bd67c8c3ff3d9c7052b876`) a Company Research PostgreSQL és backup/restore job SUCCESS, CodeQL és dependency audit SUCCESS. A JARVIS teszt job a legutóbbi ellenőrzéskor még futott.
+- A merge utáni main HEAD `58b6804fc60a17cfc9d00855ad2d31565026ab92`: CodeQL run `46393845479` SUCCESS, dependency audit `46393845454` SUCCESS; Company Research PostgreSQL és backup/restore job SUCCESS. A JARVIS CI run `46393845538` a dokumentáláskor még a Playwright böngészők telepítésénél tartott, ezért a merge utáni teljes teszteredmény még nem zárható le.
+- A felhasználó kifejezetten engedélyezte, hogy a 320px-es topbar vizuális hibát a PR merge-eknél figyelmen kívül hagyjuk. Ez csak merge-kivétel: nem javítás, nem sikeres UI acceptance, és nem bizonyít production működést.
+
+### 50.3 Implementációs és production határok
+
+- A #43 Customer Validation domain Python-validátorai és read-only Opportunity Center tabja mainbe kerültek. Az új Customer Validation SQL schema/RLS/RPC/pgTAP terv dokumentáció; adatbázis-migráció nem készült és nem futott.
+- A Lead→Task→CRM owner/follow-up egységesítés továbbra is tervezési/kódaudit állapotú: Task `assigned_to`, CRM–Task FK, follow-up completion/cancel RPC és az ezekhez tartozó migration/pgTAP még nincs implementálva.
+- Production Supabase DB-hez nem nyúltam; production migration, deploy, worker/scheduler indítás és outbound email nem történt. Fizetős Supabase branchet nem hoztam létre.
+- A PR #38–#43 mind CLOSED/MERGED; a különálló Dependabot PR-ek nem részei ennek a JARVIS feature-láncnak.
+
+**Aktuális main merge HEAD:** `58b6804fc60a17cfc9d00855ad2d31565026ab92`.  
+**Állapot:** PR-lánc integrálva; merge utáni CI tesztjob eredménye és production release gate továbbra is külön ellenőrzendő.
+

@@ -17,7 +17,7 @@ A dashboard Opportunity Center oldalán az **Intelligence áttekintő** fül kö
 Ez a réteg nem új autonóm kutató vagy döntéshozó. Nem generál tényeket, nem változtat Lead/Opportunity súlyokon, és nem vonja össze a két pontszám üzleti jelentését. A strukturált, URL-lel alátámasztott bizonyítékot külön kezeli a szabad szöveges Lead-kutatási jegyzetektől; utóbbi önmagában nem válik hiteles forrásrekorddá.
 
 
-A funkció a `feature/opportunity-center-readonly` fejlesztési ágban, a [PR #35](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/35) részeként készült. A PR draft és nincs merge-ölve. A migrációk repository-fájlok; production adatbázison nem futottak le.
+A funkció a [PR #35](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/35) részeként elkészült és merge-ölve a `main` ágba. A migrációk repository-fájlok; production adatbázison nem futottak le.
 
 ## Folyamat
 

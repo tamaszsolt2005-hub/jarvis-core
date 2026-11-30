@@ -1,10 +1,10 @@
 # JARVIS – működő funkciók és részleges képességek leltára
 
 **Frissítve:** 2026-11-30  
-**Vizsgált kódág:** `fix/p0-001-p0-004-release-gates`  
-**Rögzített HEAD:** `505845685c0a54065588da3c2773906bd66f95ab`  
-**Kapcsolódó PR:** [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) – OPEN, DRAFT, nem merge-ölt  
-**Alapág:** `audit/p0-007-auth-matrix-clean-bootstrap`  
+**Vizsgált kódág:** `main`  
+**Rögzített kód HEAD:** `58b6804fc60a17cfc9d00855ad2d31565026ab92`  
+**Kapcsolódó JARVIS feature PR-ek:** #38–#43 – mind MERGED  
+**Alapág:** `main`  
 **Központi állapotnapló:** [JARVIS_PROJECT_STATE.md](JARVIS_PROJECT_STATE.md)
 
 > Ez a leltár a repositoryban található implementációt írja le, nem production üzemállapotot. Négy külön bizonyítékszintet használ: **kódban implementált**, **CI-ben ellenőrzött**, **külső/élő integrációval igazolt**, **productionben aktív**. Egy funkció lehet teljesen megírva úgy is, hogy az élő szolgáltatói, staging vagy production működése még nincs igazolva.
