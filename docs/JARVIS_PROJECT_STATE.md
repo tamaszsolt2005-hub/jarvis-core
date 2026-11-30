@@ -641,7 +641,7 @@ A három bukás ugyanazt az elfogadott vizuális eltérést jelzi: 320px-en a to
 ### 35.4 Mit ellenőriztünk, és mit nem jelent ez?
 
 Ebben a munkacsomagban ellenőrzött területek:
-- mobil dashboard/login/sidebar Playwright acceptance útvonalak; a topbar 320px kivétellel;
+- login Playwright acceptance 320/390px-en; dashboard topbar mérés 390px-en sikeres, 320px-en az elfogadott takarási assertionnél elbukik; a sidebar open/close 390px-en végigfutott, 320px-en a teszt a topbar assertionnél megállt, ezért a 320px sidebar open/close ezen a futáson nem igazolt;
 - CRM inbound reply SQL idempotencia és validációs negatív esetek az izolált PostgreSQL integrációban;
 - teljes repository migration/backup-restore CI job és Company Research PostgreSQL integration;
 - Auth/JWT/RLS role-mátrix, service_role jogosultságok és nyolc SECURITY DEFINER RPC izolált pgTAP tesztjei a korábbi sikeres `cc66b42` CI-n;
