@@ -10,9 +10,11 @@
 - A rögzített bizonyíték rekordok append-only. Helyesbítés új rekorddal és hivatkozott supersession eseménnyel történik.
 - A workflow státuszváltozásai append-only eseményekből állnak elő; az alaprekordokat nem lehet UPDATE/DELETE művelettel átírni.
 - A WTP/pilot státuszt az adatbázis nem emelheti pusztán AI pontszám vagy általános érdeklődés alapján.
+- A kezdeti üzemeltetési modell egyszemélyes: egyetlen, a felhasználó által használt authenticated admin fiók.
 - Nincs anon/public olvasás vagy írás. Nincs service_role közvetlen dashboard-kliens jogosultság.
-- RLS és RPC authorization kizárólag `auth.jwt()->'app_metadata'->>'role'` claimet használhat; `user_metadata` nem.
-- Minden write authenticated admin/operator és `auth.uid()` actor ellenőrzéssel történik; reader csak a minimális, anonimizált oszlopokat olvashatja.
+- RLS és RPC authorization kizárólag `auth.jwt()->'app_metadata'->>'role' = 'admin'` claimet fogadhat el; `user_metadata` nem jogosultsági forrás.
+- A validációs domainben most nincs reader/operator szerepkör és nincs többfelhasználós hozzáférés. A későbbi csapathasználat külön, explicit bővítési feladat.
+- Minden write authenticated admin és `auth.uid()` actor ellenőrzéssel, engedélyezett RPC-n keresztül történik.
 
 ## Táblák
 
@@ -78,15 +80,16 @@
 
 ## Jogosultsági mátrix
 
-| Művelet | anon | authenticated reader | authenticated operator/admin | service_role |
-|---|---:|---:|---:|---:|
-| SELECT anonimizált üzleti rekordok | deny | allow | allow | külön backend szükség nélkül deny |
-| INSERT validation record | deny | deny | allow | deny |
-| UPDATE / DELETE evidence rekord | deny | deny | deny | deny |
-| INSERT event | deny | deny | csak engedélyezett RPC-n keresztül | deny |
-| Státusz/jóváhagyás | deny | deny | külön review RPC + event | deny |
+| Művelet | anon | authenticated admin | service_role közvetlen kliens-hozzáférés |
+|---|---:|---:|---:|
+| SELECT validációs rekordok | deny | allow, RLS-sel | deny |
+| Közvetlen INSERT | deny | deny | deny |
+| Közvetlen UPDATE / DELETE | deny | deny | deny |
+| Rekord létrehozása | deny | engedélyezett RPC-n keresztül | deny |
+| Event írása | deny | csak ugyanazon RPC tranzakciójában | deny |
+| Státusz/jóváhagyás | deny | explicit review RPC + event | deny |
 
-A táblákra RLS kötelező. A közvetlen táblajogosultságok a szükséges legkisebb SELECT/INSERT oszlopokra korlátozandók. A státusz- és eseményírás tranzakciós, SECURITY INVOKER RPC-n keresztül történjen; minden függvény fix `search_path = ''`, explicit role check és `auth.uid()` actor check mellett. SECURITY DEFINER csak igazolt szükség esetén, szűk trigger helperként engedhető.
+A táblákra RLS kötelező. Az authenticated admin csak SELECT-et kap közvetlenül, a rekordírás kizárólag RPC-n keresztül történik; a táblák közvetlen INSERT/UPDATE/DELETE jogát vissza kell vonni. A státusz- és eseményírás tranzakciós, SECURITY INVOKER RPC-n keresztül történjen; minden függvény fix `search_path = ''`, `app_metadata.role = 'admin'` és `auth.uid()` actor check mellett. SECURITY DEFINER csak igazolt szükség esetén, szűk trigger helperként engedhető.
 
 ## RPC-k és tranzakciós szerződés
 
@@ -98,7 +101,7 @@ A migráció külön RPC-ket vezet be:
 - `review_opportunity_pilot(...)`
 
 Mindegyik:
-1. authenticated admin/operator app_metadata role-t ellenőriz;
+1. authenticated `app_metadata.role = 'admin'` szerepkört ellenőriz;
 2. ellenőrzi a payload mezőit és az opportunity/pattern kapcsolatot;
 3. egy tranzakcióban rögzíti a rekordot és az eseményt;
 4. idempotency key alapján biztonságosan retry-olható;
@@ -110,9 +113,9 @@ A pilot review RPC csak akkor írhat `pilot_approved` eseményt, ha a pilot prop
 
 - mind az öt tábla létezik, RLS engedélyezve;
 - anon SELECT/INSERT/UPDATE/DELETE deny;
-- reader SELECT allow, minden write deny;
-- operator/admin insert és RPC pozitív utak;
-- `user_metadata.role=admin` spoof deny;
+- authenticated admin SELECT allow, közvetlen INSERT/UPDATE/DELETE deny;
+- admin RPC pozitív utak;
+- `user_metadata.role=admin` spoof deny; hiányzó/eltérő `app_metadata.role` deny;
 - UPDATE/DELETE append-only deny;
 - W0–W5 evidence mezők és tier-korlátok;
 - recording consent check;
@@ -124,3 +127,18 @@ A pilot review RPC csak akkor írhat `pilot_approved` eseményt, ha a pilot prop
 ## Megvalósítási korlát
 
 A repository-only SQL migrációt a Supabase CLI `supabase migration new` parancsával kell létrehozni a helyi fejlesztői checkoutban, majd az isolated CI PostgreSQL migration chainben kell igazolni. A jelenlegi GitHub fájlkezelő eszköz nem futtatja ezt a CLI parancsot; ezért ez a dokumentum a séma szerződése, nem helyettesíti a migrációt. Production DB-re nem alkalmazható.
+
+
+## Egyszemélyes használati döntés – 2026-11-30
+
+A JARVIS jelenlegi használati modellje egyetlen felhasználó és egyetlen admin fiók. Ennek megfelelően ebben a domainben nem vezetünk be reader/operator felhasználókat, felhasználókezelő felületet vagy csapatszintű jogosultságokat.
+
+- Az admin fiók az egyetlen interaktív szereplő; az admin jogosultságot csak megbízható Supabase Auth `app_metadata.role = 'admin'` claim adhatja.
+- A `user_metadata` értékei nem adhatnak jogosultságot, még akkor sem, ha `role=admin` szerepel bennük.
+- Anonim és közvetlen service_role kliens-hozzáférés tiltott.
+- Admin közvetlenül olvashat RLS által védett rekordokat; adatot létrehozni vagy workflow-státuszt változtatni csak validált RPC-n keresztül lehet.
+- Minden létrehozó/módosító RPC a tényleges `auth.uid()` értéket rögzíti actor-ként; a kliens által küldött actor azonosítót nem fogadja el.
+- A rekord és a hozzá tartozó append-only esemény egy tranzakcióban jön létre. Ugyanazon idempotency key és azonos payload biztonságos retry; azonos kulcs eltérő payload-dal konfliktus.
+- Későbbi többfelhasználós bővítéskor külön terv és teszt szükséges; addig nem adunk hozzá reader/operator ágakat.
+
+Ez a döntés a Customer Validation domain új adatmodelljére vonatkozik. Nem írja át a JARVIS más, már létező moduljainak jogosultsági mátrixát.
