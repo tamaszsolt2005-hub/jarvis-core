@@ -74,13 +74,14 @@ def test_invalid_lead_id_is_rejected_before_authorization_or_service_client():
     assert calls == []
 
 
-def test_authorization_is_required_before_privileged_client_creation():
+@pytest.mark.parametrize("authorization", [None, False, {}])
+def test_missing_or_empty_authorization_is_denied_before_privileged_client_creation(authorization):
     calls = []
     with pytest.raises(PermissionError, match="research_manage_permission_required"):
         actions.enqueue_single_lead_research(
             "lead-1",
             auth_session={"access_token": "session-token"},
-            authorize_user=lambda _session: None,
+            authorize_user=lambda _session: authorization,
             service_client_factory=lambda: calls.append("created"),
         )
     assert calls == []
