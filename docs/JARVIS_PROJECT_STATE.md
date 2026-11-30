@@ -1016,3 +1016,11 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - A teljes kódszintű audit a docs/LEAD_CUSTOMER_LIFECYCLE.md dokumentumba került. SQL migration, pgTAP és adatbázis-változtatás nem történt.
 - CI a c413fbebda58cd889c9657d93fec9ebacc1dcda3 HEAD-en: 1390 passed, 3 failed, 3 skipped; coverage 83.11% (82% gate teljesült); a három fail kizárólag a korábban parkolt 320px topbar assertion Chromium/Firefox/WebKit. Backup/restore és Company Research Postgres integráció SUCCESS, CodeQL SUCCESS, dependency audit pending. Újabb azonos HEAD-es CI run is ugyanezen a 3 parkolt assertionön bukott.
 - PR #43 OPEN/DRAFT, nem merge-ölt. PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
+## 46. 2026-11-30 – JARVIS-P1-007: Task owner és CRM follow-up RPC-szerződés
+- A docs/LEAD_CUSTOMER_LIFECYCLE.md dokumentumba bekerült a részletes, implementáció előtti szerződés: approval RPC kiterjesztett Task owner, explicit CRM↔Task link, Europe/Budapest due-date szinkron, completion/cancellation események, külön CRM idempotency ledger, jogosultságok és CI tesztmátrix.
+- Fontos auditmegállapítás: a jelenlegi record_lead_customer_lifecycle_event RPC nem idempotens; a CRM follow-up írásokhoz külön operation ledger szükséges. A meglévő Task RPC már kezeli a principalhez kötött egyszer használatos approvalt, payload hash-t, operation_id-t, sorzárat és tranzakciós auditot.
+- A Task owner nem öröklődik a CRM ownerből. A CRM és Task owner két külön hozzárendelés.
+- A linkelt follow-up Task explicit kapcsolással jön létre; nem automatikus a közös lead_id alapján. Jóváhagyott close csak a ténylegesen linkelt CRM follow-upot teljesítheti; a CRM stage nem változik. A külön cancel művelet a Taskot nyitva hagyja.
+- Ez specifikációs dokumentációs commit; nincs alkalmazáskód, SQL migration, pgTAP, DB vagy production változás.
+- PR #43 OPEN/DRAFT, nem merge-ölt. A PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
+- A be0bd281d8704f00aebc8c14567d7f71f429583a HEAD-en CodeQL és dependency audit SUCCESS; JARVIS CI test job még futott az utolsó ellenőrzéskor; backup/restore és Company Research Postgres integráció SUCCESS.
