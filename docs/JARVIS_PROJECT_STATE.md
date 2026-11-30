@@ -2,10 +2,10 @@
 
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
-> Utolsó dokumentációs frissítés: 2026-11-29  
-> Aktuális munkareferencia: `main`  
-> Aktuális PR: nincs nyitott, a PR #37 merge-ölve  
-> Legutóbbi merge commit: `80327c2dc5d2bc720ec947304318062f15111fc8`
+> Utolsó dokumentációs frissítés: 2026-11-30  
+> Aktuális munkareferencia: `fix/p0-001-p0-004-release-gates`  
+> Aktuális PR: [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) – OPEN/DRAFT, nem merge-ölt; base: PR #38 branch  
+> A PR #38 és #39 merge-elése külön felhasználói engedély nélkül tilos.
 
 ## 1. Állapotkezelési szabályok
 
@@ -602,3 +602,63 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - Production host létrehozása továbbra is elhalasztva; nincs JARVIS host/URL, ezért a valós production browser smoke blokkolt.
 - Nincs PR merge: PR #38 és #39 OPEN/DRAFT marad.
 - P0-001 új topbar acceptance és P0-004 41/72 CI replay aktuális HEAD-en még ellenőrizendő. P0-004 repository forenzikus része rendezett, de a teljes release/rollback műveleti gate **NO-GO** marad.
+
+## 35. 2026-11-30 – P0 ellenőrzési frissítés és elfogadott mobil vizuális eltérés
+
+**Vizsgált branch HEAD:** `505845685c0a54065588da3c2773906bd66f95ab` (`5058456`).  
+**PR:** #39 OPEN/DRAFT, base: `audit/p0-007-auth-matrix-clean-bootstrap`; PR #38 és #39 nem merge-ölt.  
+**Döntés:** a 320px-es topbar/header takarást a felhasználó egyelőre elfogadott, alacsony prioritású vizuális eltérésnek minősítette. Nem javítjuk és nem távolítjuk el a hozzá tartozó acceptance assertiont ebben a körben. A CI piros állapotát ettől még őszintén rögzítjük.
+
+### 35.1 A 5058456 HEAD tényleges CI-eredménye
+
+| Ellenőrzés | Run | Eredmény |
+|---|---:|---|
+| Push JARVIS CI | [46331494344](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331494344) | **FAIL** – test job; 1370 passed, 3 failed, 3 skipped |
+| PR JARVIS CI | [46331497001](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331497001) | **FAIL** – ugyanaz a 3 böngészős topbar assertion |
+| Coverage | artifact 15338421526 | **83.30%**, a 82%-os minimum felett |
+| Backup/restore integration | push job 141562122166; PR job 141562127888 | SUCCESS |
+| Company Research PostgreSQL integration | push job 141562122190; PR job 141562127665 | SUCCESS |
+| CodeQL | [46331494328](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331494328) | SUCCESS |
+| Dependency audit | [46331494312](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331494312) | SUCCESS |
+| Responsive screenshot artifact | 15338296894 | Feltöltve; ez CI artifact, nem production UI smoke |
+
+A három bukás ugyanazt az elfogadott vizuális eltérést jelzi: 320px-en a topbar y≈28px, a Streamlit header 60px magas. Chromium, Firefox és WebKit mind ugyanazon assertionnél bukik. A 390px topbar-ellenőrzés átment. A tesztlog szerint a többi teszt 1370 PASS, 3 SKIP.
+
+### 35.2 Kód- és tesztjavítások ebben a körben
+
+- `692b39636e75f34db6274bf418a67a2d2152f975`: a CRM inbound reply pgTAP tesztben a psql `\\gset` meta-command hibás dupla backslashét egyetlen backslashre javította. Ez szintaktikai tesztjavítás, nem alkalmazási viselkedésváltozás.
+- `505845685c0a54065588da3c2773906bd66f95ab`: a 320px-es topbar CSS eltolási kísérlete bekerült, de a Playwright mérés szerint nem oldotta meg a takarást; a javítás nem tekinthető sikeresnek.
+- A CRM inbound reply SQL teszt 14 assertiones bővítése a blank source ID, invalid category, empty summary és cross-lead replay negatív eseteit is lefedi. A friss backup/restore integráció sikeres, így ez a SQL suite az izolált DB futásban átment.
+- A `tests/test_email_inbox_processing.py` final-audit-failure utáni retry reconciliation tesztje korábban `291fa32`-ben került be; a jelen CI tesztjob általános futása nem adott erre külön hibaüzenetet.
+
+### 35.3 Elfogadott vizuális eltérés és állapot
+
+- `JARVIS-P0-001`: a mobil sidebar/login és a topbar ellenőrzési kódja a branchben van. A 320px-es topbar takarását a felhasználó most elfogadta és későbbre halasztotta.
+- Ez **nem CI PASS**: a topbar assertion jelenleg piros, ezért a teljes JARVIS CI gate nem teljesült ezen a HEAD-en.
+- A topbar eltérést nem szabad új, funkcionális regresszióként vagy további javítási feladatként kezelni a következő modul munkájában, hacsak a felhasználó nem kéri újra.
+- A screenshot artifact elérhető, de ebben a frissítésben nem történt külön, kézi képkockánkénti review. A CI Playwright mérési hiba ismert; production böngészős ellenőrzés nem történt.
+
+### 35.4 Mit ellenőriztünk, és mit nem jelent ez?
+
+Ebben a munkacsomagban ellenőrzött területek:
+- mobil dashboard/login/sidebar Playwright acceptance útvonalak; a topbar 320px kivétellel;
+- CRM inbound reply SQL idempotencia és validációs negatív esetek az izolált PostgreSQL integrációban;
+- teljes repository migration/backup-restore CI job és Company Research PostgreSQL integration;
+- Auth/JWT/RLS role-mátrix, service_role jogosultságok és nyolc SECURITY DEFINER RPC izolált pgTAP tesztjei a korábbi sikeres `cc66b42` CI-n;
+- coverage gate és CodeQL/dependency audit a rögzített futásokon.
+
+Ez **nem jelenti a JARVIS minden funkciójának teljes E2E vagy production ellenőrzését**. Továbbra sincs bizonyítva többek között:
+- a teljes Lead → task → CRM → outcome üzleti E2E;
+- az inbound e-mail valódi IMAP/provider környezetű élő integrációja;
+- a Gemini/provider élő smoke és a szolgáltatói hard cost cap;
+- a folyamatos scheduleres működés és külső monitoring;
+- a production Auth/RLS smoke, production UI smoke és tényleges deploy/rollback.
+
+### 35.5 Release és munkafolyamat-határok
+
+- P0-004 repository source reconciliation és runbook dokumentáció frissítve; production release továbbra is **NO-GO**.
+- A 16 repo-only feature migráció productionbe telepítése nincs jóváhagyva.
+- Production host létrehozása elhalasztva; nincs production URL.
+- Release-napi encrypted backup/restore, független SQL review, `supabase_admin` ACL preflight, host és külön release GO továbbra is szükséges.
+- Nem történt production DDL/DML, migration repair, GRANT/REVOKE, deploy, adat törlés, outbound e-mail, worker/scheduler indítás vagy PR merge.
+- Következő munka a következő funkcionális modul ellenőrzésén folytatható; a 320px topbar vizuális eltérés tudatosan parkolópályán marad.
