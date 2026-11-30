@@ -735,7 +735,7 @@ jobs:
             echo "pgTAP reported failed CRM inbound reply assertions."
             exit 1
           fi
-          grep -q '1..14' <<< "$crm_inbound_output"
+          grep -q '1..15' <<< "$crm_inbound_output"
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128130000_crm_inbound_reply_events.sql
           # Exercise the complete linked Lead -> approved Task -> human CRM -> Outcome path.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/lead_task_crm_outcome_e2e.test.sql
