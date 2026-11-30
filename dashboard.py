@@ -257,7 +257,10 @@ st.markdown(
     /* Streamlit's mobile toolbar is 60px tall. Offset the topbar visually and
        reserve the same space so it cannot collide with dashboard content. */
     @media(max-width:360px) {
-        .jarvis-topbar { top:40px !important; margin-bottom:40px !important; }
+        /* The topbar's markdown wrapper can begin above the mobile toolbar's
+           visual origin. Reserve a full toolbar clearance in normal flow so
+           Chromium, Firefox and WebKit all measure the visible box below it. */
+        .jarvis-topbar { top:76px !important; margin-bottom:76px !important; }
     }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
     </style>
