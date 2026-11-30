@@ -1,6 +1,6 @@
 # JARVIS – teljes rendszeráttekintés és következő lépések
 
-**Állapotfelvétel:** 2026-11-30 · **Repo/ág:** `tamaszsolt2005-hub/jarvis-core` / `main` · **HEAD:** `5b97520e0a9fafd11363ecc5cd5ac529d3b30e12`  
+**Állapotfelvétel:** 2026-11-30 · **Repo/ág:** `tamaszsolt2005-hub/jarvis-core` / `main` · **Auditált kódalap:** `5b97520e0a9fafd11363ecc5cd5ac529d3b30e12` · **Auditdokumentum előző HEAD:** `ef3bcbb9fb86981c9ebde2ebdc52d1f896416493`  
 Ez a jelentés a korábbi dátumozott státusz-pillanatképeket felülírja, de a modul- és runbook-dokumentációkat nem helyettesíti.
 
 ## Vezetői összefoglaló
@@ -11,11 +11,11 @@ A kód és a CI állapota jó: a legutóbbi main commiton a JARVIS CI mindhárom
 
 ## 1. Repo és CI
 
-- A vizsgált main HEAD: `5b97520e0a9fafd11363ecc5cd5ac529d3b30e12`.
+- A vizsgált kódalap: `5b97520e0a9fafd11363ecc5cd5ac529d3b30e12`; a 2026-11-30-i dokumentációs frissítés előtti `main` HEAD: `ef3bcbb9fb86981c9ebde2ebdc52d1f896416493`.
 - A repo fájfájában 316 blob fájl, 41 SQL migráció és 31 docs dokumentum található.
 - Legutóbbi commitok: `b2e5351` (approval token/principal validáció szigorítása), `5b97520` (hibás token/principal negatív tesztek).
-- [JARVIS CI run 46476623383](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46476623383): SUCCESS; `test`, `backup-restore-integration`, `company-research-postgres-integration` jobok mind SUCCESS.
-- [CodeQL 46476623417](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46476623417) és [dependency audit 46476623322](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46476623322): SUCCESS.
+- A kódalap CI-ja: [JARVIS CI run 46476623383](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46476623383), mindhárom job SUCCESS.
+- A legutóbbi dokumentációs HEAD `ef3bcbb` CI-ja: [JARVIS CI 46486280684](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46486280684), [CodeQL 46486280561](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46486280561) és [dependency audit 46486280697](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46486280697): mind SUCCESS.
 - A CI izolált PostgreSQL 17 és tesztkörnyezet; nem bizonyít production sémát, Auth/JWT jogosultságot, élő provider-kapcsolatot vagy telepített UI-t.
 - A nyitott PR-listában a #33 Dependabot dependency update látható. A régi #34/#35/#44 fejlesztési PR státuszok nem aktuális blokkolók.
 - Lokális tesztet nem futtattunk; a minősítés a GitHub Actions eredményeire és repo-szintű áttekintésre támaszkodik.
