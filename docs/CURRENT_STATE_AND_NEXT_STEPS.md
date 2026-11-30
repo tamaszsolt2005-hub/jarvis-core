@@ -1,3 +1,13 @@
+## 2026-11-30 – mobil WebKit teszt és GitHub Actions karbantartás
+
+- **Mobil/WebKit tesztstabilizálás:** a `tests/test_dashboard_browser.py` 320 px-es mobil ágában az oldalsáv nyitása/zárása után a Streamlit scroll-to-bottom konténer ismét eltolhatta az üdvözlő fejléc mérését. A teszt most megvárja az oldalsáv bezárási/rerun átmenetét, majd külön visszaállítja az app konténer, a dokumentum és a window scroll pozícióját, és csak a nullához közeli scroll állapot után végzi el a változatlan szigorú fejléc-pozíció és viewport-határok ellenőrzését. A tesztelvárásokat nem lazítottuk.
+- **Supabase CLI setup Action:** `.github/workflows/ci.yml` `supabase/setup-cli@v1` → `@v3`; a rögzített CLI-verzió továbbra is 3.4.0. A PR #29 ugyanezt a verzióváltást teljes zöld CI/CodeQL/dependency audit mellett validálta.
+- **GitHub Actions runtime frissítések:** a CI és az öt automatizációs workflow minden érintett hivatkozásában `actions/checkout@v4` → `@v7`, `actions/setup-python@v5` → `@v7`, illetve `actions/upload-artifact@v4` → `@v7`. A PR #31 és #32 mindhárom ellenőrzése sikeres volt. A PR #30 CI-je egy WebKit mobil-fejléc mérésen bukott el (a teszt 320 px-es oldalsáv-interakció utáni negatív y koordinátát mért); ez indította a fenti tesztstabilizálást.
+- **Validációs korlát:** a javításokat a `main` ágra közvetlenül rögzítettük. Az utolsó tesztmódosítás commitja `ab38a893b922517e132fadaf59b0d095ebf45bd1`. Ehhez a SHA-hoz a GitHub Actions lekérdezés még nem adott vissza új futást; a korábbi CI-futások egy része a gyors egymás utáni commitok miatt CANCELLED lett. Ezért a módosítások CI-sikerét még nem állítjuk.
+- **Production változatlan:** a javítások nem érintik a Supabase production sémát, adatokat, jogosultságokat, deployt vagy worker/scheduler állapotot. A korábban dokumentált production migration-ledger és Task RPC rollout STOP gate továbbra is érvényes.
+
+---
+
 ## Kibővített ellenőrzés – 2026-11-30 (main HEAD 3995bb8)
 
 - **Forrás:** main commit `3995bb868363c8df372d334a2fa8adc7932f09db`; JARVIS CI run [46462870499](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46462870499).
