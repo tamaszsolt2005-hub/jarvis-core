@@ -1,3 +1,16 @@
+## Friss ellenőrzés – 2026-11-30 (main HEAD ac398e4)
+
+- A dokumentum legfrissebb main commitja: `ac398e4ba70c9710a962b2e8e177bf0f7d3b5fa2` (README állapotfrissítés után).
+- Az előző blokkban szereplő Supabase Task migráció ténylegesen lefutott; a production állapotot ezért a korábbi „nem történt production DDL” mondat már nem írja le. Az egyetlen live DDL az `operation_id` oszlop és `tasks_operation_id_uidx` index additív hozzáadása volt. Nincs adat-DML, grant/revoke, Auth user létrehozás, deploy vagy worker indítás.
+- A main `20261125160000_atomic_task_approvals_and_operations.sql` statikus ellenőrzése: a privát approval és operation ledger táblák RLS-t kapnak és minden közvetlen szerepkör-hozzáférés visszavonásra kerül; a SECURITY DEFINER függvények `search_path = pg_catalog` beállítást használnak; az auth útvonal `app_metadata.role` alapján admin/operator szerepkört követel meg, anon út nincs; a `service_role` kizárólag approval kiadásra kap EXECUTE-ot, míg a consume/revoke/execute RPC-k authenticated és service_role számára elérhetők. Ez statikus kódreview, nem élő RPC/JWT smoke.
+- A main `task_actions.py` ellenőrzött végrehajtási útja az `execute_approved_task_action` RPC-t hívja, nem közvetlen `tasks` INSERT/UPDATE/DELETE hívást. Ez alátámasztja az RPC rollout irányát, de a teljes alkalmazás deployja és élő Auth/JWT tesztje továbbra sincs igazolva.
+- A `20261125170000_enforce_atomic_task_write_privileges.sql` közvetlenül visszavonja a service_role INSERT/UPDATE/DELETE/TRUNCATE jogait; csak az RPC migráció és az RPC-t használó alkalmazás deployja után alkalmazható. Most nem futott le.
+- A main HEAD `ac398e4...` CI: CodeQL `46454571872` SUCCESS; dependency audit `46454571925` SUCCESS; JARVIS CI `46454571957` backup/restore és Company Research PostgreSQL job SUCCESS, a teljes test job még futott az utolsó ellenőrzéskor. A végleges zöld státuszhoz a test job befejezését is ellenőrizni kell.
+- A live migration ledger továbbra is 26 bejegyzést tartalmaz; az új sor verziója `20261130154738`, neve `20261125150000_task_creation_idempotency`. A repository 41 migration fájlja és a live ledger közötti mapping továbbra sincs teljesen reconciliálva. Ne módosítsd kézzel a ledger verzióját, ne nevezd át a migrációt olyan sorrendbe, ami a 16000/17000 rolloutot megelőzi vagy megkerüli. A további live DDL előtt a Supabase CLI `migration repair`/status egyeztetést a hivatalos CLI workflow szerint kell elvégezni.
+- **Aktuális biztonságos következő lépés:** migration source/ledger mapping pontos, dokumentált egyeztetése és a 16000 migration CI-s replay/pgTAP teszt eredményeinek ellenőrzése. Production RPC migráció és privilege lockdown addig nem futtatható.
+
+---
+
 ## Aktuális frissítés – 2026-11-30 (mainline és Supabase Task schema állapot)
 
 - **Main HEAD:** `b14600d535fcefb1247876e343faecaff4c18a3e`; PR #44 merge-ölve. A mobil topbar 320 px-es szigorú Playwright assertionje Chromium/Firefox/WebKit alatt a PR HEAD CI-jében sikeres. A PR #44 CI `46452447926`: 1393 passed, 3 skipped, 0 failed, 83,11% coverage; PostgreSQL research integration és backup/restore SUCCESS, CodeQL és dependency audit SUCCESS.
