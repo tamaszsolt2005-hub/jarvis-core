@@ -1031,3 +1031,13 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Környezet-ellenőrzés: Supabase projekt `kiutreccucbegskxowek` branch listája továbbra is üres. A Supabase `create_branch` eszköz explicit óradíjas/compute költséget jelez, ezért nem hoztam létre fizetős DB branchet; production `apply_migration`/`execute_sql` nem használható erre a feladatra. Railway fork-exec eszköz létezik, de fork-create eszköz nincs, így repo checkout sandboxot sem lehet ebből a sessionből létrehozni.
 - CI a `14b9097` HEAD-en: CodeQL SUCCESS, dependency audit SUCCESS; JARVIS CI két runban még fut. Mindkettőn Company Research PostgreSQL integráció SUCCESS, test és backup/restore még in_progress az utolsó ellenőrzéskor.
 - Nincs SQL migration, pgTAP, alkalmazáskód vagy adatbázis-változás. Production DB érintetlen. PR #43 OPEN, nem merge-ölt; a tiltott PR-ek merge-tilalma változatlan.
+
+## 48. 2026-11-30 – JARVIS-P1-007-CI-RESULT-001: CRM owner/follow-up audit utáni CI lezárása
+
+- A `435ea88b96f72684ebac36cff11f72ec08259542` HEAD-en a JARVIS CI run `46388703792` befejeződött: **FAILURE**. A teszt job eredménye: **1390 passed, 3 failed, 3 skipped**; a coverage **83.11%**, tehát a 82%-os coverage gate teljesült.
+- Mindhárom teszthiba ugyanaz a korábban tudatosan parkolópályára tett 320 px-es mobil topbar/Streamlit toolbar takarási assertion, Chromium, Firefox és WebKit böngészőben. A hibás mérésben a topbar y=28 px, a Streamlit header magassága 60 px. Ezt a felhasználó korábbi döntése alapján nem javítottam.
+- Ugyanezen HEAD-en a `company-research-postgres-integration` job SUCCESS (`141745486931`), a `backup-restore-integration` job SUCCESS (`141745487692`); utóbbi az izolált PostgreSQL-en a migrációs replayt és mind a 41 fájl ellenőrzését, a strukturált audit migrációkat, pgTAP security teszteket, service-role ACL-eket, SECURITY DEFINER authz mátrixot és titkosított backup/restore roundtripet is sikeresen teljesítette.
+- CodeQL run `46388698375` SUCCESS; dependency vulnerability audit run `46388698359` SUCCESS.
+- Coverage artifact: `15361996888`; responsive screenshot artifact: `15362241476`. Ezek CI-artifactok, nem külön böngészős UI acceptance jóváhagyás.
+- A CRM Task owner/follow-up munkacsomag továbbra is specifikációs és read-only kódaudit fázisban van. Nincs Task owner mező, CRM–Task FK, új CRM completion/cancel RPC, migration, pgTAP teszt vagy DB-változás. A szabályos `supabase migration new` futtatásához szükséges repository CLI/checkout továbbra sem érhető el ebben a munkamenetben.
+- Production DB-t nem módosítottam; fizetős Supabase branchet nem hoztam létre. PR #43 OPEN/DRAFT, nem merge-ölt; PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
