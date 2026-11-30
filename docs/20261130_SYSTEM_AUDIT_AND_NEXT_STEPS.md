@@ -87,3 +87,40 @@ Az alábbiak korábbi read-only production katalógus- és SQL-vizsgálatokból 
 ## 5. Változtatási határ
 
 Az állapotfelmérés alatt nem történt production adatbázis-írás, migrációalkalmazás, GRANT/REVOKE, Auth user létrehozás, deploy, e-mailküldés vagy worker/scheduler indítás. A dokumentációfrissítés nem változtatja meg ezeket a release-kapukat.
+
+
+## 6. P0 folytatólagos vizsgálat – 2026-11-30
+
+Ez a kiegészítés a fenti audit után végzett, kizárólag olvasási/kódelemzési ellenőrzéseket rögzíti.
+
+### 6.1 Task approval – app és SQL szerződés összevetése
+
+- A `dashboard.py` szerveroldali `issue_pending_approval` hívása előtt újraellenőrzi a szükséges üzleti jogosultságokat, és a kiadást kizárólag a szerveren tartott service-role klienssel végzi.
+- A jóváhagyás elfogyasztása a `consume_pending_approval` RPC-n keresztül történik; lejárat, payload-módosítás vagy principal-eltérés esetén a pending művelet eldobásra kerül, szükség esetén visszavonással.
+- A tényleges task-végrehajtás a `task_actions.py` fájlban kizárólag az `execute_approved_task_action` RPC-t hívja. Auth/RBAC bekapcsolásakor ellenőrzött user-JWT kliensre vált.
+- A `20261125160000` migráció grantmodellje összhangban van ezzel a hívási lánccal: az issuance csak `service_role` számára EXECUTE-olható; a consume/revoke/execute authenticated és service_role számára elérhető, a függvénytörzs principal- és trusted app_metadata.role ellenőrzést végez. A legacy service-role principal formátum külön támogatott.
+- **Éles read-only újraellenőrzés:** a két private approval tábla és mind a négy task approval RPC hiányzik. A `public.tasks` táblán RLS aktív, FORCE RLS nem; a service_role SELECT/INSERT/UPDATE/DELETE/TRUNCATE jogai mind megvannak.
+- Az izolált SQL tesztek tartalmaznak service-role RPC-végrehajtást, idempotens replay/revoke és tényleges direct-DML tiltás teszteket. Ezek még nem éles Supabase-bizonyítékok.
+- **Rollout-kapu:** a `20261125160000` approval schema/RPC migráció, majd az app kompatibilitási és Auth/legacy smoke-ja következik; a `20261125170000` direct-write lockdown csak ezután. A lockdown előtti közvetlen írási klienshasználatot külön ki kell zárni.
+
+### 6.2 Auth/JWT – meglévő biztonságos smoke útvonal
+
+- A repóban már létezik a `.github/workflows/supabase-auth-rls-live.yml` manuálisan indítható workflow.
+- Ez a `supabase-integration` GitHub Environmentet használja, és külön nem production tesztprojektet vár: `JARVIS_TEST_SUPABASE_URL`, `JARVIS_TEST_SUPABASE_PUBLISHABLE_KEY`, `JARVIS_TEST_SUPABASE_SERVICE_ROLE_KEY` environment secret, valamint `JARVIS_TEST_SUPABASE_PROJECT_REF` environment variable.
+- A smoke script explicit módon visszautasítja a production projekt refet (`kiutreccucbegskxowek)); admin/operator/reader és user_metadata-spoof tesztfelhasználókat hoz létre, Auth-issued JWT-ket használ, és a saját ideiglenes fixture-jeit takarítja. Az append-only audit események megmaradnak a tesztprojektben.
+- A script valós PostgREST/RLS és approval issue/consume jogosultságokat tesztel. Nem bizonyítja önmagában a teljes app UI-t vagy a production migrációk telepítettségét.
+- A workflow-t ebben a körben nem indítottuk el. A GitHub Environment secret értékei nem olvashatók és nem kérjük, hogy bárki chatben ossza meg őket. A production `auth.users` korábbi 0-s számlálása miatt a valós production role smoke továbbra sem igazolt.
+
+### 6.3 Production katalógus – friss, célzott postcondition
+
+A 2026-11-30-i read-only lekérdezés 17 célobjektumot ellenőrzött: 9 táblát és 8 függvényt. Mind a 17 hiányzik az éles katalógusból:
+- Táblák: `private.task_approvals`, `private.task_action_operations`, `public.lead_company_aliases`, `public.lead_contact_candidates`, `public.opportunity_assessments`, `public.intelligence_entities`, `public.intelligence_relationships`, `public.market_pattern_review_events`, `public.saas_opportunity_review_events`.
+- Függvények: `issue_pending_approval`, `consume_pending_approval`, `revoke_pending_approval`, `execute_approved_task_action`, `review_market_pattern`, `review_saas_opportunity`, `assign_lead_customer_owner`, `record_crm_inbound_reply` (a megfelelő publikus sémában és aláírással).
+
+### 6.4 Következő kapuk
+
+1. A hivatalos Supabase CLI-vel továbbra is szükséges a teljes migration list/schema diff; a jelenlegi connectorban nincs elérhető shell/checkout/CLI futtatási útvonal, ezért ledger-javítás vagy migráció-alkalmazás nem történt.
+2. A `supabase-integration` GitHub Environmentet egy külön, eldobható Supabase tesztprojekttel kell konfigurálni, majd a meglévő live Auth/RLS workflow-t lefuttatni.
+3. A Task approval live smoke-ot ki kell egészíteni a teljes `execute_approved_task_action` end-to-end ággal, mert a jelenlegi live script issue/consume tesztet végez, míg a teljes végrehajtási és direct-DML negatív esetek jelenleg izolált SQL tesztekben szerepelnek.
+4. Production DDL/GRANT/REVOKE továbbra sem engedélyezett ebben a vizsgálati szakaszban.
+
