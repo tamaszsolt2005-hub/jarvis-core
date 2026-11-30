@@ -104,7 +104,7 @@ def test_existing_active_job_is_returned_without_loading_config_or_snapshot(monk
     db = DB(
         leads=[{"id": "lead-1", "company_name": "Example Ltd"}],
         jobs=[{
-            "operation_id": "op-123",
+            "operation_id": "123e4567-e89b-12d3-a456-426614174000",
             "status": "running",
             "created_at": "2026-11-30T12:00:00Z",
             "job_id": "job-1",
@@ -121,7 +121,7 @@ def test_existing_active_job_is_returned_without_loading_config_or_snapshot(monk
     assert result == {
         "status": "running",
         "lead_id": "lead-1",
-        "operation_id": "op-123",
+        "operation_id": "123e4567-e89b-12d3-a456-426614174000",
         "created_at": "2026-11-30T12:00:00Z",
         "reason": "existing_research_job",
     }
@@ -165,7 +165,7 @@ def test_dead_letter_replay_ignores_existing_snapshot_and_reuses_operation_nonce
     db = DB(
         leads=[{"id": "lead-1", "company_name": "Example Ltd"}],
         jobs=[{
-            "operation_id": "op-dead",
+            "operation_id": "123e4567-e89b-12d3-a456-426614174001",
             "status": "dead_letter",
             "created_at": "2026-11-29T12:00:00Z",
             "job_id": "job-dead",
@@ -212,7 +212,7 @@ def test_dead_letter_replay_ignores_existing_snapshot_and_reuses_operation_nonce
     assert result["status"] == "queued"
     assert result["operation_id"] == "op-new"
     assert captured["dossiers"] == {}
-    assert captured["operation_nonce_by_lead"] == {"lead-1": "op-dead"}
+    assert captured["operation_nonce_by_lead"] == {"lead-1": "123e4567-e89b-12d3-a456-426614174001"}
     assert captured["limit"] == 1
 
 
