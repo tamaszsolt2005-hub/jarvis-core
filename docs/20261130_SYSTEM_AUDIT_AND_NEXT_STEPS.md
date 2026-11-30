@@ -12,7 +12,7 @@ A kód és a CI állapota jó: a legutóbbi main commiton a JARVIS CI mindhárom
 ## 1. Repo és CI
 
 - A vizsgált main HEAD: `5b97520e0a9fafd11363ecc5cd5ac529d3b30e12`.
-- A repo fájfájában 315 blob fájl, 41 SQL migráció és 30 docs dokumentum található.
+- A repo fájfájában 316 blob fájl, 41 SQL migráció és 31 docs dokumentum található.
 - Legutóbbi commitok: `b2e5351` (approval token/principal validáció szigorítása), `5b97520` (hibás token/principal negatív tesztek).
 - [JARVIS CI run 46476623383](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46476623383): SUCCESS; `test`, `backup-restore-integration`, `company-research-postgres-integration` jobok mind SUCCESS.
 - [CodeQL 46476623417](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46476623417) és [dependency audit 46476623322](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46476623322): SUCCESS.

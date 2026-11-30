@@ -4,7 +4,7 @@
 
 - A JARVIS app még nincs deployolva; jelenleg helyi Streamlit dashboard fejlesztés folyik. Ne keress vagy feltételezz JARVIS production hostot: nincs kiválasztva.
 - A helyi funkciófejlesztést nem blokkolják a későbbi production release gate-ek. Az élesítési kapuk csak deploy, production DB/Auth/jogosultság módosítás vagy külső mellékhatás előtt érvényesek.
-- Az aktuális státusz egyetlen központi összefoglalója: [CURRENT_STATE_AND_NEXT_STEPS.md](docs/CURRENT_STATE_AND_NEXT_STEPS.md).
+- Az aktuális státusz és prioritáslista elsődleges forrása a [2026-11-30 teljes rendszeráttekintés](docs/20261130_SYSTEM_AUDIT_AND_NEXT_STEPS.md); a részletes, folyamatos fejlesztési napló a [CURRENT_STATE_AND_NEXT_STEPS.md](docs/CURRENT_STATE_AND_NEXT_STEPS.md).
 
 ## Elsődleges szabályok
 
