@@ -1,3 +1,17 @@
+## Aktuális frissítés – 2026-11-30
+
+- **Tartós ág / baseline:** `main`, legutóbb ellenőrzött main HEAD: `5f4c301afa130b71010f703586e287dd0367ea7c`. A PR #38–#43 integrációja mainen megtörtént.
+- **Aktív mobiljavítás:** PR #44, `fix/JARVIS-P0-009-mobile-topbar-release-gate`. A második CSS-javítás CI-je (`46438391505`, commit `88cd423c0439c8e1b157172246abbe0d2f6670bd)) 1390 passed / 3 failed / 3 skipped, coverage 83,11%; a három böngésző 320 px-es topbar assertionje -12 px-es viewport pozíciót mért. Ezután a `4a746dc0bf9e8cae6928a0ddeee039a7aa9baa06` commit a 320 px-es ellenőrzés előtt explicit módon a Streamlit app scroll konténerét és a dokumentumot a tetejére állítja, és diagnosztikai screenshotot/DOM-geometriát ment. A szigorú topbar assertion változatlan. Ennek a commitnak az új CI-eredménye még nem ismert.
+- **PR #44 korábbi ellenőrzései:** a Company Research PostgreSQL-integráció, backup/restore, CodeQL és dependency audit sikeres; a fő tesztjob a 320 px-es topbar assertion miatt bukott. A javítás nincs igazolva, PR merge nem történt.
+- **Élő Supabase read-only audit:** a `public.tasks` táblából hiányzik a `operation_id`; a hozzáférhető katalógusban nem található a dokumentált Task approval RPC; a `service_role` közvetlen Task INSERT/UPDATE/DELETE/TRUNCATE jogokkal rendelkezik. A részletes, javítandó eltérés a [GitHub #45 hibajegyben](https://github.com/tamaszsolt2005-hub/jarvis-core/issues/45) követhető. A duplikált #46 hibajegy lezárva #45 duplikátumaként.
+- **Migrációs egyeztetés:** a live ledger 25 sort tartalmaz, a repository 41 migration fájlt. A 16-os számbeli eltérés nem bizonyít hiányzó migrációkat; a live ledgerben átnevezett/verzió-átképezett nevek is vannak. SQL-tartalom és katalógus-postcondition alapján kell egyeztetni, nem számlálással.
+- **Production/deploy:** a JARVIS app nincs production deployolva; a hozzáférhető Railway accountban csak a VolleyForm projekt látható. A Supabase projekt read-only auditja nem adott írási engedélyt. Nem történt production DDL/DML, Auth user létrehozás, GRANT/REVOKE, deploy, worker/scheduler indítás vagy outbound email.
+- **További nyitott release/feature kapuk:** Customer Validation 5 DB-táblája/RPC-je/pgTAP-ja; CRM Task owner és lifecycle kapcsolat; valós admin Auth/JWT smoke; SECURITY DEFINER figyelmeztetések teljes funkciónkénti felülvizsgálata; élő Gemini/provider smoke; UI/runtime smoke.
+
+**Következő sorrend:** (1) PR #44 scroll/viewport diagnosztika és új CI teljes zöldre hozása; (2) dokumentált live Task schema drift részletes migrációs/postcondition mátrixa izolált PG17 tesztekkel; (3) Customer Validation és CRM–Task domain hiányok kódbeli/migrációs tesztelése izolált környezetben; (4) staging/Auth/provider és UI smoke csak megfelelő izolált környezetben. Production módosítás és PR merge külön, konkrét jóváhagyás nélkül tilos.
+
+---
+
 ## Aktuális frissítés – 2026-11-28
 
 A részletes, friss állapot és hiánylista: [JARVIS aktuális állapot és még hiányzó feladatok](20261128_CURRENT_STATUS_AND_REMAINING_GAPS.md). A legutóbbi CI 83,17% coverage-et adott, de a mobil fejléc-pozíció ellenőrzése mindhárom böngészőben hibás; a PostgreSQL-integráció, backup/restore, CodeQL és dependency audit zöld. PR #35 draft, nem merge-ölt; a CRM owner assignment migráció nincs productionben.
