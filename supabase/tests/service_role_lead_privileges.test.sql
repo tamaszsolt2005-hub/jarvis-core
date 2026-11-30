@@ -66,19 +66,19 @@ SELECT is(
   'authenticated operator can update an operational lead column'
 );
 SELECT throws_ok(
-  $INSERT INTO public.leads (company_name) VALUES ('authenticated direct insert denied')$,
+  $q$INSERT INTO public.leads (company_name) VALUES ('authenticated direct insert denied')$q$,
   '42501', NULL,
   'authenticated operator cannot insert leads outside the company RPC'
 );
 SELECT throws_ok(
-  $UPDATE public.leads SET company_name='authenticated identity tamper'
-    WHERE id='a0000000-0000-4000-8000-000000000006'$,
+  $q$UPDATE public.leads SET company_name='authenticated identity tamper'
+    WHERE id='a0000000-0000-4000-8000-000000000006'$q$,
   '42501', NULL,
   'authenticated operator cannot update protected company identity columns'
 );
 SELECT throws_ok(
-  $DELETE FROM public.leads
-    WHERE id='a0000000-0000-4000-8000-000000000006'$,
+  $q$DELETE FROM public.leads
+    WHERE id='a0000000-0000-4000-8000-000000000006'$q$,
   '42501', NULL,
   'authenticated operator cannot delete leads directly'
 );
