@@ -153,3 +153,26 @@ A `supabase/tests/lead_task_crm_outcome_e2e.test.sql` az izolált PostgreSQL CI-
 5. Csak ezután jöhet a UI módosítása és böngészős smoke. A Feladatközpont addig read-only.
 
 **Jelenlegi blokkoló:** a Supabase projekt branch-listája üres, és ebben a GitHub-only munkamenetben nincs repo CLI/checkout. Emiatt SQL migration, pgTAP vagy DB-változtatás most nem készült; production DB-t nem érintettük.
+## Kódszintű audit – Task adatmodell és írási kapuk (2026-11-30)
+
+**Ellenőrzött branch HEAD a vizsgálat kezdetén:** c413fbebda58cd889c9657d93fec9ebacc1dcda3.
+
+### Tényleges Task adatmodell
+- A supabase/schema.sql szerinti public.tasks mezők: id, lead_id, title, notes, priority, status, due_at, completed_at, created_at, updated_at, operation_id. assigned_to és CRM follow-up FK jelenleg nincs.
+- A tasks táblán RLS engedélyezett. A shared-workspace migration admin/operator/reader SELECT policy-t, admin/operator write policy-t definiál, de a tényleges táblajogosultságok ennél szigorúbbak: authenticated és service_role csak SELECT-et kap; PUBLIC/anon/authenticated/service_role közvetlen INSERT/UPDATE/DELETE/TRUNCATE joga visszavonva.
+- A Task írás egyetlen public.execute_approved_task_action RPC-ben történik. A RPC jóváhagyási tokent fogyaszt, payload hash-t és operation_id-t ellenőriz, task sort zárol, és a task írást, audit logot, idempotency eredményt egy tranzakcióban kezeli.
+- A Task create/update action allowlistje nem fogad assigned_to mezőt; a Python parser és _validate_action sem engedi. A Feladatközpont lekérdezése és táblázata sem olvas vagy jelenít meg Task ownert.
+- A CRM owner külön adatmodell: lead_customer_lifecycle.assigned_to, owner_assigned event és assign_lead_customer_owner RPC. Ez a CRM jelenlegi admin/operator szerepkörét használja.
+
+### CRM follow-up és Task kapcsolat
+- A CRM lifecycle state next_action és next_action_due mezőket tárol; az eseménytípusok között stage_changed, interaction_logged, next_action_set és owner_assigned szerepel.
+- A CRM RPC jelenleg next_action_set eseményt rögzít; külön next_action_completed / next_action_cancelled művelet nincs.
+- A Feladatközpont CRM–Task bridge-e meglévő mezőkből, read-only módon állít elő összefüggést; a Task lead_id és a CRM lead_id közötti megfeleltetés nem valódi Task FK a CRM teendő rekordján.
+- A Task due_at timestamptz, a CRM next_action_due date. A kapcsolat megvalósításához rögzíteni kell a Europe/Budapest üzleti naptári nap szabályát és a DST/éjfél teszteket; ne legyen csendes, kétirányú duplikált határidő.
+
+### Implementációs következmények
+- Az új migrációban a Task assigned_to mező nullable FK legyen auth.users(id)-re, explicit GRANT/RLS és célzott index mellett. Meglévő sorok NULL-on maradnak.
+- Az új RPC műveletet a meglévő execute_approved_task_action allowlistjéhez és approval/idempotency/audit keretrendszeréhez kell illeszteni; külön, közvetlen table write útvonal nem nyitható.
+- Az assignee validációt megbízható app_metadata.role alapján kell végezni. CRM/Task jelenlegi admin/operator modell marad; a Customer Validation single-admin döntés nem terjed át erre.
+- A CRM teendő lezárása külön, append-only completion/cancellation eventet igényel. A Task lezárása önmagában nem törölheti és nem teljesítheti automatikusan a CRM teendőt, amíg az explicit összekapcsolt tranzakciós RPC nincs bevezetve.
+- A jelenlegi dokumentált terv végrehajtása előtt még ellenőrizni kell a Supabase CLI checkoutban a tényleges schema diffet és migration replay-t. Ebben a munkamenetben nem készült migráció és nem történt adatbázis-módosítás.
