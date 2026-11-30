@@ -1,8 +1,8 @@
 # JARVIS – működő funkciók és részleges képességek leltára
 
-**Frissítve:** 2026-11-29  
+**Frissítve:** 2026-11-30  
 **Vizsgált kódág:** `fix/p0-001-p0-004-release-gates`  
-**Rögzített HEAD:** `cfb58d301477e0cd96099075b348388a34bb48c0`  
+**Rögzített HEAD:** `505845685c0a54065588da3c2773906bd66f95ab`  
 **Kapcsolódó PR:** [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) – OPEN, DRAFT, nem merge-ölt  
 **Alapág:** `audit/p0-007-auth-matrix-clean-bootstrap`  
 **Központi állapotnapló:** [JARVIS_PROJECT_STATE.md](JARVIS_PROJECT_STATE.md)
@@ -257,3 +257,30 @@ Ezeket nem szabad hiányzó automatikaként értelmezni.
 - [Research Worker műveletek](RESEARCH_WORKER_OPERATIONS.md)
 - [Intelligence Graph](INTELLIGENCE_GRAPH.md)
 - [Funkcióleltár és roadmap](20261128_IMPLEMENTATION_STATUS_AND_ROADMAP.md)
+
+
+## 7. 2026-11-30 – friss ellenőrzési állapot (HEAD `505845685c0a54065588da3c2773906bd66f95ab`)
+
+### Ellenőrzött CI-területek
+
+- Mobil dashboard/login/sidebar acceptance útvonalak 320px és 390px méreten, Chromium/Firefox/WebKit. A 390px topbar mérés sikeres; a 320px topbar/header takarás ismert és a felhasználó döntése alapján későbbre halasztott.
+- CRM inbound reply SQL validációs és idempotencia suite: 14 assertiones teszt, benne blank source ID, hibás kategória, üres summary és más leadhez tartozó replay tiltása. A friss isolated PostgreSQL backup/restore job sikeres.
+- Inbound email monitor retry reconciliation teszt: final audit failure utáni ismételt feldolgozás ugyanazzal a message ID-val, duplikált CRM esemény nélkül; a monitor továbbra is opt-in és outbound küldés nincs.
+- Backup/restore PostgreSQL integráció és Company Research PostgreSQL integráció a 5058456 HEAD push/PR CI-jében sikeres.
+- Coverage 83.30%; CodeQL és dependency audit sikeres.
+- Auth/JWT/RLS role matrix, service_role és nyolc SECURITY DEFINER RPC tesztjei korábbi, külön rögzített CI bizonyítékkal rendelkeznek (cc66b42 HEAD, 42/42 SECURITY DEFINER assertion).
+
+### Elfogadott, de nem zöld CI kivétel
+
+A 5058456 HEAD JARVIS CI push és PR tesztjobja egyaránt FAIL: 1370 passed, 3 failed, 3 skipped. Mindhárom bukás ugyanaz a 320px-es topbar/header elhelyezési assertion Chromium, Firefox és WebKit alatt (topbar y≈28px, Streamlit header height 60px). A felhasználó ezt ideiglenes vizuális eltérésként elfogadta; jelen körben nem javítjuk. A kivétel nem változtatja meg a CI futás hivatalos FAIL állapotát.
+
+### Mit nem igazol ez a leltár?
+
+A CI eredmények nem bizonyítják a teljes JARVIS production működését. Továbbra is részleges/nem igazolt:
+- teljes Lead → task → CRM → outcome üzleti E2E;
+- élő IMAP és külső e-mail provider integráció;
+- élő Gemini/provider smoke, tényleges usage és provider oldali hard cost cap;
+- scheduleres folyamatos működés és külső monitoring/riasztás;
+- production Auth/RLS smoke, hoston végzett browser UI smoke, tényleges deploy és rollback.
+
+A 320px-es topbar eltérés külön, elfogadott vizuális backlogként marad. A 16 repo-only migráció production deployja, host létrehozása és release műveletek továbbra sincsenek engedélyezve.
