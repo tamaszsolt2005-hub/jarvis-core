@@ -987,3 +987,13 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Production DB, Supabase migration, customer data, provider, worker, scheduler és outbound email nem érintett.
 - A korábban parkolópályára tett 320px topbar assertiont nem módosítottuk.
 - PR #43 OPEN/DRAFT; merge nem történt.
+
+
+## 43. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-003: single-admin UI status wording
+
+- Azonosító: `JARVIS-P1-005-CUSTOMER-VALIDATION-003`.
+- A Customer Validation tab hiányzó adatbázis-séma esetén mutatott tájékoztató szövege már nem admin/operator adatfelvitelre utal; az egyetlen admin fiókra szabott RLS/RPC ellenőrzés utáni admin adatfelvitelt nevezi meg.
+- Kód commit: `7abb35143ad8ac510538b73d362e1521aeaf6f94`.
+- Ez kizárólag státuszszöveg pontosítás; nincs új adatfelviteli vezérlő, DB hozzáférés vagy jogosultságváltozás.
+- A Customer Validation SQL migration/RLS/RPC/pgTAP továbbra is nyitott. Production DB nem módosult.
+- A friss CI a módosított HEAD-re még futtatandó/ellenőrizendő.
