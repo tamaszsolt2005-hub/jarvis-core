@@ -254,9 +254,10 @@ st.markdown(
         [data-testid="stBottom"] { padding:.7rem 12px 1rem !important; }
         [data-testid="stChatMessage"] { padding:.9rem 1rem !important; }
     }
-    /* Streamlit's mobile toolbar is 60px tall; move the topbar's own box below it on narrow phones. */
+    /* Streamlit's mobile toolbar is 60px tall. Offset the topbar visually and
+       reserve the same space so it cannot collide with dashboard content. */
     @media(max-width:360px) {
-        .jarvis-topbar { margin-top:40px !important; }
+        .jarvis-topbar { top:40px !important; margin-bottom:40px !important; }
     }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
     </style>
