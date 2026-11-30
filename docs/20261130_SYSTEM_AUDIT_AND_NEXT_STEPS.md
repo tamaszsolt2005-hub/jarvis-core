@@ -124,3 +124,13 @@ A 2026-11-30-i read-only lekérdezés 17 célobjektumot ellenőrzött: 9 táblá
 3. A Task approval live smoke-ot ki kell egészíteni a teljes `execute_approved_task_action` end-to-end ággal, mert a jelenlegi live script issue/consume tesztet végez, míg a teljes végrehajtási és direct-DML negatív esetek jelenleg izolált SQL tesztekben szerepelnek.
 4. Production DDL/GRANT/REVOKE továbbra sem engedélyezett ebben a vizsgálati szakaszban.
 
+
+
+### 6.5 CI migrációs bizonyíték és javított tesztterv
+
+- A `530fab5` commit CI futásában a `backup-restore-integration` job sikeresen lefuttatta a pinned Supabase CLI-t egy kizárólag helyi, izolált PostgreSQL 17 fixture ellen. A CLI migration-list/repair viselkedését is ellenőrizte egy mesterséges, részlegesen alkalmazott ledgeren; ez nem production projekt.
+- Ugyanez a job a teljes audit/CRM/Opportunity/Task migrációs lánc lényeges részeit izolált PostgreSQL-en alkalmazta és újrajátszotta, köztük a Task approval és lockdown (`251600`, `251700`), company identity és write-lockdown (`261200`, `261300`), Opportunity scoring/evidence/assessment (`271100`–`271300`), Intelligence Graph (`271500`), cross-company pattern és review (`271900`, `272000`), rejected-assessment/SaaS review (`281000`, `281100`), CRM owner és inbound reply (`281200`, `281300`) migrációkat. A job a security-definer authorization mátrixot és a catalog postcondition tesztet is lefuttatta.
+- A `backup-restore-integration` és `company-research-postgres-integration` jobok SUCCESS eredménnyel zárultak a `530fab5` commit futásában. A standard `test` job a vizsgálat pillanatában még futott; ezért a teljes CI-t nem minősítjük zöldnek.
+- A CRM inbound pgTAP tesztben a deklarált terv `plan(14)` volt, miközben 15 ellenőrzés futott. A javítás: `plan(15)`, és a CI elvárt kimenete is `1..15` lett. A javító commitok: `dd5389b` (tesztterv), `4fc696a` (CI assertion). Ezek után a javított CI-futás eredményét még ellenőrizni kell.
+- Következtetés: a repóban már van Supabase CLI-t használó CI, de az csak izolált fixture-en dolgozik. Ez nem egyezteti a production migration ledgert, nem igazolja az éles schema drift hiányát, és nem jogosít fel production migrációra.
+
