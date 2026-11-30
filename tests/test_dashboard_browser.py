@@ -322,6 +322,9 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
 
                     mobile_page.set_viewport_size({"width": 320, "height": 720})
                     mobile_page.wait_for_timeout(350)
+                    # Allow the resized Streamlit layout to settle before
+                    # resetting scroll and taking the diagnostic measurement.
+                    mobile_page.wait_for_timeout(100)
                     # Sidebar transitions and viewport changes can leave
                     # Streamlit's app scroll container at a nonzero offset.
                     # Measure the initial mobile viewport from the top, and
@@ -350,7 +353,6 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                             };
                         }"""
                     )
-                    mobile_page.wait_for_timeout(100)
                     mobile_page.screenshot(
                         path=str(screenshot_dir / "chat-small-mobile-before-sidebar.png"),
                         full_page=True,
