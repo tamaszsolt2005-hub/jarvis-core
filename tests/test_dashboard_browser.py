@@ -362,6 +362,9 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     ), ("small-mobile page was not reset to top before layout assertion", scroll_state)
                     assert_mobile_topbar(320, 720)
                     exercise_mobile_sidebar(320)
+                    # Let the sidebar close transition and Streamlit rerun
+                    # settle before resetting its scroll-to-bottom container.
+                    mobile_page.wait_for_timeout(150)
                     # Opening/closing Streamlit's mobile sidebar can trigger
                     # its scroll-to-bottom behavior in WebKit. Reset both the
                     # app scroll container and the document after the sidebar
