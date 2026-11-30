@@ -921,10 +921,22 @@ Külön adatmodell szükséges validation cycle, customer interview, commercial/
 - SQL migration még nincs létrehozva; a GitHub fájlkezelő eszköz nem tudja futtatni a Supabase skill által előírt `supabase migration new` CLI parancsot. A migration fájl létrehozását nem improvizáltam és nem alkalmaztam adatbázisra.
 - Emiatt az adatmodell jelenleg specifikáció, nem létező adatbázis-séma; a dashboard tab csak read-only placeholder/lekérdező.
 - Admin/operator adatfelvitel, RPC-k, RLS, append-only DB eseménynapló és pgTAP még nincs kész.
-- Helyi tesztet nem futtattam; a CI-t kell megvárni és ellenőrizni.
+- Helyi tesztet nem futtattam. A GitHub Actions CI a `2f2a0ccb4d8d57d6612ea3a387a7c2c9ac606411` HEAD-en befejeződött; a részletes eredményt a 40.3 pont rögzíti.
 - A séma csak izolált CI PostgreSQL-ben validálható; production migráció vagy adatírás nem része a munkának.
 
-### 40.3 Biztonsági korlátok
+### 40.3 CI és security ellenőrzés – 2026-11-30
+
+- Kód-/teszt-HEAD: `2f2a0ccb4d8d57d6612ea3a387a7c2c9ac606411`.
+- [JARVIS CI run 46378479961](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46378479961): **FAIL** a Python/AppTest/Playwright jobban; backup/restore integráció és Company Research PostgreSQL integráció **SUCCESS**.
+- A tesztjob eredménye: **1385 passed, 3 failed, 3 skipped**. Mindhárom hiba a `test_cross_browser_responsive_dashboard_and_analytics_interactions` 320 px-es mobil topbar assertionje Chromium/Firefox/WebKit alatt. Ez a felhasználó által korábban parkolópályára tett vizuális eltérés; nem javítottuk.
+- Coverage: **83.09%**, a 82%-os küszöb felett. Coverage artifact: `15358705223`; responsive CI screenshot artifact: `15358355218` (15 kép, nem production UI smoke).
+- `python -m compileall -q .`: **SUCCESS**.
+- [CodeQL run 46378480189](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46378480189): **SUCCESS**.
+- [Dependency audit run 46378480489](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46378480489): **SUCCESS**.
+- A PR-hez tartozó külön JARVIS CI run `46378487368` ugyanazon HEAD-en ugyanazt a 3 parkolt 320 px-es assertiont jelzi; mindkét PostgreSQL integráció sikeres.
+- A teljes CI tehát nem zöld. A Python domain validator tesztjei a sikeres tesztek között futottak; a SQL adatmodell/RLS/RPC/pgTAP tesztek még nem léteznek, mert a migráció nem készült el.
+
+### 40.4 Biztonsági korlátok
 - Nincs customer data, interjú, recording vagy fizetési bizonyíték létrehozva.
 - Nincs ügyfélmegkeresés, e-mail, élő provider/API, scheduler/worker vagy production művelet.
 - A Python validátor önmagában nem authz réteg; a végleges jogosultságot RLS/RPC kell garantálja.
