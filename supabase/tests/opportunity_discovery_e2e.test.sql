@@ -47,6 +47,38 @@ VALUES
   (:'opportunity_e2e_pattern_id',:'opportunity_e2e_pain_one_id'),
   (:'opportunity_e2e_pattern_id',:'opportunity_e2e_pain_two_id');
 
+-- One deterministic mock assessment payload is reused for negative and
+-- positive database-gate checks; no provider/network call occurs in SQL.
+CREATE TEMP TABLE opportunity_e2e_assessment_payload AS
+SELECT
+  '10000000-0000-0000-0000-000000000203'::uuid AS idempotency_key,
+  80::numeric AS score_problem_evidence,
+  70::numeric AS score_business_value,
+  60::numeric AS score_willingness_to_pay,
+  90::numeric AS score_feasibility,
+  80::numeric AS score_reusability,
+  20::numeric AS score_risk,
+  0.82::numeric AS assessment_confidence,
+  '{"problem_evidence":"Two source-backed company records","business_value":"Repeated manual work","willingness_to_pay":"No confirmed WTP; further validation required","feasibility":"Workflow appears technically tractable","reusability":"The same category of workflow appears at two companies","risk":"Demand and willingness to pay remain unproven"}'::jsonb AS score_rationale,
+  jsonb_build_object(
+    'problem_evidence',jsonb_build_array(
+      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_one_id','source_url','https://opportunity-e2e-one.invalid/report','excerpt','Finance staff manually reconcile invoices for several hours each week.','observed_at','undated','evidence_type','supporting')),
+    'business_value',jsonb_build_array(
+      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_two_id','source_url','https://opportunity-e2e-two.invalid/report','excerpt','The team repeats manual invoice reconciliation every week.','observed_at','undated','evidence_type','supporting')),
+    'willingness_to_pay',jsonb_build_array(
+      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_one_id','source_url','https://opportunity-e2e-one.invalid/report','excerpt','Finance staff manually reconcile invoices for several hours each week.','observed_at','undated','evidence_type','context')),
+    'feasibility',jsonb_build_array(
+      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_two_id','source_url','https://opportunity-e2e-two.invalid/report','excerpt','The team repeats manual invoice reconciliation every week.','observed_at','undated','evidence_type','supporting')),
+    'reusability',jsonb_build_array(
+      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_one_id','source_url','https://opportunity-e2e-one.invalid/report','excerpt','Finance staff manually reconcile invoices for several hours each week.','observed_at','undated','evidence_type','supporting')),
+    'risk',jsonb_build_array(
+      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_two_id','source_url','https://opportunity-e2e-two.invalid/report','excerpt','The team repeats manual invoice reconciliation every week.','observed_at','undated','evidence_type','context'))
+  ) AS score_evidence,
+  'mock-provider'::text AS evaluator_model,
+  'opportunity-evaluator-e2e-v1'::text AS evaluator_version;
+GRANT SELECT ON opportunity_e2e_assessment_payload TO authenticated;
+
+
 -- A user-editable user_metadata role must not authorize pattern review.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
@@ -86,36 +118,6 @@ VALUES (
 )
 RETURNING id \gset opportunity_e2e_candidate_
 
--- One deterministic mock assessment payload is reused for negative and
--- positive database-gate checks; no provider/network call occurs in SQL.
-CREATE TEMP TABLE opportunity_e2e_assessment_payload AS
-SELECT
-  '10000000-0000-0000-0000-000000000203'::uuid AS idempotency_key,
-  80::numeric AS score_problem_evidence,
-  70::numeric AS score_business_value,
-  60::numeric AS score_willingness_to_pay,
-  90::numeric AS score_feasibility,
-  80::numeric AS score_reusability,
-  20::numeric AS score_risk,
-  0.82::numeric AS assessment_confidence,
-  '{"problem_evidence":"Two source-backed company records","business_value":"Repeated manual work","willingness_to_pay":"No confirmed WTP; further validation required","feasibility":"Workflow appears technically tractable","reusability":"The same category of workflow appears at two companies","risk":"Demand and willingness to pay remain unproven"}'::jsonb AS score_rationale,
-  jsonb_build_object(
-    'problem_evidence',jsonb_build_array(
-      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_one_id','source_url','https://opportunity-e2e-one.invalid/report','excerpt','Finance staff manually reconcile invoices for several hours each week.','observed_at','undated','evidence_type','supporting')),
-    'business_value',jsonb_build_array(
-      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_two_id','source_url','https://opportunity-e2e-two.invalid/report','excerpt','The team repeats manual invoice reconciliation every week.','observed_at','undated','evidence_type','supporting')),
-    'willingness_to_pay',jsonb_build_array(
-      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_one_id','source_url','https://opportunity-e2e-one.invalid/report','excerpt','Finance staff manually reconcile invoices for several hours each week.','observed_at','undated','evidence_type','context')),
-    'feasibility',jsonb_build_array(
-      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_two_id','source_url','https://opportunity-e2e-two.invalid/report','excerpt','The team repeats manual invoice reconciliation every week.','observed_at','undated','evidence_type','supporting')),
-    'reusability',jsonb_build_array(
-      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_one_id','source_url','https://opportunity-e2e-one.invalid/report','excerpt','Finance staff manually reconcile invoices for several hours each week.','observed_at','undated','evidence_type','supporting')),
-    'risk',jsonb_build_array(
-      jsonb_build_object('pain_hypothesis_id',:'opportunity_e2e_pain_two_id','source_url','https://opportunity-e2e-two.invalid/report','excerpt','The team repeats manual invoice reconciliation every week.','observed_at','undated','evidence_type','context'))
-  ) AS score_evidence,
-  'mock-provider'::text AS evaluator_model,
-  'opportunity-evaluator-e2e-v1'::text AS evaluator_version;
-GRANT SELECT ON opportunity_e2e_assessment_payload TO authenticated;
 
 SELECT throws_ok(
   'INSERT INTO public.opportunity_assessments (opportunity_id,market_pattern_id,idempotency_key,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,score_rationale,score_evidence,evaluator_model,evaluator_version) SELECT ' ||
