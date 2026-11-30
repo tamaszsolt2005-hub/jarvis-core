@@ -713,3 +713,85 @@ Ez **nem jelenti a JARVIS minden funkciójának teljes E2E vagy production ellen
 - Outbound e-mail továbbra is hard-disabled; nincs automatikus kapcsolatfelvétel, automatikus CRM stage-advance, worker/scheduler indítás vagy production migration.
 
 **Minősítés:** a belső Lead → jóváhagyott Task → kézi CRM-esemény → task Outcome lánc CI-ben adatbázis-integrációs szinten ellenőrizve. A teljes üzleti/production E2E és a strukturált task↔CRM FK-kapcsolat továbbra sem igazolt.
+
+
+## 37. 2026-11-30 – JARVIS-P1-002-E2E-001 CI lezárás és következő modulok terve
+
+**Azonosító:** `JARVIS-P1-002-E2E-001`  
+**Vizsgált branch HEAD:** `8effc0e10a48ad4ee7644c4954c5c82c8b5d0fcb`.  
+**PR:** [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) OPEN/DRAFT, nem merge-ölt; base továbbra is PR #38 ága.  
+**Kapcsolódó előző fejezet:** §36 – Lead → Task → CRM → Outcome.
+
+### 37.1 A dokumentációs HEAD végleges CI-eredménye
+
+| Ellenőrzés | Run / artifact | Eredmény |
+|---|---:|---|
+| Push JARVIS CI | [46333374938](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46333374938) | **FAIL** – kizárólag a korábban elfogadott 320px topbar/header assertion 3 böngészőben |
+| PR JARVIS CI | [46333380433](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46333380433) | **FAIL** – ugyanaz a 320px topbar assertion |
+| Python/AppTest/Playwright tesztösszegzés | job `141568109015` | 1371 passed, 3 failed, 3 skipped; mindhárom bukás ugyanaz a 320px topbar/header mérés |
+| Coverage | artifact `15338653167` | **83.30%**, a 82%-os küszöb felett |
+| Backup/restore + teljes 41 fájlos migration replay | job `141568109143` | **SUCCESS** |
+| Company Research PostgreSQL integration | job `141568108776` | **SUCCESS** |
+| CodeQL | [46333374950](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46333374950) | **SUCCESS** |
+| Dependency audit | [46333374920](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46333374920) | **SUCCESS** |
+| Responsive screenshot artifact | artifact `15338922262` | 15 PNG feltöltve; CI screenshot, nem production UI smoke |
+
+A 320px topbar vizuális eltérés felhasználói döntés alapján parkolópályán marad; ebben a munkacsomagban nem végzünk rá újabb javítást. Ez a kivétel nem változtatja a fenti JARVIS CI futások hivatalos FAIL állapotát. A CI log alapján a többi teszt sikeres, a coverage gate teljesült. A teljes CI/release gate ezért nem minősíthető zöldnek.
+
+### 37.2 Lead → Task → CRM → Outcome – lezárt és nyitott részek
+
+**CI-ben adatbázis-integrációs szinten ellenőrzött:**
+- approved lead fixture és principalhez kötött, egyszer használatos jóváhagyás;
+- lead-linked task létrehozás az atomikus RPC-vel;
+- task outcome frissítés, lezárás, audit trail és ismételt outcome felülírás;
+- hosszú, near-limit notes mellett az outcome megőrzése;
+- külön operator CRM stage/interakció rögzítés és eseménytörténet egyeztetése.
+
+**Kódszintű javítás:** az outcome marker lecserélődik a legfrissebbre, a 1000 karakteres notes limit helyet hagy az outcome-nak, a több soros outcome Python és SQL oldalon is tiltott.
+
+**Tudatos korlátok:** a task lezárás nem lépteti automatikusan a CRM stage-et; ez külön emberi döntési kapu. A CRM eseményben a task UUID jelenleg a summary szövegben szerepel, külön `task_id` FK nincs. Ez a kör nem bizonyít élő felhasználói/production E2E-t.
+
+### 37.3 Következő munkaszakasz – javasolt végrehajtási sorrend
+
+A következő munkák host nélkül, izolált CI PostgreSQL-ben és mockolt külső szolgáltatásokkal végezhetők. Minden csomag külön egyedi azonosítót, előzetes kód-/sémaauditot, célzott tesztet, CI bizonyítékot és dokumentációfrissítést kap.
+
+1. **P1 – Opportunity Discovery teljes belső E2E (`JARVIS-P1-003-OPP-E2E-001`).**
+   - Először a pain/evidence → candidate pattern → SaaS candidate → evaluator preview → emberi approval/review útvonal tényleges RPC-it, tábláit és jogosultsági határait térképezzük fel.
+   - Izolált PostgreSQL fixture-ben legalább két különböző leadhez tartozó forrásolt pain/evidence rekordot hozunk létre; ellenőrizzük a pattern létrejöttét, a deduplikációt és az idempotens újrafuttatást.
+   - Negatív esetek: egyetlen cégből ne legyen cross-company pattern; elutasított jelölt ne legyen értékelhető/shortlistelhető; user_metadata role spoof ne adjon admin/operator jogot; reader ne tudjon döntést menteni.
+   - Pozitív esetek: operator/admin review indoklással; assessment preview ne írjon DB-t; csak explicit jóváhagyott mentés hozzon append-only assessment/review eventet.
+   - A teljes SQL teszt tranzakcióban fusson és rollbackeljen. A provider adapter mockolt; nincs élő Gemini hívás, nincs költség és nincs scheduler.
+   - Elfogadás: pgTAP assertionek, Python unit tesztek, CI backup/restore integration és a teljes JARVIS CI; a score technikai működését külön kezeljük a valós piaci/WTP validációtól.
+
+2. **P1 – Owner és follow-up folyamat a Lead/Task/CRM láncban (`JARVIS-P1-002-OWNER-FOLLOWUP-001`).**
+   - Először ellenőrizzük az Auth user azonosítók és az owner mezők adatmodelljét; nem találunk ki új owner-szemantikát a jelenlegi kód vizsgálata nélkül.
+   - Teszteljük az admin/operator hozzárendelést, reader tiltást, ismeretlen/inaktív user kezelését, due date validációt, lejárt follow-up listát és új task létrehozását.
+   - Rögzítjük, hogy a task lezárás után a következő belső feladat javaslat marad-e vagy külön jóváhagyással menthető. CRM stage automatikus módosítás továbbra sem történhet.
+   - Elfogadás: izolált DB role-mátrix + Python/AppTest tesztek + idempotens ismétlés + audit trail.
+
+3. **P1 – Inbound email → CRM teljes offline E2E (`JARVIS-P1-004-INBOUND-E2E-001`).**
+   - IMAP szerver helyett determinisztikus fake IMAP/UID fixture-t használunk; teszteljük a UIDVALIDITY változást, initial sync limitet, új UID-kat, duplikált message ID-t, ismeretlen feladót, opt-outot és megszakadt checkpointot.
+   - A CRM inbound RPC idempotenciáját és a final audit failure utáni retry reconciliationt a már meglévő SQL/Python tesztekkel egy közös E2E folyamatban egyeztetjük.
+   - A monitor opt-in marad; teszt közben nincs valós postafiók, nincs outbound e-mail és nincs automatikus válasz.
+   - Élő provider smoke csak külön engedéllyel és biztonságos tesztpostafiókkal lenne lehetséges; most nem része a munkának.
+
+4. **P2 – Gemini/provider költség- és hibakezelési audit (`JARVIS-P2-001-PROVIDER-GUARDS-001`).**
+   - A provider hívási útvonal, timeout, retry, 429/503, usage elszámolás, reservation és napi budget határokat forráskódban és izolált tesztekben auditáljuk.
+   - Mockolt válaszokkal bizonyítjuk a fail-closed működést, a retry felső korlátját, az ismételt hívás idempotenciáját és a becsült/actual cost eltérés kezelését.
+   - A provider oldali valódi hard capet nem állítjuk igazoltnak pusztán belső becslésből; élő Gemini smoke és valódi költségkeret teszt külön engedélyezett későbbi fázis.
+
+5. **Későbbi, külön engedélyezendő üzemeltetési fázis.**
+   - Scheduler, folyamatos worker, host, production deploy, production migration és production UI smoke csak külön döntés után.
+   - Addig nincs fizetős staging/DB branch, nincs production DB írás, nincs worker/scheduler indítás és nincs outbound e-mail.
+
+### 37.4 Minden következő modul kötelező munkamenete
+
+1. A központi állapotnapló, funkcióleltár, kapcsolódó domain dokumentumok és aktuális branch/PR/CI HEAD beolvasása.
+2. Kód- és adatmodell-audit: UI → service → repository/RPC → DB policy/trigger → audit event.
+3. Kockázatlista és tesztmátrix összeállítása; előbb negatív jogosultsági és idempotencia esetek.
+4. Izolált PostgreSQL/CI fixture és Python/AppTest teszt hozzáadása; helyi tesztet nem futtatunk.
+5. CI futtatása, logok és artifactok ellenőrzése, coverage és security workflow-k külön igazolása.
+6. A dokumentumok frissítése pontos commit SHA-val, run ID-val, teszteredménnyel és megmaradó korlátokkal.
+7. PR #38/#39 merge továbbra is tiltott külön, új és egyértelmű jóváhagyásig.
+
+**Állapot:** a Lead → Task → CRM → Outcome belső adatbázis-E2E elkészült és a backup/restore CI jobban átment; a Python/browser tesztjob a parkolt 320px vizuális assertion miatt piros. A következő javasolt funkcionális munkacsomag az Opportunity Discovery teljes belső E2E. Production/release továbbra is NO-GO.
