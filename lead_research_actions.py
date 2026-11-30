@@ -6,6 +6,7 @@ storage is resolved only after a fresh Supabase Auth + RBAC authorization.
 from __future__ import annotations
 
 from typing import Any, Callable
+from uuid import UUID
 
 from company_research_config import CompanyResearchRuntimeConfig
 from company_research_job_repository import SupabaseCompanyResearchJobRepository
@@ -69,11 +70,18 @@ def enqueue_single_lead_research(
     if latest_job_rows and not isinstance(latest_job_rows[0], dict):
         raise LeadResearchRequestError("latest_job_state_invalid")
     latest_job = latest_job_rows[0] if latest_job_rows else None
-    if latest_job and (
-        not isinstance(latest_job.get("operation_id"), str)
-        or latest_job.get("status") not in {"queued", "running", "retry_wait", "succeeded", "dead_letter"}
-    ):
-        raise LeadResearchRequestError("latest_job_state_invalid")
+    if latest_job:
+        operation_id = latest_job.get("operation_id")
+        if (
+            not isinstance(operation_id, str)
+            or not operation_id.strip()
+            or latest_job.get("status") not in {"queued", "running", "retry_wait", "succeeded", "dead_letter"}
+        ):
+            raise LeadResearchRequestError("latest_job_state_invalid")
+        try:
+            UUID(operation_id)
+        except (ValueError, AttributeError):
+            raise LeadResearchRequestError("latest_job_state_invalid") from None
     if latest_job and latest_job.get("status") in {"queued", "running", "retry_wait"}:
         return {
             "status": str(latest_job["status"]),
