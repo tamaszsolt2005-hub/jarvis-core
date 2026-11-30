@@ -13,6 +13,10 @@ DECLARE
     'lead_company_aliases', 'lead_contact_candidates'
   ];
 BEGIN
+  IF to_regclass('public.opportunity_assessments_market_pattern_idx') IS NULL THEN
+    RAISE EXCEPTION 'missing market_pattern_id foreign-key covering index on opportunity_assessments';
+  END IF;
+
   -- All expected application relations exist, are owned by the fixture owner,
   -- and have RLS enabled.
   SELECT count(*) INTO object_count
