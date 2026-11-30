@@ -3,9 +3,8 @@
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
 > Utolsó dokumentációs frissítés: 2026-11-30  
-> Aktuális munkareferencia: `docs/opportunity-validation-playbook`  
-> Aktuális PR: [#42](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/42) – OPEN/DRAFT, nem merge-ölt; base: PR #40 branch  
-> Előzmény PR #40: OPEN/DRAFT, nem merge-ölt; base: PR #39 branch  
+> Aktuális munkareferencia: `fix/p0-001-p0-004-release-gates`  
+> Aktuális PR: [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) – OPEN/DRAFT, nem merge-ölt; base: PR #38 branch  
 > A PR #38 és #39 merge-elése külön felhasználói engedély nélkül tilos.
 
 ## 1. Állapotkezelési szabályok
@@ -867,13 +866,47 @@ A SQL E2E adatbázis-oldali review/approval workflow-t teszteli; a Python fake D
 
 
 
-## 39. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: Opportunity ügyfél-, WTP- és pilot-validáció
+## 39. 2026-11-30 – JARVIS-P1-005-VALIDATION-001: Opportunity ügyfélvalidáció és WTP specifikáció
+
+**Azonosító:** `JARVIS-P1-005-VALIDATION-001`  
+**Feature branch:** `feat/opportunity-customer-validation`  
+**Kiinduló HEAD:** `7b672d88c08214ed087b4051938c4047ad854198` (PR #40 dokumentációs HEAD).  
+**PR:** külön PR #41 készül, base: `fix/opportunity-discovery-e2e-gates`; PR #40/#39/#38 merge státusza változatlan.
+
+### 39.1 Auditmegállapítás
+
+Az Opportunity Engine meglévő folyamata source-backed research → candidate pattern → human review → shortlisted SaaS candidate → evaluator preview → külön assessment approval. A `willingness_to_pay` dimenzió jelenleg a cégprobléma URL/kivonat bizonyítékára támaszkodik. Ez technikai forrásbizonyíték, de nem közvetlen ügyfélinterjú, ár-elfogadás, költségkeret vagy fizetett pilot.
+
+A jelenlegi táblákban nincs dedikált, append-only ügyfélvalidációs esemény, amely az ügyfél/cég, konkrét pricing signal és pilot eredmény összekapcsolását auditálhatóan tárolná. A WTP ezért nem tekinthető valós piaci validációnak.
+
+### 39.2 Elkészült specifikáció
+
+Új `docs/OPPORTUNITY_CUSTOMER_VALIDATION.md` dokumentum:
+- elkülöníti a desk research, customer validation és pilot/kereskedelmi bizonyítékot;
+- javasolja az append-only `opportunity_customer_validation_events` adatmodellt;
+- meghatározza az interjú-, probléma-, WTP- és pilotmezőket;
+- leírja a WTP jel erősségi szinteket, különválasztva a verbális érdeklődést a konkrét ár elfogadásától és a tényleges fizetéstől;
+- kezdeti, ember által felülvizsgálható interjú/WTP/pilot döntési kapukat javasol;
+- előírja az app_metadata alapú admin/operator írást, reader-only olvasást, audit actor hitelességet, idempotenciát, append-only korrekciót és PII-minimalizálást;
+- SQL/pgTAP, Python és UI tesztmátrixot határoz meg.
+
+### 39.3 Tudatos határok
+
+- Ez a commit dokumentációs specifikáció; még nincs adatbázis-migráció, Python service vagy UI.
+- Nem módosítja a jelenlegi Opportunity Score képletét és nem minősíti át a korábbi assessmenteket.
+- A javasolt interjú- és WTP-küszöbértékek üzleti javaslatok, nem mért adatok és nem automatikus státuszváltások.
+- Nincs valós ügyfélinterjú, ár-elfogadás, pilot, provider hívás, outbound e-mail vagy production adatbázis-művelet.
+- A következő implementáció előtt a Supabase CLI-vel kell létrehozni a migrációt; a schema/RLS/pgTAP ellenőrzés kizárólag izolált CI PostgreSQL-ben történhet.
+
+**Állapot:** specifikáció elkészült; implementáció és üzleti bizonyíték NYITOTT. A teljes release továbbra is NO-GO.
+
+## 40. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: Opportunity ügyfél-, WTP- és pilot-validáció
 
 **Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
 **Branch:** `docs/opportunity-validation-playbook`  
 **Kiinduló Opportunity E2E HEAD:** `7b672d88c08214ed087b4051938c4047ad854198`  
 **Dokumentációs commit:** `762d0dae0d0ae359788d75275ac7927949eeca09`  
-**PR:** dokumentációs munkacsomag, review-ra előkészítés alatt.
+**PR:** #42 – dokumentációs munkacsomag; a merge a PR #41 ügyfélvalidációs specifikációjával együtt történik.
 
 ### 39.1 Miért szükséges
 A PR #40 technikailag igazolja a source-backed pain → market pattern → SaaS candidate → shortlist → evaluator preview / approval utat, de a technikai pontszám nem igazolja a valós ügyféligényt, a WTP-t vagy a pilot-eredményt. A jelenlegi score evidence kizárólag a pain rekordokban tárolt, pontosan egyező publikus HTTP(S) forrásokat fogadja el; first-party interjú, árteszt, LOI és pilot bizonyíték külön adatmodellt igényel.
