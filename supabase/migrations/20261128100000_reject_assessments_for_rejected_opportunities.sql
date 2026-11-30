@@ -1,4 +1,4 @@
--- Prevent a previously rejected SaaS idea from being scored and approved later.
+-- Serialize assessment approval against SaaS/pattern review and require both human gates.
 -- Additive guard: keeps the existing assessment insert and evidence guards intact.
 BEGIN;
 
@@ -10,17 +10,36 @@ SET search_path = ''
 AS $rejected_opportunity_guard$
 DECLARE
   v_status text;
+  v_pattern_status text;
 BEGIN
-  SELECT candidate.status
-    INTO v_status
+  SELECT candidate.status, pattern.status
+    INTO v_status, v_pattern_status
   FROM public.saas_opportunities AS candidate
+  JOIN public.market_problem_patterns AS pattern
+    ON pattern.id = candidate.market_pattern_id
   WHERE candidate.id = NEW.opportunity_id
-  FOR SHARE;
+    AND candidate.market_pattern_id = NEW.market_pattern_id
+  FOR SHARE OF candidate, pattern;
 
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING
+      ERRCODE = '23514',
+      MESSAGE = 'opportunity_pattern_mismatch';
+  END IF;
   IF v_status = 'rejected' THEN
     RAISE EXCEPTION USING
       ERRCODE = '23514',
       MESSAGE = 'rejected_opportunity_cannot_be_assessed';
+  END IF;
+  IF v_status IS DISTINCT FROM 'shortlisted' THEN
+    RAISE EXCEPTION USING
+      ERRCODE = '23514',
+      MESSAGE = 'opportunity_must_be_shortlisted_before_assessment';
+  END IF;
+  IF v_pattern_status IS DISTINCT FROM 'validated' THEN
+    RAISE EXCEPTION USING
+      ERRCODE = '23514',
+      MESSAGE = 'opportunity_pattern_not_validated';
   END IF;
 
   RETURN NEW;
