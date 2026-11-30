@@ -897,7 +897,7 @@ jobs:
             echo "pgTAP reported failed SECURITY DEFINER authorization assertions."
             exit 1
           fi
-          grep -q '1..42' <<< "$security_definer_output"
+          grep -q '1..44' <<< "$security_definer_output"
       - name: Verify authenticated and service-role lead ACLs and audit/RBAC catalog postconditions
         shell: bash
         run: |
