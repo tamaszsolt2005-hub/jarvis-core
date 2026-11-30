@@ -68,6 +68,10 @@ def test_live_smoke_exercises_database_backed_approval_rpcs_and_role_denial():
     assert '"Operator direct approval issuance denial"' in source
     assert '"Server-only approval issuance"' in source
     assert '"Reader task approval denial"' in source
+    assert '"rpc/execute_approved_task_action"' in source
+    assert '"Reader cross-principal task execution denial"' in source
+    assert '"Operator approved task execution"' in source
+    assert '"Approved task operation replay"' in source
     assert 'prefer="return=representation"' in source
     workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "supabase-auth-rls-live.yml").read_text()
     assert "cancel-in-progress: false" in workflow
