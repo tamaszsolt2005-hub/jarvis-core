@@ -662,3 +662,54 @@ Ez **nem jelenti a JARVIS minden funkciójának teljes E2E vagy production ellen
 - Release-napi encrypted backup/restore, független SQL review, `supabase_admin` ACL preflight, host és külön release GO továbbra is szükséges.
 - Nem történt production DDL/DML, migration repair, GRANT/REVOKE, deploy, adat törlés, outbound e-mail, worker/scheduler indítás vagy PR merge.
 - Következő munka a következő funkcionális modul ellenőrzésén folytatható; a 320px topbar vizuális eltérés tudatosan parkolópályán marad.
+
+
+## 36. 2026-11-30 – JARVIS-P1-002-E2E-001: Lead → Task → CRM → Outcome
+
+**Vizsgált branch HEAD:** `e26a3dcbb88cef1dc749b2f473067701a9d69404` (a dokumentációs commitok előtti kód-/teszt-HEAD).  
+**Azonosító:** `JARVIS-P1-002-E2E-001`.  
+**Cél:** a leadhez kötött, jóváhagyott feladat, CRM kézi állapot/interakció-rögzítés és feladat-outcome egyetlen izolált PostgreSQL CI-folyamatban történő végigellenőrzése.
+
+### 36.1 Ellenőrzési eredmény és javítás
+
+- Új CI-teszt: `supabase/tests/lead_task_crm_outcome_e2e.test.sql`.
+- A teszt lefedi:
+  1. jóváhagyott lead fixture létrehozása;
+  2. service-role által kiadott, principalhez kötött, egyszer használatos jóváhagyás;
+  3. a leadhez kapcsolt task létrehozása az atomikus `execute_approved_task_action` RPC-vel;
+  4. a task outcome-jának módosítása és a task jóváhagyott lezárása;
+  5. külön authenticated operator CRM-státuszváltása és interakció naplózása;
+  6. a task UUID és a végső outcome visszaegyeztetése a CRM append-only eseménnyel;
+  7. create/outcome/revision/close műveletek 8 audit-eseményének ellenőrzése;
+  8. a korábbi outcome-besorolás lecserélésének ellenőrzése, duplikált outcome-marker nélkül.
+- A teszt near-limit (kb. 970 karakteres) task notes mellett is ellenőrzi, hogy az outcome teljes szövege megmaradjon.
+- A CI workflow a CRM inbound migration/teszt után futtatja ezt az E2E SQL-t az izolált `audit_test` PostgreSQL adatbázisban. Nincs production adatbázis-hozzáférés vagy adatírás.
+
+### 36.2 Outcome-kezelési javítás
+
+- A `20261125160000_atomic_task_approvals_and_operations.sql` repository-only migráció forrása módosult. A migráció a production ledgerben nem alkalmazott, repo-only feature migráció; productionben nem futott.
+- A task outcome mentése most:
+  - eltávolítja a korábbi `Eredmény:` sort, majd a legújabb eredményt menti;
+  - a 1000 karakteres notes-korlátból előbb helyet biztosít az outcome-nak, így hosszú korábbi megjegyzés nem vághatja le az eredményt;
+  - több soros outcome-ot SQL oldalon elutasít.
+- `task_actions.py` ugyanezt a több soros input tiltást érvényesíti a DB RPC előtt.
+- Új Python negatív teszt ellenőrzi a több soros outcome elutasítását.
+
+### 36.3 CI-bizonyíték
+
+- Push JARVIS CI run [46333090270](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46333090270), HEAD `e26a3dc`.
+- `backup-restore-integration`: **SUCCESS**. A structured audit migration szakasz lefutott; az E2E SQL teszt hibajelzés nélkül továbbengedte a migrációs láncot, majd a teljes job SUCCESS lett.
+- `company-research-postgres-integration`: **SUCCESS**.
+- CodeQL [46333090305](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46333090305): **SUCCESS**.
+- Dependency audit [46333090236](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46333090236): **SUCCESS**.
+- A Python/AppTest/Playwright `test` job a dokumentációs frissítés előtt még futott; ezért a teljes JARVIS CI és coverage eredmény ezen a HEAD-en ekkor még nem volt lezárva. A dokumentációs commitok új CI-futást indítanak.
+
+### 36.4 Tudatos emberi CRM-kapu és megmaradó korlát
+
+- A Task lezárása **nem módosítja automatikusan** a CRM stage értékét. A CRM státusz és az ügyfélinterakció továbbra is külön, admin/operator által jóváhagyott CRM RPC-hívással rögzül. Ez szándékos emberi döntési kapu.
+- A CRM eseményséma jelenleg nem tartalmaz külön `task_id` idegen kulcsot; a cross-module egyeztetést a CRM interakció összefoglalója tartalmazza (task UUID + outcome). A különálló task- és CRM-eseménytörténet így auditálható, de strukturált FK-kapcsolat még nincs.
+- A workflow outcome a task `notes` mezőben, `Eredmény:` sorral tárolódik; külön strukturált outcome táblába/mezőbe migrálás nincs.
+- Az E2E fixture bizonyítja az izolált adatbázis-műveleti láncot, de nem production UI/CRM browser smoke és nem élő felhasználói üzleti E2E.
+- Outbound e-mail továbbra is hard-disabled; nincs automatikus kapcsolatfelvétel, automatikus CRM stage-advance, worker/scheduler indítás vagy production migration.
+
+**Minősítés:** a belső Lead → jóváhagyott Task → kézi CRM-esemény → task Outcome lánc CI-ben adatbázis-integrációs szinten ellenőrizve. A teljes üzleti/production E2E és a strukturált task↔CRM FK-kapcsolat továbbra sem igazolt.
