@@ -344,11 +344,11 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 | 10. JARVIS-P1-003/004/005 | P1 | Inbound e-mail, ajánlat/pilot/bevétel, WTP validáció | Biztonságos inbound feldolgozás és audit; üzleti státuszriport; tényleges interjú/pilot és fizetési hajlandóság bizonyíték |
 | 11. JARVIS-P2-001/003/004 | P2 | Provider hard cost cap, monitoring/riasztás, research quality mérés | Költségkeret és provider oldali limit, usage/latency/worker monitoring, minőségi metrikák; ezek előtt scheduler nem aktiválható |
 
-### Aktuális döntés
+### Aktuális döntés – a korábbi állapot történeti rögzítése
 
-- **CI/security gate:** a `3e8dab3` HEAD-en zöld (JARVIS CI #4299, CodeQL #743, dependency audit #742).
-- **Release:** továbbra is **NEM KIADÁSRA KÉSZ**; a coverage százalék, P0-001, P0-004/runbook és production UI smoke még nem teljesen igazolt.
-- **Production migráció:** **NO-GO**. A migration history eltérések és a production-only migráció eredete tisztázatlan; nincs migrációs alkalmazás, repair vagy deploy.
+- Ez a szakasz a korábbi `3e8dab3` HEAD állapotát rögzíti; a legfrissebb audit- és release-állapotot a 21. fejezet tartalmazza.
+- **Release:** továbbra sem kiadásra kész; a P0-001 UI javítás, P0-004 runbook és production UI smoke külön feladat.
+- **Production migráció:** **NO-GO**. Production migráció, repair vagy deploy nem történt.
 - **Változatlan korlátok:** nincs fizetős staging/DB branch/hosting, nincs adat törlés vagy e-mailküldés, nincs sidebar/navigation tartalmi módosítás, nincs Gemini worker/scheduler indítás, nincs helyi tesztfuttatás.
 
 
@@ -374,3 +374,33 @@ Az alábbi azonosítók a történeti nyilvántartás részei. A „kész” itt
 - **Bizonyíték korlátja:** a log a management API-nak átadott és PostgreSQL által végrehajtott SQL-t bizonyítja; nem azonosítja önmagában azt a felhasználói felületet, automatizmust vagy emberi jóváhagyási folyamatot, amely a POST kérést elindította. Ehhez külön management audit/request metadata kellene, ha megőrződött.
 - Műveleti határ: a vizsgálat kizárólag Supabase unified log olvasására, migration history olvasására és korábbi read-only katalógusellenőrzésre korlátozódott. Production DDL/DML, GRANT/REVOKE, migráció, repair vagy deploy most sem történt.
 - **JARVIS-P0-007-B: KÉSZ** a végrehajtott SQL tartalmának és ledger-kapcsolatának bizonyítására. A POST kérés emberi/automatizált kezdeményezőjének azonosítása külön, nem blokkoló forenzikus kérdés marad.
+
+## 20. 2026-11-29 – P0-007-C: Auth/JWT/RLS role-mátrix – CI igazolás és mainline szinkron
+
+- A PR #38 auditágának eredeti HEAD-je: `26e71975602cb18fc9a2430fb3a80def6e288052`. A `main` a dokumentációs `04aa8bd773acbba38a3fda29bd3b11ac0a5ed504` commitig előrelépett; a két ág eltérése kizárólag a `docs/JARVIS_PROJECT_STATE.md` fájl párhuzamos módosításából adódott. A GitHub compare szerint a PR ág 18 commit-tal ahead és 1 commit-tal behind; a mergeability false állapotot ez a dokumentációs konfliktus magyarázza. A megoldás a main dokumentumának megtartása és az Auth-mátrix fejezet ráillesztése, a többi hat PR-fájl változatlan átvételével.
+- Snapshot pgTAP szerepmátrix: `anon` SELECT/INSERT/UPDATE/DELETE tiltott; `authenticated` reader/operator/admin `app_metadata.role` claim alapján SELECT engedélyezett, INSERT/UPDATE/DELETE tiltott; a hamisított `user_metadata.role=admin` nem ad hozzáférést; `service_role` SELECT/INSERT engedélyezett, UPDATE/DELETE tiltott.
+- A `supabase/tests/lead_email_authz.test.sql` 18 pgTAP assertiont tartalmaz a lead-email táblák RLS/CRUD/column-level jogosultságairól, a négy email RPC EXECUTE ACL-járól, a SECURITY DEFINER rögzített üres search_path beállításáról és az `app_metadata` vs `user_metadata` authorization határáról.
+- A `catalog_postconditions.test.sql` a telepített migrációs fixture-en ellenőrzi a public/private SECURITY DEFINER függvények rögzített search_path-ját, a public SECURITY DEFINER RPC anon/PUBLIC EXECUTE tiltását és azt, hogy public RLS policy nem használhat `user_metadata` claimet. A worker-specifikus RPC-k a külön company-research PostgreSQL jobban futnak, nem a backup audit fixture-ben.
+- A teljes backup/restore audit CI migrációs lánc 36 migrációt futtat, beleértve a `20261127170000_lead_email_drafting_and_feedback.sql` és `20261127180000_lead_email_contact_permissions_and_queue.sql` migrációkat. További négy fájl nem része a direkt hivatkozott CI migrációs láncnak: `20261127205055_add_missing_foreign_key_indexes.sql`, `20261127205134_index_company_research_jobs_lead_id.sql`, `20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql`, `20261127205410_make_backend_only_rls_denials_explicit.sql`; ezek CI-bekötésének/indokolt kihagyásának lezárása külön P0-007-D feladat.
+- A `26e7197` HEAD-en futott JARVIS CI #4322 (run `46292949229`) SUCCESS: `test`, `backup-restore-integration`, `company-research-postgres-integration` mind sikeres. A CodeQL #749 (run `46292949201`) SUCCESS; dependency audit #747 (run `46292949228`) SUCCESS.
+- Coverage artifact: `jarvis-coverage-report`, artifact ID `15322029209`, a benne lévő `coverage.xml` szerint 7 168 / 8 606 sor, **83,29% line coverage**. Ez a 82%-os küszöböt ezen a HEAD-en teljesíti; az új mainline szinkron utáni HEAD-en ismét igazolni kell.
+- Responsive screenshot artifact: `jarvis-dashboard-responsive-screenshots`, artifact ID `15322443337`, 36 kép Chromium/Firefox/WebKit alatt. A chat és login mobil/small-mobile képek vizuális áttekintése megtörtént: a chat oldalsáv mobil nézetben nyitott állapotban a tartalom mellett is látszik; a small-mobile chat kezdőnézetben a welcome tartalom és composer elfér; a login tagline mindhárom böngészőben nagyon kicsi/vékony felső sorban jelenik meg a JARVIS cím fölött. Ez screenshot-alapú vizuális megfigyelés, nem production böngészős smoke; a P0-001 UX javítás és elfogadási kritérium továbbra is nyitott.
+- Műveleti határ: a módosítások kizárólag GitHub PR-ágra kerülnek. Production Supabase DB-hez nem nyúltunk; nincs production DDL/DML, GRANT/REVOKE, migration repair vagy deploy. Nem futott helyi teszt; az ellenőrzés GitHub Actions CI-ben történt. Worker/scheduler nem indult, e-mail nem ment ki.
+- **Minősítés:** P0-007-C tesztkódja és a `26e7197` HEAD CI/security futásai sikeresek. A mainline-szinkron utáni HEAD-en a CI/security és coverage ellenőrzést ismételni kell. Production migráció továbbra is **NO-GO**.
+
+
+## 21. 2026-11-29 – P0-007-C mainline szinkron utáni végleges CI/coverage/screenshot ellenőrzés
+
+- **Szinkronizált audit HEAD:** `8fd9187beb9ef2be655fe9549f0dcf9c5b33538c` (`merge: sync P0-007 auth matrix with latest main`). A PR #38 head ezen a commiton áll; a PR továbbra is OPEN, `mergeable=true`, `merged=false`. A PR-t szándékosan nem merge-eltük.
+- **Legfrissebb teljes JARVIS CI:** #4337, run ID `46293981154`, HEAD `8fd9187...`, conclusion **SUCCESS**. A `test`, `backup-restore-integration` és `company-research-postgres-integration` jobok mind SUCCESS; a Playwright Chromium/Firefox/WebKit tesztlépés is sikeres. A backup/restore jobban futott a 36 migrációs auditlánc és a lead-email 18 pgTAP assertion.
+- **CodeQL:** #751, run ID `46293981193`, ugyanazon HEAD-en **SUCCESS**.
+- **Dependency audit:** #749, run ID `46293981158`, ugyanazon HEAD-en **SUCCESS**.
+- **Coverage:** artifact `jarvis-coverage-report`, ID `15322803399`; `coverage.xml`: 7 168 / 8 606 sor, line-rate 0.8329, azaz **83,29%**. A 82%-os küszöb teljesül a szinkronizált `8fd9187` HEAD-en.
+- **Responsive screenshotok:** artifact `jarvis-dashboard-responsive-screenshots`, ID `15322489588`, 36 PNG. A ténylegesen letöltött és vizuálisan átnézett 390×844 és 320×720 mobilképek alapján:
+  - Chromium és Firefox chat 390px nézetben a navigációs panel nyitott állapotban a chat tartalom mellett is látszik; a chat tartalom keskeny jobb oldali sávba szorul. Ez mobil sidebar overlay/kezdeti állapot UX-problémát jelez.
+  - WebKit chat 390px és 320px képeken a nyitott oldalsáv részben levágja a nézetet; a chat tartalom és composer a panel mögött/mellett részben kilóg. Ez reprodukálható mobil layout probléma.
+  - A login 390px és 320px képeken a felső dekoratív/tagline sor nagyon apró, pontozott/nehézkesen olvasható; a cím, leírás és jelszómező viszont a képernyőn belül marad.
+  - A small-mobile chat kezdőnézetben az üdvözlő tartalom és composer látható; a login form 320px szélességen is elfér.
+- A fenti screenshot review kizárólag CI-ből származó képek vizuális ellenőrzése; **nem production böngészős smoke teszt**, és nem jelenti a P0-001 UI feladat lezárását. A mobil sidebar viselkedés és a login tagline olvashatóság javítása továbbra is nyitott.
+- **P0-007-C státusz:** az Auth/JWT/RLS tesztkód, a mainline-szinkron utáni teljes CI, CodeQL, dependency audit és 82% feletti coverage igazolt. A PR merge továbbra is külön döntés; a jelenlegi kérés szerint nem merge-elünk.
+- **Műveleti határ:** kizárólag GitHub PR-ág és CI artifactok kerültek vizsgálatra/frissítésre. Production Supabase DB-hez nem nyúltunk; nincs production DDL/DML, GRANT/REVOKE, migration repair vagy deploy. Worker/scheduler nem indult, e-mail nem ment ki, helyi teszt nem futott.
