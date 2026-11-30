@@ -71,11 +71,11 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
  '{"role":"authenticated","app_metadata":{"role":"admin"}}',true);
 SELECT throws_ok(
- $SELECT public.company_research_worker_control_state()$,
+ $$SELECT public.company_research_worker_control_state()$$,
  '42501', NULL, 'worker control state rejects a privileged role claim without an authenticated user id'
 );
 SELECT throws_ok(
- $SELECT public.company_research_worker_set_paused(true,'Missing user id must not pause worker')$,
+ $$SELECT public.company_research_worker_set_paused(true,'Missing user id must not pause worker')$$,
  '42501', NULL, 'worker pause rejects a privileged role claim without an authenticated user id'
 );
 
