@@ -337,7 +337,7 @@ def test_lead_research_actions_returns_existing_active_job_without_new_provider_
         service_client_factory=lambda: db,
     )
     assert result["status"] == "running"
-    assert result["operation_id"] == "op-existing"
+    assert result["operation_id"] == "123e4567-e89b-12d3-a456-426614174002"
     assert result["reason"] == "existing_research_job"
 
 
