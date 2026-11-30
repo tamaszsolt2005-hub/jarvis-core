@@ -24,6 +24,7 @@
 - `target_segment text not null` (1–240 karakter)
 - `hypothesis text not null` (1–1600 karakter)
 - `threshold_snapshot jsonb not null` (a ciklus indításakor rögzített, változtathatatlan küszöbök)
+- `status text not null default 'active'` (kezdeti állapot-pillanatkép; későbbi változás csak eventben)
 - `created_by uuid not null`, `created_at timestamptz not null`
 - Egy ciklus egy opportunity/pattern párra és egy szűk célcsoportra vonatkozik. A küszöbök utólagos módosítása új ciklust igényel.
 
@@ -63,6 +64,7 @@
 - `commercial_type text not null check in ('free','paid')`
 - `amount numeric(14,2)`, `currency char(3)`
 - `customer_owner_role text not null`, `stop_conditions text not null`
+- `status text not null default 'proposed'` (kezdeti állapot-pillanatkép; későbbi döntés eventből számítandó)
 - `created_by uuid not null`, `created_at timestamptz not null`
 - Paid pilothoz pozitív ár és pénznem kötelező. Az approval státusz nem módosítható közvetlenül ezen a táblán.
 
