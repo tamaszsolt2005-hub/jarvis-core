@@ -150,3 +150,12 @@ A 2026-11-30-i read-only lekérdezés 17 célobjektumot ellenőrzött: 9 táblá
 - A figyelmeztetéseket nem szabad vakon megszüntetni az EXECUTE jogok visszavonásával: a dashboard legitim műveletei is ezeket az RPC-ket használják. A teljes Auth/JWT live smoke szükséges a valós PostgREST viselkedés igazolásához.
 - Advisor leírás és lehetséges remediation: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
 
+
+
+### 6.8 Company identity rollout – alkalmazáskód-kompatibilitás
+
+- A `global_lead_research.py` és a `lead_gen.py` a közös `lead_identity.upsert_company_lead()` wrapperen keresztül hívja a `public.upsert_company_lead` RPC-t; a vizsgált app-kód nem használ közvetlen lead INSERT-et.
+- A globális leadkutatás ezután a `research_evidence` mezőt közvetlenül frissíti. A `20261126130000` lockdown migráció ezt a nem identitásjellegű oszlopfrissítést kifejezetten megtartja, miközben az identitás és consent mezők közvetlen módosítását lezárja.
+- A biztonságos sorrend: `20261126120000` registry + RPC + preflight/backfill → app verzió ellenőrzése minden instance-on → teljes leadkutatás/import smoke → `20261126130000` közvetlen írási lockdown. A migráció maga újra, táblazár alatt ellenőrzi a duplikációkat, és csak ezután zárja le a grantokat.
+- A három kategóriára korábban mért 0 duplikáció nem helyettesíti a lockdown migráció saját, teljes preflightját.
+
