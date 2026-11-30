@@ -238,6 +238,10 @@ st.markdown(
            DOM does not expose aria-expanded consistently across browsers. */
         [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
         .block-container { padding:40px 15px 6.5rem !important; }
+        @media(max-width:360px) {
+            /* Streamlit's 60px mobile toolbar overlaps the normal 40px content inset. */
+            .block-container { padding-top:80px !important; }
+        }
         .jarvis-topbar { position:relative; z-index:2; box-sizing:border-box; min-height:46px; flex-wrap:wrap; padding-top:10px; }
         .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
         .jarvis-sidebar-status { width:220px; left:16px; bottom:16px; }
