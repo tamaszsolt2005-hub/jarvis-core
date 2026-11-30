@@ -109,6 +109,7 @@ SELECT is(
   1,'pattern decision and rationale are recorded once'
 );
 
+RESET ROLE;
 INSERT INTO public.saas_opportunities (market_pattern_id,name,summary,status)
 VALUES (
   :'opportunity_e2e_pattern_id',
@@ -117,6 +118,10 @@ VALUES (
   'draft'
 )
 RETURNING id \gset opportunity_e2e_candidate_
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims',
+  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated","app_metadata":{"role":"operator"}}',true);
 
 
 SELECT throws_ok(
