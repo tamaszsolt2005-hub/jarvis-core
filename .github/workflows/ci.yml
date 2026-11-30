@@ -787,6 +787,10 @@ jobs:
           grep -q '1..18' <<< "$opportunity_e2e_output"
           # Persist canonical source evidence across Lead, dossier and Opportunity domains.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127140000_intelligence_evidence_store.sql
+          # The lead lockdown grants UPDATE on operational columns that exist
+          # at application time. Reapply it after research_evidence is added so
+          # the new structured evidence column is included in that allowlist.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
           intelligence_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/intelligence_evidence_store.test.sql)"
           printf '%s\n' "$intelligence_output"
           if grep -q '^not ok ' <<< "$intelligence_output"; then
