@@ -273,6 +273,9 @@ def test_validation_rejects_additional_unsafe_payload_shapes(action):
     {"token": "short", "principal": "user"},
     {"token": TOKEN, "principal": "x" * 101},
     {"token": TOKEN, "principal": ""},
+    {"token": "x" * 129, "principal": "legacy:323e4567-e89b-42d3-a456-426614174002"},
+    {"token": "token with spaces and invalid chars" * 2, "principal": "legacy:323e4567-e89b-42d3-a456-426614174002"},
+    {"token": TOKEN, "principal": "legacy:not-a-uuid"},
 ])
 def test_execution_rejects_invalid_approval_before_database_access(approval):
     class ForbiddenDB:
