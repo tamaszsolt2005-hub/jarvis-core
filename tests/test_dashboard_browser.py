@@ -362,6 +362,30 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     ), ("small-mobile page was not reset to top before layout assertion", scroll_state)
                     assert_mobile_topbar(320, 720)
                     exercise_mobile_sidebar(320)
+                    # Opening/closing Streamlit's mobile sidebar can trigger
+                    # its scroll-to-bottom behavior in WebKit. Reset both the
+                    # app scroll container and the document after the sidebar
+                    # transition, then wait until the reset is observable
+                    # before measuring the welcome heading.
+                    mobile_page.evaluate(
+                        """() => {
+                            const app = document.querySelector('[data-testid="stAppScrollToBottomContainer"]');
+                            if (app) app.scrollTo({top: 0, behavior: 'instant'});
+                            if (document.scrollingElement) {
+                                document.scrollingElement.scrollTo({top: 0, behavior: 'instant'});
+                            }
+                            window.scrollTo({top: 0, left: 0, behavior: 'instant'});
+                        }"""
+                    )
+                    mobile_page.wait_for_function(
+                        """() => {
+                            const app = document.querySelector('[data-testid="stAppScrollToBottomContainer"]');
+                            return window.scrollY <= 1
+                                && (!document.scrollingElement || document.scrollingElement.scrollTop <= 1)
+                                && (!app || app.scrollTop <= 1);
+                        }""",
+                        timeout=10000,
+                    )
                     small_mobile_box = welcome_heading.bounding_box()
                     mobile_page.screenshot(path=str(screenshot_dir / "chat-small-mobile.png"), full_page=True)
                     assert small_mobile_box is not None and small_mobile_box["y"] >= 96, ("small-mobile welcome heading overlaps Streamlit header", small_mobile_box)
