@@ -873,7 +873,7 @@ A SQL E2E adatbázis-oldali review/approval workflow-t teszteli; a Python fake D
 **Branch:** `docs/opportunity-validation-playbook`  
 **Kiinduló Opportunity E2E HEAD:** `7b672d88c08214ed087b4051938c4047ad854198`  
 **Dokumentációs commit:** `762d0dae0d0ae359788d75275ac7927949eeca09`  
-**PR:** dokumentációs munkacsomag, review-ra előkészítés alatt.
+**PR:** [#42](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/42), OPEN/DRAFT, nem merge-ölt.
 
 ### 39.1 Miért szükséges
 A PR #40 technikailag igazolja a source-backed pain → market pattern → SaaS candidate → shortlist → evaluator preview / approval utat, de a technikai pontszám nem igazolja a valós ügyféligényt, a WTP-t vagy a pilot-eredményt. A jelenlegi score evidence kizárólag a pain rekordokban tárolt, pontosan egyező publikus HTTP(S) forrásokat fogadja el; first-party interjú, árteszt, LOI és pilot bizonyíték külön adatmodellt igényel.
@@ -904,6 +904,7 @@ Külön adatmodell szükséges validation cycle, customer interview, commercial/
 
 **Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
 **Branch:** `feat/opportunity-customer-validation-v2`  
+**PR:** [#43](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/43), OPEN/DRAFT, nem merge-ölt  
 **Base:** PR #42 dokumentációs branch (`docs/opportunity-validation-playbook`)  
 **Kiinduló HEAD:** `72780a33adea867dfc57cea00595af557ed3bb20`
 
@@ -912,7 +913,7 @@ Külön adatmodell szükséges validation cycle, customer interview, commercial/
 - Interjú: kötelező konkrét közelmúltbeli példa, gyakoriság, impact, workaround; ISO dátum; hozzájárulás-kapcsolt recording gate.
 - WTP: W2 konkrét árreakció, W3 budget és procurement jel, W4 írásos intent, W5 külön megrendelés/szerződés és fizetési referencia; pozitív összeg, ISO pénznem és számlázási periódus.
 - Pilot: 1–3 KPI baseline/target/mérési módszer, helyes dátumtartomány, paid pilot ár/pénznem, belső és ügyféloldali írásos jóváhagyás.
-- Új `tests/test_opportunity_customer_validation.py`: 11 pytest teszt az interjú-, WTP- és pilot-validációra.
+- Új `tests/test_opportunity_customer_validation.py`: 11 tesztfüggvény / 13 parametrizált teszteset az interjú-, WTP- és pilot-validációra.
 - `dashboard.py`: Opportunity Center új „Ügyfélvalidáció” tab; a négy tervezett táblából olvas, ha elérhetők. Hiányzó táblák esetén világos, read-only státuszt jelez, nem tesz úgy, mintha az adatfelvitel működne. A meglévő oldalsáv/navigáció nem módosult.
 - Új `docs/OPPORTUNITY_CUSTOMER_VALIDATION_SCHEMA.md`: öt tábla, role matrix, RLS/RPC és pgTAP acceptance szerződés.
 
