@@ -580,8 +580,8 @@ def render_tasks_page(db: Any) -> None:
             st.info(
                 "Az ügyfélvalidációs adattáblák még nincsenek telepítve vagy nem olvashatók. "
                 "A felület read-only marad; interjú-, WTP- vagy pilot-adatot nem tárolok "
-                "ideiglenes session state-ben. A migráció és RLS ellenőrzés után aktiválható "
-                "az admin/operator adatfelvitel."
+                "ideiglenes session state-ben. A migráció és az egyetlen admin fiókra szabott "
+                "RLS/RPC ellenőrzés után aktiválható az admin adatfelvitel."
             )
             st.caption("Hiányzó / nem olvasható táblák: " + ", ".join(unavailable))
         else:
