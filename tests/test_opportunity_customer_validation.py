@@ -91,8 +91,16 @@ def test_interview_rejects_recording_without_explicit_consent():
 
 
 def test_interview_rejects_invalid_date():
-    with pytest.raises(CustomerValidationError, match="occurred_on_must_be_iso_date"):
-        validate_customer_interview(_interview(occurred_on="yesterday"))
+    for value in ("yesterday", "2026-11-30-extra", "2026-11-30T12:00:00"):
+        with pytest.raises(CustomerValidationError, match="occurred_on_must_be_iso_date"):
+            validate_customer_interview(_interview(occurred_on=value))
+
+
+def test_interview_requires_boolean_recording_flag():
+    with pytest.raises(CustomerValidationError, match="recording_stored_must_be_boolean"):
+        validate_customer_interview(_interview(
+            consent_status="explicit_recording", recording_stored="false"
+        ))
 
 
 def test_w2_requires_concrete_price_and_reaction():
@@ -127,8 +135,9 @@ def test_w4_and_w5_require_written_commercial_proof():
 def test_commercial_signal_rejects_invalid_currency_and_negative_amount():
     with pytest.raises(CustomerValidationError, match="currency_must_be_iso_4217_code"):
         validate_commercial_signal(_commercial(currency="EURO"))
-    with pytest.raises(CustomerValidationError, match="amount_must_be_positive_number"):
-        validate_commercial_signal(_commercial(amount="-1"))
+    for amount in ("-1", "0.001", "0.004"):
+        with pytest.raises(CustomerValidationError, match="amount_must_be_positive_number"):
+            validate_commercial_signal(_commercial(amount=amount))
 
 
 def test_pilot_gate_requires_kpis_dates_and_both_approvals():
