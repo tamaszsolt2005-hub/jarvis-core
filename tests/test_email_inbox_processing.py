@@ -277,6 +277,35 @@ def test_inbox_skips_unknown_duplicate_or_already_opted_out_sender_and_saves_che
     assert db.checkpoint == {"uidvalidity": "77", "last_uid": 10}
 
 
+def test_inbox_reconciles_final_audit_failure_without_duplicate_crm_event(monkeypatch):
+    db = _DB(_lead())
+    message = _message("contact@example.test", "Re: ajánlat", "Köszönöm, érdekel.", "<reply-audit-retry>")
+    _configure(monkeypatch, db, message)
+    audit_results = iter([True, False, True])
+    audit_calls = []
+
+    def flaky_audit(*_args, **kwargs):
+        audit_calls.append(kwargs.get("status"))
+        return next(audit_results)
+
+    monkeypatch.setattr(email_inbox, "audit_event", flaky_audit)
+
+    with pytest.raises(RuntimeError, match="záró audit"):
+        email_inbox._run()
+
+    assert db.leads[0]["last_inbound_message_id"] == "<reply-audit-retry>"
+    assert db.leads[0]["status"] == "replied"
+    assert db.checkpoint is None
+    assert len(db.rpc_calls) == 1
+    assert audit_calls == ["pending", "success"]
+
+    assert email_inbox._run() == 0
+
+    assert db.checkpoint == {"uidvalidity": "77", "last_uid": 10}
+    assert len(db.rpc_calls) == 1
+    assert audit_calls == ["pending", "success", "success"]
+
+
 def test_inbox_crm_event_failure_does_not_update_lead_or_advance_checkpoint(monkeypatch):
     db = _DB(_lead())
     message = _message("contact@example.test", "Re: ajánlat", "Köszönöm, érdekel.", "<reply-crm-fail>")
