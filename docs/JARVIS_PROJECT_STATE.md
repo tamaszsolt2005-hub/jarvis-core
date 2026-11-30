@@ -3,9 +3,8 @@
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
 > Utolsó dokumentációs frissítés: 2026-11-30  
-> Aktuális munkareferencia: `docs/opportunity-validation-playbook`  
-> Aktuális PR: [#42](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/42) – OPEN/DRAFT, nem merge-ölt; base: PR #40 branch  
-> Előzmény PR #40: OPEN/DRAFT, nem merge-ölt; base: PR #39 branch  
+> Aktuális munkareferencia: `fix/p0-001-p0-004-release-gates`  
+> Aktuális PR: [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) – OPEN/DRAFT, nem merge-ölt; base: PR #38 branch  
 > A PR #38 és #39 merge-elése külön felhasználói engedély nélkül tilos.
 
 ## 1. Állapotkezelési szabályok
@@ -867,13 +866,47 @@ A SQL E2E adatbázis-oldali review/approval workflow-t teszteli; a Python fake D
 
 
 
-## 39. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: Opportunity ügyfél-, WTP- és pilot-validáció
+## 39. 2026-11-30 – JARVIS-P1-005-VALIDATION-001: Opportunity ügyfélvalidáció és WTP specifikáció
+
+**Azonosító:** `JARVIS-P1-005-VALIDATION-001`  
+**Feature branch:** `feat/opportunity-customer-validation`  
+**Kiinduló HEAD:** `7b672d88c08214ed087b4051938c4047ad854198` (PR #40 dokumentációs HEAD).  
+**PR:** külön PR #41 készül, base: `fix/opportunity-discovery-e2e-gates`; PR #40/#39/#38 merge státusza változatlan.
+
+### 39.1 Auditmegállapítás
+
+Az Opportunity Engine meglévő folyamata source-backed research → candidate pattern → human review → shortlisted SaaS candidate → evaluator preview → külön assessment approval. A `willingness_to_pay` dimenzió jelenleg a cégprobléma URL/kivonat bizonyítékára támaszkodik. Ez technikai forrásbizonyíték, de nem közvetlen ügyfélinterjú, ár-elfogadás, költségkeret vagy fizetett pilot.
+
+A jelenlegi táblákban nincs dedikált, append-only ügyfélvalidációs esemény, amely az ügyfél/cég, konkrét pricing signal és pilot eredmény összekapcsolását auditálhatóan tárolná. A WTP ezért nem tekinthető valós piaci validációnak.
+
+### 39.2 Elkészült specifikáció
+
+Új `docs/OPPORTUNITY_CUSTOMER_VALIDATION.md` dokumentum:
+- elkülöníti a desk research, customer validation és pilot/kereskedelmi bizonyítékot;
+- javasolja az append-only `opportunity_customer_validation_events` adatmodellt;
+- meghatározza az interjú-, probléma-, WTP- és pilotmezőket;
+- leírja a WTP jel erősségi szinteket, különválasztva a verbális érdeklődést a konkrét ár elfogadásától és a tényleges fizetéstől;
+- kezdeti, ember által felülvizsgálható interjú/WTP/pilot döntési kapukat javasol;
+- előírja az app_metadata alapú admin/operator írást, reader-only olvasást, audit actor hitelességet, idempotenciát, append-only korrekciót és PII-minimalizálást;
+- SQL/pgTAP, Python és UI tesztmátrixot határoz meg.
+
+### 39.3 Tudatos határok
+
+- Ez a commit dokumentációs specifikáció; még nincs adatbázis-migráció, Python service vagy UI.
+- Nem módosítja a jelenlegi Opportunity Score képletét és nem minősíti át a korábbi assessmenteket.
+- A javasolt interjú- és WTP-küszöbértékek üzleti javaslatok, nem mért adatok és nem automatikus státuszváltások.
+- Nincs valós ügyfélinterjú, ár-elfogadás, pilot, provider hívás, outbound e-mail vagy production adatbázis-művelet.
+- A következő implementáció előtt a Supabase CLI-vel kell létrehozni a migrációt; a schema/RLS/pgTAP ellenőrzés kizárólag izolált CI PostgreSQL-ben történhet.
+
+**Állapot:** specifikáció elkészült; implementáció és üzleti bizonyíték NYITOTT. A teljes release továbbra is NO-GO.
+
+## 40. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: Opportunity ügyfél-, WTP- és pilot-validáció
 
 **Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
 **Branch:** `docs/opportunity-validation-playbook`  
 **Kiinduló Opportunity E2E HEAD:** `7b672d88c08214ed087b4051938c4047ad854198`  
 **Dokumentációs commit:** `762d0dae0d0ae359788d75275ac7927949eeca09`  
-**PR:** [#42](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/42), OPEN/DRAFT, nem merge-ölt.
+**PR:** #42 – dokumentációs munkacsomag; a merge a PR #41 ügyfélvalidációs specifikációjával együtt történik.
 
 ### 39.1 Miért szükséges
 A PR #40 technikailag igazolja a source-backed pain → market pattern → SaaS candidate → shortlist → evaluator preview / approval utat, de a technikai pontszám nem igazolja a valós ügyféligényt, a WTP-t vagy a pilot-eredményt. A jelenlegi score evidence kizárólag a pain rekordokban tárolt, pontosan egyező publikus HTTP(S) forrásokat fogadja el; first-party interjú, árteszt, LOI és pilot bizonyíték külön adatmodellt igényel.
@@ -899,8 +932,7 @@ Külön adatmodell szükséges validation cycle, customer interview, commercial/
 - A dokumentált küszöbök kezdeti operatív javaslatok, nem statisztikai bizonyítékok.
 - **Státusz: módszertan dokumentálva; adatmodell, dashboard és valós ügyfél-validáció még NYITOTT.**
 
-
-## 40. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: validációs domain rules és Opportunity Center tab
+## 41. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: validációs domain rules és Opportunity Center tab
 
 **Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
 **Branch:** `feat/opportunity-customer-validation-v2`  
@@ -944,7 +976,7 @@ Külön adatmodell szükséges validation cycle, customer interview, commercial/
 - **Státusz: Python domain validátor és read-only UI tab implementálva; DB schema/RLS/RPC és adatfelvitel BLOKKOLT a CLI migration létrehozás és CI integráció előtt.**
 
 
-## 41. 2026-11-30 – Egyszemélyes JARVIS jogosultsági terv
+## 42. 2026-11-30 – Egyszemélyes JARVIS jogosultsági terv
 
 **Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
 **Branch:** `feat/opportunity-customer-validation-v2`  
@@ -964,7 +996,7 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 **Állapot:** terv dokumentációja frissítve; SQL migration, RLS, GRANT/REVOKE, RPC, idempotency és pgTAP implementáció továbbra sincs kész. Production DB nem módosult. A CLI migration létrehozásához szükséges fejlesztői checkout továbbra sem áll rendelkezésre ebben a GitHub-only munkamenetben; helyi parancsot nem kérünk a telefonról.
 
 
-## 42. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-002: Customer Validation domain input hardening
+## 43. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-002: Customer Validation domain input hardening
 
 **Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-002`  
 **Branch:** `feat/opportunity-customer-validation-v2`  
@@ -989,7 +1021,7 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - PR #43 OPEN/DRAFT; merge nem történt.
 
 
-## 43. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-003: single-admin UI status wording
+## 44. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-003: single-admin UI status wording
 
 - Azonosító: `JARVIS-P1-005-CUSTOMER-VALIDATION-003`.
 - A Customer Validation tab hiányzó adatbázis-séma esetén mutatott tájékoztató szövege már nem admin/operator adatfelvitelre utal; az egyetlen admin fiókra szabott RLS/RPC ellenőrzés utáni admin adatfelvitelt nevezi meg.
@@ -998,7 +1030,7 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - A Customer Validation SQL migration/RLS/RPC/pgTAP továbbra is nyitott. Production DB nem módosult.
 - A friss CI a módosított HEAD-re még futtatandó/ellenőrizendő.
 
-## 44. 2026-11-30 – JARVIS-P1-007-CRM-OWNER-FOLLOWUP-001: Task owner és CRM follow-up tervezés
+## 45. 2026-11-30 – JARVIS-P1-007-CRM-OWNER-FOLLOWUP-001: Task owner és CRM follow-up tervezés
 - A PR #43 feature branch LEAD_CUSTOMER_LIFECYCLE.md dokumentumában rögzítettük a Task-felelős és CRM follow-up összekötésének célmodelljét, tranzakciós működését, jogosultsági elveit, tesztmátrixát és végrehajtási kapuit.
 - Meglévő állapot: CRM owner és owner_assigned audit esemény létezik; Task owner nincs a Feladatközpont lekérdezésében; CRM next_action_due és Task due_at nincs atomikusan összekötve; follow-up teljesítés/visszavonás külön eseményként nincs megvalósítva.
 - A terv megőrzi a külön emberi CRM stage döntést és az outbound e-mail hard-disabled korlátot.
@@ -1007,7 +1039,7 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Ez dokumentációs terv: SQL migration, pgTAP, alkalmazáskód vagy adatbázis nem változott. Production DB nem érintett.
 - PR #43 OPEN/DRAFT, nem merge-ölt; a védett PR-ek merge-tilalma változatlan.
 - A 643897411de09272c374a04e13dccebef803243a HEAD-en dependency audit és CodeQL SUCCESS; JARVIS CI teszt job az ellenőrzéskor még futott, a két PostgreSQL integrációs job SUCCESS.
-## 45. 2026-11-30 – JARVIS-P1-007-CRM-OWNER-FOLLOWUP-001: Task schema és írási útvonal audit
+## 46. 2026-11-30 – JARVIS-P1-007-CRM-OWNER-FOLLOWUP-001: Task schema és írási útvonal audit
 - A tényleges public.tasks séma ellenőrizve: id, lead_id, title, notes, priority, status, due_at, completed_at, created_at, updated_at, operation_id; assigned_to és CRM follow-up FK nincs.
 - A Task táblán RLS aktív. Authenticated/service_role csak SELECT; közvetlen INSERT/UPDATE/DELETE/TRUNCATE tiltott. Írás kizárólag approval-gated execute_approved_task_action RPC-n keresztül, tranzakciós audit és idempotency mellett.
 - A Python parser/_validate_action és az SQL RPC action allowlistje nem támogat Task assigned_to-t; a Feladatközpont nem olvas és nem jelenít meg Task ownert.
@@ -1016,7 +1048,7 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - A teljes kódszintű audit a docs/LEAD_CUSTOMER_LIFECYCLE.md dokumentumba került. SQL migration, pgTAP és adatbázis-változtatás nem történt.
 - CI a c413fbebda58cd889c9657d93fec9ebacc1dcda3 HEAD-en: 1390 passed, 3 failed, 3 skipped; coverage 83.11% (82% gate teljesült); a három fail kizárólag a korábban parkolt 320px topbar assertion Chromium/Firefox/WebKit. Backup/restore és Company Research Postgres integráció SUCCESS, CodeQL SUCCESS, dependency audit pending. Újabb azonos HEAD-es CI run is ugyanezen a 3 parkolt assertionön bukott.
 - PR #43 OPEN/DRAFT, nem merge-ölt. PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
-## 46. 2026-11-30 – JARVIS-P1-007: Task owner és CRM follow-up RPC-szerződés
+## 47. 2026-11-30 – JARVIS-P1-007: Task owner és CRM follow-up RPC-szerződés
 - A docs/LEAD_CUSTOMER_LIFECYCLE.md dokumentumba bekerült a részletes, implementáció előtti szerződés: approval RPC kiterjesztett Task owner, explicit CRM↔Task link, Europe/Budapest due-date szinkron, completion/cancellation események, külön CRM idempotency ledger, jogosultságok és CI tesztmátrix.
 - Fontos auditmegállapítás: a jelenlegi record_lead_customer_lifecycle_event RPC nem idempotens; a CRM follow-up írásokhoz külön operation ledger szükséges. A meglévő Task RPC már kezeli a principalhez kötött egyszer használatos approvalt, payload hash-t, operation_id-t, sorzárat és tranzakciós auditot.
 - A Task owner nem öröklődik a CRM ownerből. A CRM és Task owner két külön hozzárendelés.
@@ -1024,7 +1056,7 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Ez specifikációs dokumentációs commit; nincs alkalmazáskód, SQL migration, pgTAP, DB vagy production változás.
 - PR #43 OPEN/DRAFT, nem merge-ölt. A PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
 - A be0bd281d8704f00aebc8c14567d7f71f429583a HEAD-en CodeQL és dependency audit SUCCESS; JARVIS CI test job még futott az utolsó ellenőrzéskor; backup/restore és Company Research Postgres integráció SUCCESS.
-## 47. 2026-11-30 – JARVIS-P1-007: lock-sorrend és FK-integritás pontosítása
+## 48. 2026-11-30 – JARVIS-P1-007: lock-sorrend és FK-integritás pontosítása
 - A Task owner/follow-up tervet párhuzamossági szempontból tovább pontosítottam: minden Task+CRM multi-row tranzakció egységes Task → lifecycle lock-sorrendet követ. CRM link/cancel először lock nélkül kiolvassa a Task ID-t, majd Task FOR UPDATE, lifecycle FOR UPDATE és pointer recheck; Task close/update ugyanezt a sorrendet használja.
 - Referenciális integritás: tasks UNIQUE(id, lead_id), lifecycle composite FK(next_action_task_id, lead_id), partial UNIQUE index a next_action_task_id mezőn. Az open státusz és approved lead zárolás alatti RPC-ellenőrzés marad.
 - Ez megelőzi a Task close és CRM cancel/link közötti lock-order deadlockot, és DB-szinten is tiltja a másik lead Taskjára mutató follow-upot. A teljes versenyhelyzet tesztmátrix dokumentálva.
@@ -1032,7 +1064,7 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - CI a `14b9097` HEAD-en: CodeQL SUCCESS, dependency audit SUCCESS; JARVIS CI két runban még fut. Mindkettőn Company Research PostgreSQL integráció SUCCESS, test és backup/restore még in_progress az utolsó ellenőrzéskor.
 - Nincs SQL migration, pgTAP, alkalmazáskód vagy adatbázis-változás. Production DB érintetlen. PR #43 OPEN, nem merge-ölt; a tiltott PR-ek merge-tilalma változatlan.
 
-## 48. 2026-11-30 – JARVIS-P1-007-CI-RESULT-001: CRM owner/follow-up audit utáni CI lezárása
+## 49. 2026-11-30 – JARVIS-P1-007-CI-RESULT-001: CRM owner/follow-up audit utáni CI lezárása
 
 - A `435ea88b96f72684ebac36cff11f72ec08259542` HEAD-en a JARVIS CI run `46388703792` befejeződött: **FAILURE**. A teszt job eredménye: **1390 passed, 3 failed, 3 skipped**; a coverage **83.11%**, tehát a 82%-os coverage gate teljesült.
 - Mindhárom teszthiba ugyanaz a korábban tudatosan parkolópályára tett 320 px-es mobil topbar/Streamlit toolbar takarási assertion, Chromium, Firefox és WebKit böngészőben. A hibás mérésben a topbar y=28 px, a Streamlit header magassága 60 px. Ezt a felhasználó korábbi döntése alapján nem javítottam.
