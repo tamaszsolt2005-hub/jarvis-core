@@ -218,6 +218,61 @@ def test_global_research_stores_company_only_without_contact_permission(monkeypa
     assert len(snapshot_manifest["content_sha256"]) == 64
 
 
+
+def test_enforced_global_research_uses_service_client_only_for_identity_rpc(monkeypatch):
+    company = {
+        "company_name": "Acme Systems",
+        "website": "https://acme.example",
+        "source_url": "https://acme.example/about",
+        "company_facts": [{
+            "category": "products_services",
+            "fact": "Manufactures industrial control systems.",
+            "source_url": "https://acme.example/products",
+        }],
+    }
+    response = {
+        "text": json.dumps({"companies": [company]}),
+        "candidates": [{
+            "grounding_metadata": {
+                "grounding_chunks": [
+                    {"web": {"uri": "https://acme.example/about"}},
+                    {"web": {"uri": "https://acme.example/products"}},
+                ]
+            }
+        }],
+    }
+    monkeypatch.setattr(research.types, "GenerateContentConfig", lambda **kwargs: kwargs)
+    monkeypatch.setattr(research.types, "Tool", lambda **kwargs: kwargs)
+    monkeypatch.setattr(research.types, "GoogleSearch", lambda: {})
+    monkeypatch.setattr(research, "get_model_name", lambda: "test-model")
+    monkeypatch.setattr(research, "log_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(research, "audit_event", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(
+        research, "get_enforced_user_supabase",
+        lambda *_args, **_kwargs: (user_db, {"role": "operator"}),
+    )
+    user_db = FakeDB()
+    service_db = FakeDB()
+    monkeypatch.setattr(research, "get_service_supabase", lambda: service_db)
+    monkeypatch.setattr(
+        research, "save_company_research_snapshot",
+        lambda _db, **kwargs: {"snapshot_id": kwargs["dossier"]["snapshot_id"]},
+    )
+
+    result = research.research_global_companies(
+        user_db, "globális cégek", FakeClient(response),
+        auth_session={"access_token": "verified-user-token"},
+    )
+
+    assert result["saved_count"] == 1
+    assert len(service_db.inserted) == 1
+    assert service_db.inserted[0]["company_name"] == "Acme Systems"
+    assert user_db.inserted == []
+    assert len(user_db.updated) == 1
+    assert user_db.updated[0]["payload"]["research_evidence"][0]["source_url"] == "https://acme.example/products"
+
+
+
 def test_global_research_deduplicates_existing_company(monkeypatch):
     company = {
         "company_name": "Acme Systems",
