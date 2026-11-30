@@ -898,7 +898,7 @@ jobs:
             exit 1
           fi
           grep -q '1..42' <<< "$security_definer_output"
-      - name: Verify service-role lead ACLs and audit/RBAC catalog postconditions
+      - name: Verify authenticated and service-role lead ACLs and audit/RBAC catalog postconditions
         shell: bash
         run: |
           set -euo pipefail
@@ -907,10 +907,10 @@ jobs:
           service_role_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/service_role_lead_privileges.test.sql)"
           printf '%s\\n' "$service_role_output"
           if grep -q '^not ok ' <<< "$service_role_output"; then
-            echo "pgTAP reported failed service-role lead privilege assertions."
+            echo "pgTAP reported failed authenticated/service-role lead privilege assertions."
             exit 1
           fi
-          grep -q '1..5' <<< "$service_role_output"
+          grep -q '1..10' <<< "$service_role_output"
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
       - name: Run real encrypted backup and restore roundtrip
