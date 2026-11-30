@@ -284,3 +284,13 @@ A CI eredmények nem bizonyítják a teljes JARVIS production működését. Tov
 - production Auth/RLS smoke, hoston végzett browser UI smoke, tényleges deploy és rollback.
 
 A 320px-es topbar eltérés külön, elfogadott vizuális backlogként marad. A 16 repo-only migráció production deployja, host létrehozása és release műveletek továbbra sincsenek engedélyezve.
+
+
+## 8. 2026-11-30 – Lead → Task → CRM → Outcome ellenőrzés
+
+- **CI-ben adatbázis-integrációs szinten ellenőrizve:** lead-linked task létrehozás, one-use approval, atomic/idempotent task action, outcome módosítás, task close, authenticated operator CRM stage/interakció és audit-history reconciliation.
+- Új teszt: `supabase/tests/lead_task_crm_outcome_e2e.test.sql`, CI workflow-ba bekötve.
+- Outcome-megőrzési javítás a repository-only `20261125160000_atomic_task_approvals_and_operations.sql` migrációban: near-limit task notes esetén is megmarad a legfrissebb outcome; korábbi outcome sor lecserélődik; multiline outcome tiltott.
+- A CRM stage és interakció külön emberi lépés maradt. A task UUID jelenleg az interakció summary szövegében kapcsolja össze a task- és CRM-előzményt; külön CRM `task_id` FK még nincs.
+- A `e26a3dc` HEAD-hez tartozó backup/restore és Company Research PostgreSQL integráció SUCCESS, CodeQL és dependency audit SUCCESS. A Python/AppTest/Playwright teljes test job ekkor még folyamatban volt; a coverage/overall CI státusz nem lett előre PASS-nak minősítve.
+- Nem igazolt: production UI smoke, élő felhasználói üzleti E2E, strukturált task↔CRM FK, automatikus CRM stage advancement. Outbound email és scheduler továbbra is tiltott.
