@@ -942,3 +942,23 @@ Külön adatmodell szükséges validation cycle, customer interview, commercial/
 - A Python validátor önmagában nem authz réteg; a végleges jogosultságot RLS/RPC kell garantálja.
 - PR #42 és a PR #38/#39/#40 továbbra is külön review/merge gate alatt áll; automatikus merge nincs.
 - **Státusz: Python domain validátor és read-only UI tab implementálva; DB schema/RLS/RPC és adatfelvitel BLOKKOLT a CLI migration létrehozás és CI integráció előtt.**
+
+
+## 41. 2026-11-30 – Egyszemélyes JARVIS jogosultsági terv
+
+**Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
+**Branch:** `feat/opportunity-customer-validation-v2`  
+**PR:** [#43](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/43), OPEN/DRAFT, nem merge-ölt.
+
+A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admin fiók használja. A Customer Validation adatbázis- és jogosultsági terve ehhez igazítva egyszerűsödik:
+
+- Nincs reader/operator szerepkör a Customer Validation domain első verziójában; nincs csapattag-felvétel vagy szerepkörválasztó UI.
+- Az egyetlen interaktív felhasználó authenticated admin. A jogosultság forrása kizárólag a megbízható JWT `app_metadata.role = 'admin'`; a `user_metadata` nem jogosultsági forrás.
+- Anon hozzáférés tiltott. A service_role nem használható közvetlen dashboard-kliens hozzáférésre.
+- RLS minden táblán kötelező. Az admin SELECT hozzáférést kap; közvetlen INSERT/UPDATE/DELETE tiltott, az írás validált RPC-n keresztül történik.
+- A write RPC-k `auth.uid()`-t állítanak be actor-ként, kliens által megadott actor azonosítót nem fogadnak el.
+- Rekord + append-only event egy tranzakcióban íródik. Idempotency key + payload hash védi az ismétlést és az eltérő tartalmú kulcs-újrafelhasználást.
+- Az eseménynapló módosítása/törlése tiltott; helyesbítés új eseménnyel történik.
+- A későbbi többfelhasználós modell külön feladat lesz. Ez a domain-specifikus egyszerűsítés nem változtatja meg a JARVIS többi moduljának meglévő RBAC szabályait.
+
+**Állapot:** terv dokumentációja frissítve; SQL migration, RLS, GRANT/REVOKE, RPC, idempotency és pgTAP implementáció továbbra sincs kész. Production DB nem módosult. A CLI migration létrehozásához szükséges fejlesztői checkout továbbra sem áll rendelkezésre ebben a GitHub-only munkamenetben; helyi parancsot nem kérünk a telefonról.
