@@ -134,3 +134,10 @@ A 2026-11-30-i read-only lekérdezés 17 célobjektumot ellenőrzött: 9 táblá
 - A CRM inbound pgTAP tesztben a deklarált terv `plan(14)` volt, miközben 15 ellenőrzés futott. A javítás: `plan(15)`, és a CI elvárt kimenete is `1..15` lett. A javító commitok: `dd5389b` (tesztterv), `4fc696a` (CI assertion). Ezek után a javított CI-futás eredményét még ellenőrizni kell.
 - Következtetés: a repóban már van Supabase CLI-t használó CI, de az csak izolált fixture-en dolgozik. Ez nem egyezteti a production migration ledgert, nem igazolja az éles schema drift hiányát, és nem jogosít fel production migrációra.
 
+
+
+### 6.6 CI állapotfrissítés
+
+- A `530fab5` futás standard `test` jobja később `cancelled` lett, miközben a következő main commitok érkeztek; ezért az új live-smoke kód tesztje nem kapott zöld vagy piros végső eredményt ebben a futásban.
+- A `dd5389b` és `4fc696a` javítások után a legfrissebb ellenőrzéskor a main HEAD-hez még nem volt check-run jelentve. A javított pgTAP terv és CI assertion tehát bekerült, de az új CI-eredmény még hiányzik.
+- A `backup-restore-integration` és `company-research-postgres-integration` a korábbi `530fab5` futásban SUCCESS; az `Analyze Python` és `pip-audit` szintén SUCCESS. Ez nem teszi a teljes futást zölddé, mert a `test` job cancelled.
