@@ -36,6 +36,17 @@ def test_crm_overdue_follow_up_requires_action_and_past_due_date():
         today=today,
     )
 
+@pytest.mark.parametrize(
+    "due_value",
+    ["2026-11-27garbage", "2026-11-27T00:00:00Z", "20261127", "2026-02-30"],
+)
+def test_crm_overdue_follow_up_rejects_noncanonical_or_invalid_dates(due_value):
+    today = date(2026, 11, 28)
+    assert not _is_overdue(
+        {"next_action": "Call customer", "next_action_due": due_value},
+        today=today,
+    )
+
 
 
 def test_crm_owner_assignment_migration_is_fail_closed_and_audited():
