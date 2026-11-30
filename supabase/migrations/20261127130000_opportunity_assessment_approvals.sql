@@ -66,6 +66,8 @@ DECLARE
   v_dimension text;
   v_reference jsonb;
   v_pain_id uuid;
+  v_opportunity_status text;
+  v_pattern_status text;
 BEGIN
   v_role := auth.jwt() -> 'app_metadata' ->> 'role';
   IF COALESCE(v_role, '') NOT IN ('admin', 'operator') OR auth.uid() IS NULL THEN
@@ -77,8 +79,10 @@ BEGIN
   NEW.approved_at := now();
   NEW.created_at := now();
 
-  SELECT candidate.name, candidate.summary, pattern.title
-    INTO NEW.opportunity_name_snapshot, NEW.opportunity_summary_snapshot, NEW.market_pattern_title_snapshot
+  SELECT candidate.name, candidate.summary, pattern.title,
+         candidate.status, pattern.status
+    INTO NEW.opportunity_name_snapshot, NEW.opportunity_summary_snapshot,
+         NEW.market_pattern_title_snapshot, v_opportunity_status, v_pattern_status
   FROM public.saas_opportunities candidate
   JOIN public.market_problem_patterns pattern ON pattern.id = candidate.market_pattern_id
   WHERE candidate.id = NEW.opportunity_id
@@ -86,10 +90,10 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'opportunity_pattern_mismatch';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM public.market_problem_patterns pattern
-    WHERE pattern.id = NEW.market_pattern_id AND pattern.status = 'validated'
-  ) THEN
+  IF v_opportunity_status IS DISTINCT FROM 'shortlisted' THEN
+    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'opportunity_must_be_shortlisted_before_assessment';
+  END IF;
+  IF v_pattern_status IS DISTINCT FROM 'validated' THEN
     RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'opportunity_pattern_not_validated';
   END IF;
   SELECT count(DISTINCT pain.lead_id) INTO v_company_count

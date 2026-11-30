@@ -319,3 +319,15 @@ A 320px-es topbar eltérés külön, elfogadott vizuális backlogként marad. A 
 
 ### 9.3 Végrehajtási és biztonsági kapuk
 Minden modul külön azonosítót kap; előbb forráskód- és séma-audit, majd negatív jogosultsági/idempotencia tesztmátrix, izolált CI fixture, teljes CI/security/coverage ellenőrzés, végül dokumentációs frissítés. Helyi tesztfuttatás nincs. Nincs fizetős staging, production adatírás, scheduler/worker indítás, outbound e-mail vagy PR merge. A production/release állapot NO-GO.
+
+
+## 10. 2026-11-30 – Opportunity Discovery E2E és shortlist approval gate
+
+- Azonosító: `JARVIS-P1-003-OPP-E2E-001`.
+- Javítás: az assessment adatbázis-triggerlánc most már csak `validated` pattern + `shortlisted` SaaS candidate esetén enged assessment mentést. Draft/under_review/rejected jelölt nem kaphat jóváhagyott értékelést. A SECURITY DEFINER guard `FOR SHARE` zárolással sorosítja az assessmentet a párhuzamos review státuszváltásokkal.
+- A pattern review és SaaS review továbbra is emberi döntés; a discovery csak candidate/draft rekordot hoz létre.
+- Új SQL E2E: `supabase/tests/opportunity_discovery_e2e.test.sql` (18 assertion), két külön cég source-backed pain adataival, role-spoof negatív esetekkel, pattern review, SaaS review, shortlist és assessment mentés.
+- Új Python composed E2E: `tests/test_opportunity_discovery_e2e.py`, valós discovery/evaluator függvények fake DB és mock provider mellett; idempotencia, shortlist gate és nem perzisztáló preview.
+- A meglévő approval SQL teszt 15 assertionre bővült.
+- CI eredmény a `cc9c33c` HEAD-en: SQL E2E 18/18 és approval matrix 15/15 PASS; backup/restore + migration replay és Company Research PostgreSQL integration SUCCESS; CodeQL és dependency audit SUCCESS. Python/AppTest/Playwright: 1372 PASS, 3 SKIP, 3 FAIL, 83.30% coverage. A három bukás kizárólag a korábban parkolópályára tett 320px topbar vizuális assertion; az új Opportunity composed Python E2E a sikeres tesztek között van. A teljes JARVIS CI emiatt FAIL, nem release-ready.
+- Nem igazolt: élő provider, valós fizetési hajlandóság, ügyfélinterjú/pilot, production DB, production UI és deploy. A teljes release továbbra is NO-GO.

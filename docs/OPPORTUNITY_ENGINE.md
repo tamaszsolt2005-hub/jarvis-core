@@ -162,4 +162,19 @@ A dashboard az admin/operator felhasználóknak validálás, további vizsgálat
 
 ## SaaS-jelöltek emberi felülvizsgálata
 
-A generált SaaS-jelölt alapállapota `draft`. Az admin/operator felhasználó a dashboardon `under_review`, `shortlisted` vagy `rejected` állapotba helyezheti, minden döntéshez legalább 5 karakteres indoklással. A shortlist csak validált piaci mintázat esetén engedélyezett, a döntés és indoklás append-only `saas_opportunity_review_events` rekordként is megmarad. Az elutasított jelölt terminális: a review RPC nem nyitja újra, az evaluator pedig provider-hívás előtt visszautasítja. Ugyanez a provider-hívás előtti kapu csak `shortlisted` jelöltnél enged értékelést; a DB approval trigger közvetlen beszúrásnál is tiltja az assessmentet elutasított jelöltnél. A trigger `FOR SHARE` zárolással olvassa a jelölt sorát, így az assessment-beszúrás és az elutasító státuszváltás sorosítható; párhuzamos tranzakció nem tud stale, még nem elutasított státusz alapján az elutasítás után assessmentet menteni. A migráció és a dashboard a PR #35 feature branchben van; production adatbázison nem futott le.
+A generált SaaS-jelölt alapállapota `draft`. Az admin/operator felhasználó a dashboardon `under_review`, `shortlisted` vagy `rejected` állapotba helyezheti, minden döntéshez legalább 5 karakteres indoklással. A shortlist csak validált piaci mintázat esetén engedélyezett, a döntés és indoklás append-only `saas_opportunity_review_events` rekordként is megmarad. Az elutasított jelölt terminális: a review RPC nem nyitja újra, az evaluator pedig provider-hívás előtt visszautasítja. Ugyanez a provider-hívás előtti kapu csak `shortlisted` jelöltnél enged értékelést; az adatbázis jóváhagyási triggerlánc közvetlen beszúrásnál is megköveteli a `shortlisted` jelöltet és a `validated` mintázatot, zárolással sorosítva a párhuzamos review/assessment tranzakciókat, az elutasított jelöltet pedig külön hibával tiltja. A trigger `FOR SHARE` zárolással olvassa a jelölt sorát, így az assessment-beszúrás és az elutasító státuszváltás sorosítható; párhuzamos tranzakció nem tud stale, még nem elutasított státusz alapján az elutasítás után assessmentet menteni. A migráció és a dashboard a PR #35 feature branchben van; production adatbázison nem futott le.
+
+
+## 2026-11-30 – Opportunity Discovery E2E gate hardening
+
+A `JARVIS-P1-003-OPP-E2E-001` ellenőrzés során találtuk, hogy az evaluator Python oldalon már megkövetelte a `shortlisted` jelöltstátuszt, de az adatbázis assessment triggerlánc korábban csak a `rejected` jelöltet blokkolta. Ez lehetővé tette volna, hogy egy admin/operator közvetlen authenticated INSERT-tel draft vagy under-review jelöltre mentsen assessmentet.
+
+A javítás a repository-only `20261127130000_opportunity_assessment_approvals.sql` és `20261128100000_reject_assessments_for_rejected_opportunities.sql` migrációkban:
+- az assessment insert guard ellenőrzi a jelölt és a mintázat összetartozását, a `shortlisted` és `validated` státuszt;
+- a SECURITY DEFINER trigger guard `FOR SHARE` zárolással együtt ellenőrzi a jelöltet és a mintázatot, így a párhuzamos `review_saas_opportunity` / `review_market_pattern` státuszváltásokkal sorosítható;
+- draft, under_review és rejected jelölt assessment mentése tiltott;
+- a `supabase/tests/opportunity_assessment_approvals.test.sql` 15 assertionre bővült;
+- a `supabase/tests/opportunity_discovery_e2e.test.sql` egyetlen tranzakcióban teszteli a két céges source-backed pain → pattern review → SaaS review → shortlist → assessment mentés útvonalat, valamint a user_metadata role spoof elutasítását;
+- a `tests/test_opportunity_discovery_e2e.py` a tényleges Python discovery és evaluator kódot komponálja determinisztikus fake DB-vel és mock providerrel; kétszeri discovery idempotencia, shortlist gate, forrásvalidáció és nem perzisztáló preview ellenőrzéssel.
+
+Minden új teszt CI-ben fut; production adatbázison egyik migráció sem futott le. Nincs élő provider hívás, nincs assessment automatikus mentés, nincs scheduler vagy outbound email.

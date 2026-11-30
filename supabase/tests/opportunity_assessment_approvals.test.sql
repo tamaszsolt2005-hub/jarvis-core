@@ -1,6 +1,6 @@
 -- Isolated PostgreSQL integration test for human-approved opportunity snapshots.
 BEGIN;
-SELECT plan(13);
+SELECT plan(15);
 
 SELECT has_table('public','opportunity_assessments',
   'append-only opportunity assessment history exists');
@@ -39,9 +39,17 @@ VALUES (:'approval_pattern_id',:'approval_pain_one_id'),
        (:'approval_pattern_id',:'approval_pain_two_id');
 UPDATE public.market_problem_patterns SET status='validated' WHERE id=:'approval_pattern_id';
 
-INSERT INTO public.saas_opportunities (market_pattern_id,name,summary)
-VALUES (:'approval_pattern_id','Reconciliation SaaS','Automates recurring reconciliation')
+INSERT INTO public.saas_opportunities (market_pattern_id,name,summary,status)
+VALUES (:'approval_pattern_id','Reconciliation SaaS','Automates recurring reconciliation','shortlisted')
 RETURNING id \gset approval_opportunity_
+
+INSERT INTO public.saas_opportunities (market_pattern_id,name,summary,status)
+VALUES (:'approval_pattern_id','Draft reconciliation candidate','Not reviewed yet','draft')
+RETURNING id \gset draft_opportunity_
+
+INSERT INTO public.saas_opportunities (market_pattern_id,name,summary,status)
+VALUES (:'approval_pattern_id','Review reconciliation candidate','Still under review','under_review')
+RETURNING id \gset under_review_opportunity_
 
 INSERT INTO public.saas_opportunities (market_pattern_id,name,summary,status)
 VALUES (:'approval_pattern_id','Rejected reconciliation candidate','Previously rejected idea','rejected')
@@ -77,6 +85,21 @@ INSERT INTO public.opportunity_assessments (
 SELECT is((SELECT weighted_score FROM public.opportunity_assessments
            WHERE idempotency_key='10000000-0000-0000-0000-000000000092'),
           76.50::numeric,'approved snapshot calculates its own weighted score');
+
+SELECT throws_ok(
+  format(
+    'INSERT INTO public.opportunity_assessments (opportunity_id,market_pattern_id,idempotency_key,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,score_rationale,score_evidence,evaluator_model,evaluator_version) SELECT %L,market_pattern_id,%L,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,score_rationale,score_evidence,evaluator_model,evaluator_version FROM public.opportunity_assessments WHERE idempotency_key = ''10000000-0000-0000-0000-000000000092''',
+    :'draft_opportunity_id','10000000-0000-0000-0000-000000000096'
+  ),
+  '23514',NULL,'draft SaaS candidates cannot receive approved assessments'
+);
+SELECT throws_ok(
+  format(
+    'INSERT INTO public.opportunity_assessments (opportunity_id,market_pattern_id,idempotency_key,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,score_rationale,score_evidence,evaluator_model,evaluator_version) SELECT %L,market_pattern_id,%L,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,score_rationale,score_evidence,evaluator_model,evaluator_version FROM public.opportunity_assessments WHERE idempotency_key = ''10000000-0000-0000-0000-000000000092''',
+    :'under_review_opportunity_id','10000000-0000-0000-0000-000000000097'
+  ),
+  '23514',NULL,'under-review SaaS candidates cannot receive approved assessments'
+);
 
 SELECT throws_ok(
   format(
