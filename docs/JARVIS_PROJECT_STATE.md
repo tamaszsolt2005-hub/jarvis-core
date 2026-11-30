@@ -3,8 +3,9 @@
 > **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
 >
 > Utolsó dokumentációs frissítés: 2026-11-30  
-> Aktuális munkareferencia: `fix/p0-001-p0-004-release-gates`  
-> Aktuális PR: [#39](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/39) – OPEN/DRAFT, nem merge-ölt; base: PR #38 branch  
+> Aktuális munkareferencia: `docs/opportunity-validation-playbook`  
+> Aktuális PR: [#42](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/42) – OPEN/DRAFT, nem merge-ölt; base: PR #40 branch  
+> Előzmény PR #40: OPEN/DRAFT, nem merge-ölt; base: PR #39 branch  
 > A PR #38 és #39 merge-elése külön felhasználói engedély nélkül tilos.
 
 ## 1. Állapotkezelési szabályok
