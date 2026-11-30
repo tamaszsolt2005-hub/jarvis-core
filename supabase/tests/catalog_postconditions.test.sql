@@ -196,6 +196,48 @@ BEGIN
     RAISE EXCEPTION 'task table grants bypass atomic approval RPC';
   END IF;
 
+  -- Lead identity/consent writes are RPC-only for both authenticated and service roles.
+  IF has_table_privilege('authenticated', 'public.leads', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.leads', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.leads', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.leads', 'TRUNCATE')
+     OR has_table_privilege('service_role', 'public.leads', 'INSERT')
+     OR has_table_privilege('service_role', 'public.leads', 'UPDATE')
+     OR has_table_privilege('service_role', 'public.leads', 'DELETE')
+     OR has_table_privilege('service_role', 'public.leads', 'TRUNCATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'company_name', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'website', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'email', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'consent_basis', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'approved_to_contact', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'consent_confirmed_at', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'created_at', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'company_name', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'website', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'email', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'consent_basis', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'approved_to_contact', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'consent_confirmed_at', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'created_at', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.leads', 'research_evidence', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.leads', 'status', 'UPDATE')
+     OR NOT has_column_privilege('service_role', 'public.leads', 'research_evidence', 'UPDATE')
+     OR NOT has_column_privilege('service_role', 'public.leads', 'status', 'UPDATE')
+     OR has_function_privilege('authenticated',
+        'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role',
+        'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'lead identity/consent writes are not restricted to the atomic company RPC';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'leads'
+      AND policyname IN ('leads_admin_operator_insert', 'leads_admin_operator_delete')
+  ) THEN
+    RAISE EXCEPTION 'obsolete direct lead INSERT/DELETE policies remain';
+  END IF;
+
   IF NOT has_table_privilege('authenticated', 'public.logs', 'SELECT')
      OR NOT has_table_privilege('authenticated', 'public.logs', 'INSERT')
      OR has_table_privilege('authenticated', 'public.logs', 'UPDATE')
