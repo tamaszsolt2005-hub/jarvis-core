@@ -347,4 +347,5 @@ Minden modul külön azonosítót kap; előbb forráskód- és séma-audit, majd
 - Elkészült 11 célzott pytest a dátum, kötelező probléma-bizonyíték, recording consent, WTP bizonyíték, currency/amount és pilot KPI/approval feltételekre.
 - Opportunity Center új „Ügyfélvalidáció” tabja a tervezett táblákat olvassa és hiányzó schema esetén read-only, egyértelmű státuszt mutat.
 - `docs/OPPORTUNITY_CUSTOMER_VALIDATION_SCHEMA.md` rögzíti az öt táblás adatmodellt, az RLS/RPC szerepkörmátrixot és a pgTAP követelményeket.
+- **CI a `2f2a0ccb` HEAD-en:** CodeQL és dependency audit SUCCESS; backup/restore és Company Research PostgreSQL integration SUCCESS; compileall SUCCESS; Python/AppTest/Playwright 1385 PASS, 3 SKIP, 3 FAIL, coverage 83.09%. A három hiba kizárólag a korábban parkolt 320 px topbar assertion Chromium/Firefox/WebKit alatt; emiatt a teljes CI FAIL.
 - **Nem kész:** SQL migration, RLS, RPC, append-only DB eventek, admin/operator adatfelvitel és PostgreSQL E2E. A Supabase CLI `migration new` parancs nem volt elérhető a GitHub-only környezetben, ezért SQL migrációt nem improvizáltunk. Production DB nem változott.
