@@ -1,6 +1,6 @@
 # JARVIS – hivatalos projektállapot és javítási nyilvántartás
 
-> **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
+> **Történeti projekt- és javítási nyilvántartás.** Az aktuális fejlesztési státusz és következő lépések elsődleges forrása a [CURRENT_STATE_AND_NEXT_STEPS.md](CURRENT_STATE_AND_NEXT_STEPS.md); a fejlesztési sorrendet a [JARVIS_DEVELOPMENT_ROADMAP.md](JARVIS_DEVELOPMENT_ROADMAP.md) határozza meg. Ez a fájl a korábbi auditbizonyítékokat és döntéseket őrzi.
 >
 > Utolsó dokumentációs frissítés: 2026-11-30  
 > Aktuális munkareferencia: `main`  
@@ -1124,24 +1124,3 @@ A PR-eket a megfelelő előfeltétel merge-je után `main` alapra állítottam. 
 - A dokumentációs main HEAD `0f10d9a98c6cef207c20c7cc6e6f5d630c68d300` CI-je: JARVIS CI `46394270125` IN_PROGRESS; CodeQL `46394269587` IN_PROGRESS; dependency audit `46394269747` SUCCESS. A Company Research PostgreSQL job SUCCESS, a backup/restore és test job a legutóbbi ellenőrzéskor IN_PROGRESS.
 - A #38–#43 merge-ek változatlanul érvényesek; a 320px-es vizuális eltérés csak a merge-kivétel keretében elfogadott, nincs kijavítva. Production DB/deploy továbbra sem történt.
 
-
-
-## 52. 2026-11-30 – JARVIS-P0-009: 320 px mobil topbar release-gate javítás
-
-**Feladatazonosító:** `JARVIS-P0-009-MOBILE-TOPBAR-RELEASE-GATE-001`
-
-- A main HEAD-en futtatott legutóbbi teljes CI 1390 sikeres, 3 sikertelen és 3 kihagyott tesztet jelzett; a három bukás ugyanannak a 320 px-es mobil topbar/Streamlit toolbar takarási assertionnek a Chromium, Firefox és WebKit változata volt.
-- A CSS-ben a 360 px alatti nézethez tartozó topbar eltolást 40 px-ről 76 px-re emeltem, és azonos normál-flow alsó helyet foglaltam le. A cél, hogy a ténylegesen mért topbar bounding box a 60 px-es Streamlit mobil toolbar alá kerüljön, ne csak vizuálisan legyen eltolva.
-- Módosított fájl: `dashboard.py`. A Playwright teszt szigorú 320 px-es láthatósági és takarásellenőrzése változatlan maradt.
-- A javítás külön feature branchre került: `fix/JARVIS-P0-009-mobile-topbar-release-gate`. Commit: `e43749d2c921a6a555b512f3475bf4447d1c9872`.
-- Ez még nem igazolt javítás: a CI böngészőtesztjeinek eredményét meg kell várni. Nem történt production deploy, adatbázis-módosítás vagy worker/scheduler indítás.
-- A teljes release gate továbbra is nyitott: Customer Validation DB/RLS/RPC/pgTAP, migrációs eltérés egyeztetése, valós admin Auth teszt, SECURITY DEFINER figyelmeztetések auditja, CRM–Task hiányok, élő provider/worker és production UI smoke.
-
-
-## 53. 2026-11-30 – JARVIS-P0-009: első mobiljavítás CI-visszajelzése és CSS-szabály korrekciója
-
-- A PR #44 első CI futása `46434517992` lezárult: **1390 passed, 3 failed, 3 skipped**, coverage **83,11%**. A Chromium/Firefox/WebKit 320 px-es topbar assertion továbbra is 28 px-es topbar pozíciót mért a 60 px-es toolbar alatt; az első top:76px override nem volt hatásos.
-- A forrás felülvizsgálata során egy 360 px alatti `@media` szabály a 760 px alatti szabályba volt beágyazva. Ezt eltávolítottam, és a 320 px-es `.block-container` felső paddinget önálló, top-level `@media(max-width:360px)` blokkba helyeztem. A Playwright assertion változatlanul szigorú.
-- Korrekciós commit: `bf1fb354e1f3fc2653a25c69263d6cb74ea26b27`. A következő PR CI futásnak kell bizonyítania, hogy mindhárom böngészőben a tényleges bounding box a 60 px-es toolbar alá kerül.
-- A backup/restore és Company Research PostgreSQL integráció SUCCESS, CodeQL és dependency audit SUCCESS; a fő tesztjob FAIL kizárólag a három mobil topbar assertion miatt.
-- Nem történt production DB írás, migration, deploy, worker/scheduler indítás vagy outbound email.
