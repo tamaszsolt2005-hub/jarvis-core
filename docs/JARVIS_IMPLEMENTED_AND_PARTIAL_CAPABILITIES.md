@@ -263,7 +263,7 @@ Ezeket nem szabad hiányzó automatikaként értelmezni.
 
 ### Ellenőrzött CI-területek
 
-- Mobil dashboard/login/sidebar acceptance útvonalak 320px és 390px méreten, Chromium/Firefox/WebKit. A 390px topbar mérés sikeres; a 320px topbar/header takarás ismert és a felhasználó döntése alapján későbbre halasztott.
+- Login acceptance 320/390px méreten, Chromium/Firefox/WebKit; 390px dashboard topbar és sidebar open/close ellenőrzés sikeres. A 320px dashboard topbar mérés a takarási assertionnél elbukik, ezért a 320px sidebar open/close ebben a futásban nem jutott el az ellenőrzésig. A topbar eltérés elfogadott és elhalasztott.
 - CRM inbound reply SQL validációs és idempotencia suite: 14 assertiones teszt, benne blank source ID, hibás kategória, üres summary és más leadhez tartozó replay tiltása. A friss isolated PostgreSQL backup/restore job sikeres.
 - Inbound email monitor retry reconciliation teszt: final audit failure utáni ismételt feldolgozás ugyanazzal a message ID-val, duplikált CRM esemény nélkül; a monitor továbbra is opt-in és outbound küldés nincs.
 - Backup/restore PostgreSQL integráció és Company Research PostgreSQL integráció a 5058456 HEAD push/PR CI-jében sikeres.
