@@ -49,7 +49,7 @@ BEGIN
     'title', 'Outcome measurement – E2E fixture',
     'priority', 'normal',
     'due_at', NULL,
-    'notes', '[JARVIS_STAGE:outcome_measurement] Record the verified business result.',
+    'notes', '[JARVIS_STAGE:outcome_measurement] ' || repeat('research context ', 55),
     'lead_id', v_lead
   );
   IF NOT public.issue_pending_approval(v_create_hash, v_principal, v_action, 300) THEN
