@@ -176,3 +176,47 @@ A `supabase/tests/lead_task_crm_outcome_e2e.test.sql` az izolált PostgreSQL CI-
 - Az assignee validációt megbízható app_metadata.role alapján kell végezni. CRM/Task jelenlegi admin/operator modell marad; a Customer Validation single-admin döntés nem terjed át erre.
 - A CRM teendő lezárása külön, append-only completion/cancellation eventet igényel. A Task lezárása önmagában nem törölheti és nem teljesítheti automatikusan a CRM teendőt, amíg az explicit összekapcsolt tranzakciós RPC nincs bevezetve.
 - A jelenlegi dokumentált terv végrehajtása előtt még ellenőrizni kell a Supabase CLI checkoutban a tényleges schema diffet és migration replay-t. Ebben a munkamenetben nem készült migráció és nem történt adatbázis-módosítás.
+## JARVIS-P1-007 – implementációs szerződés és tranzakciós határok (terv, nem kód)
+
+Az alábbi szerződés a meglévő RPC-k és táblák vizsgálata alapján készült. Nem migráció, nem futtatható SQL, és nem jelenti azt, hogy az alkalmazás már támogatja ezeket a mezőket/műveleteket.
+
+### 1. Task owner – meglévő approval RPC kiterjesztése
+- A `public.tasks.assigned_to` nullable UUID mező legyen `auth.users(id) ON DELETE SET NULL` hivatkozással; régi sorok NULL értéket kapnak.
+- A meglévő `execute_approved_task_action` `create` allowlistje opcionális `assigned_to` mezőt fogadjon; az `update.updates` allowlistje ugyanezt támogassa. Explicit JSON null jelentsen felelős-visszavonást.
+- A Python action parser és `_validate_action`, az SQL JSON schema/allowlist és az UPDATE/INSERT ágak együtt változzanak. Csak azonosított, megerősített admin/operator célfelhasználó fogadható el; a jogosultság `auth.users.raw_app_meta_data.role` mezőből ellenőrizendő, nem `user_metadata`-ból.
+- A művelet maradjon a meglévő egyszer használatos approval token, principal, payload hash, operation_id, row lock és audit tranzakció része. Külön közvetlen table-write vagy owner RPC ne jöjjön létre.
+- A CRM owner és Task owner külön marad: CRM owner a `lead_customer_lifecycle.assigned_to`, Task owner a `tasks.assigned_to`; nem öröklődnek automatikusan egymásból.
+
+### 2. CRM follow-up ↔ Task kapcsolat és határidő
+- A `lead_customer_lifecycle` kapjon nullable `next_action_task_id` mezőt, FK-val `tasks(id)`-re. A linkelt Task `lead_id` értéke kötelezően egyezzen a lifecycle `lead_id` értékével, és a link csak jóváhagyott leadnél, nyitott Taskra állítható be.
+- A meglévő szabad szöveges `next_action` továbbra is a CRM-teendő leírása; task nélküli CRM follow-up továbbra is megengedett. Egy leadnek legfeljebb egy aktuális CRM follow-up Task kapcsolata legyen.
+- Linkelt teendőnél a Task `due_at` (`timestamptz`) az egyetlen pontos időpont-forrás. A CRM `next_action_due` (`date`) a `due_at AT TIME ZONE 'Europe/Budapest'` naptári napja legyen. NULL `due_at` → NULL CRM dátum. Ne történjen implicit helyi időzóna-feltételezés.
+- A Task due_at módosítása a meglévő approval-gated Task RPC-n belül frissítse ugyanabban a tranzakcióban a kapcsolt CRM dátumot. A CRM oldali link létrehozásakor a dátum a Task aktuális due_at értékéből származzon. A Task határidejét ne írja át CRM dátum alapján.
+- Ha a linkelt Task másik leadhez tartozik, lezárt, vagy a lead nem approved, a művelet teljes egészében bukjon; ne maradjon részleges CRM vagy Task módosítás.
+
+### 3. Teljesítés és visszavonás – explicit, auditált különbség
+- Ha a jóváhagyott `close` Task action olyan Taskot zár le, amely az adott lead aktuális `next_action_task_id` értékével egyezik, ugyanabban az RPC-tranzakcióban kerüljön be `next_action_completed` esemény, majd a lifecycle aktuális `next_action`, `next_action_due` és `next_action_task_id` mezői ürüljenek. A CRM stage nem változhat.
+- Ha a CRM teendőt a Task lezárása nélkül vonják vissza, külön `cancel_lead_customer_followup` RPC rögzítsen `next_action_cancelled` eseményt kötelező 5–500 karakteres indoklással, actor=`auth.uid()`, és ürítse az aktuális follow-up mezőket. A Task maradjon nyitott; csak a CRM-kapcsolat szűnjön meg.
+- Az eseménytábla őrizze meg a task UUID-t, az eseménykori teendőszöveget és határidőt, az indoklást/összefoglalót és az actort. Az eseménynapló továbbra is append-only; az esemény task FK-ja törlés esetén ne veszítse el a történeti azonosítót (RESTRICT vagy nem FK történeti UUID, döntés a schema review során).
+- Az esemény enum/check constraint csak célzott migrációban bővüljön a két új event típussal; az eddigi stage_changed, interaction_logged, next_action_set és owner_assigned megmarad.
+
+### 4. Idempotencia, jogosultság, hibakezelés
+- A CRM follow-up írásoknak külön, privát operation ledger kell (`operation_id`, principal, canonical payload hash, result, created_at), mert a jelenlegi `record_lead_customer_lifecycle_event` RPC nem idempotens. Azonos operation_id + principal + payload visszaadja a korábbi eredményt; eltérő principal/payload ütközést dob.
+- A follow-up RPC-k csak authenticated admin/operator számára legyenek elérhetők, `auth.uid()` actorral, jóváhagyott lead ellenőrzéssel, lifecycle `FOR UPDATE` és Task `FOR UPDATE` zárral. A kliens által küldött actor ID tiltott.
+- Explicit REVOKE PUBLIC/anon, célzott GRANT authenticated; fixed empty search_path, teljesen kvalifikált objektumnevek, minimal SECURITY DEFINER csak indokolt esetben. A közvetlen táblajogosultság maradjon visszavonva; service_role ne kapjon új általános write útvonalat.
+- Minden állapotmódosítás, event insert és idempotency ledger write egyetlen tranzakcióban történjen. Event insert/ledger/audit hiba esetén a Task és CRM state változás is rollbackeljen.
+
+### 5. CI tesztkonkrétumok
+- Task action parser és SQL RPC: assigned_to hiányzik / UUID / null / rossz típus / extra kulcs / nem létező user / unconfirmed user / reader / spoofolt user_metadata.role.
+- Create és update approval: az assigned_to a jóváhagyott payload hash része; eltérő ownerrel új payload kell; ugyanazon operation_id más payloadra ütközést ad.
+- Link: jóváhagyott lead + azonos lead_id + nyitott task pozitív; másik lead, lezárt task, nem approved lead és párhuzamos link negatív.
+- Dátum: Europe/Budapest éjfél előtti/utáni UTC időpont, téli/nyári offset, DST átállás, NULL due_at, due_at törlése; CRM dátum csak a Taskból származik.
+- Close: csak a ténylegesen linkelt aktuális follow-upot teljesítse; nem kapcsolt Task lezárása ne írjon CRM eventet; stage változatlan; duplikált close idempotens.
+- Cancel: kötelező indoklás, Task nyitva marad, follow-up link és current state törlődik, event append-only; ismétlés idempotens.
+- Párhuzamos link/update/close/cancel, lock sorrend, deadlock elkerülés és teljes rollback.
+- End-to-end tranzakciós pgTAP: approved lead → task create ownerrel → CRM link → due_at update → Budapest date sync → close/completion event → state clear; külön cancellation ág.
+
+### 6. Nyitott implementációs döntés
+- A CRM link UI-ja külön, explicit „Kapcsolás meglévő feladathoz” művelet legyen, ne automatikus link a közös lead_id alapján. A jelenlegi read-only CRM–Task bridge változatlan marad az új migráció és CI elfogadásáig.
+- A Task owner UI csak az adatbázis/RPC és parser tesztek után kerüljön a Feladatközpontba. A CRM owner UI változatlan marad.
+- A Supabase CLI checkout hiánya továbbra is blokkolja a szabályos `supabase migration new` futtatását; ezért ebben a commitban kizárólag specifikációs dokumentáció változik.
