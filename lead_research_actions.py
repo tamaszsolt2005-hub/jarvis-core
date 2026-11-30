@@ -35,7 +35,7 @@ def enqueue_single_lead_research(
         raise LeadResearchRequestError("invalid_lead_id")
 
     authorization = authorize_user(auth_session)
-    if authorization is None:
+    if not authorization:
         raise PermissionError("research_manage_permission_required")
 
     # The privileged client is created only after the fresh Auth/RBAC check.
