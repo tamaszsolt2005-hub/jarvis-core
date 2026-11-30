@@ -105,3 +105,51 @@ A task action SQL a 1000 karakteres notes-korlát mellett is helyet biztosít a 
 A `supabase/tests/lead_task_crm_outcome_e2e.test.sql` az izolált PostgreSQL CI-ben egy tranzakcióban végigfuttatja a leadhez kapcsolt task létrehozását, outcome módosítását, task lezárását, CRM stage/interakció rögzítését és a két audit-történet egyeztetését. A teszt near-limit task notes és outcome-felülírási esetet is lefed. A tranzakció rollbackkel zárul; production adatot nem érint.
 
 **Korlát:** a CRM-eseményekben a task UUID jelenleg az összefoglalóban szerepel, nem külön `task_id` foreign key oszlopban. A CRM stage és interakció rögzítése szándékosan emberi művelet, nem automatikus task-trigger.
+
+## Task owner és CRM follow-up egységesítés – tervezési döntés
+
+**Azonosító:** JARVIS-P1-007-CRM-OWNER-FOLLOWUP-001  
+**Állapot:** terv és kockázatelemzés; implementáció előtt DB/CLI környezet szükséges.  
+**Branch:** feat/opportunity-customer-validation-v2  
+**PR:** #43 OPEN/DRAFT; merge nem történt.
+
+### Meglévő állapot és probléma
+- A CRM-felelős a lead_customer_lifecycle.assigned_to mezőben tárolódik; az assign_lead_customer_owner RPC auditált owner_assigned eseményt rögzít.
+- A Feladatközpont a tasks rekordokból id,title,notes,priority,status,due_at,completed_at,created_at,lead_id mezőket olvas; Task-felelőst nem kezel.
+- A CRM next_action / next_action_due és a Task due_at mező nincs atomikusan összekötve.
+- A CRM eseménytörténet append-only; a next_action_set nem jelent teljesítést vagy visszavonást.
+
+### Célmodell – implementáció előtt véglegesítendő
+1. Task-felelős: nullable assigned_to UUID mező auth.users(id) hivatkozással. A hozzárendelhető felhasználókat a meglévő jogosultság-ellenőrzött CRM user-directory adja; user_metadata csak megjelenítési névhez használható.
+2. CRM–Task kapcsolat: a CRM következő teendője opcionálisan egy konkrét Task rekordhoz kapcsolódjon FK-val. A szabad szöveges CRM-teendő task nélkül is maradjon használható.
+3. Határidő: kapcsolt teendőnél a Task due_at legyen a pontos időpont forrása; a CRM next_action_due ennek meghatározott üzleti időzóna szerinti naptári napját tükrözze. A timezone- és éjfél-szabályt teszt rögzítse.
+4. Lezárás: külön tranzakciós RPC rögzítsen next_action_completed vagy next_action_cancelled eseményt a kapcsolt taskkal, korábbi teendővel/határidővel, actorral és indoklással. Az eseménynapló továbbra is append-only.
+5. Atomikus írás: owner-módosítás, CRM-kapcsolat, határidő-szinkron és follow-up lezárás egy tranzakcióban fusson, sorzárral, jóváhagyott lead ellenőrzéssel és idempotency key + payload hash védelemmel.
+6. Task lezárása önmagában ne módosítsa a CRM stage-et, ne küldjön e-mailt és ne indítson ügyfélkapcsolatot. A CRM stage továbbra is külön emberi döntés.
+7. Régi Task rekordoknál az új mezők NULL-ok maradjanak; meglévő adat automatikus tulajdonoshoz rendelése és törlése tilos.
+
+### Jogosultság és adatbázis-biztonság
+- RLS minden érintett public táblán; authenticated közvetlen írás tiltott, írás validált RPC-n keresztül.
+- Jogosultság kizárólag auth.uid() és megbízható app_metadata.role alapján; kliens által küldött actor ID nem fogadható el.
+- A CRM jelenlegi admin/operator RBAC modelljét ne írjuk át automatikusan a Customer Validation single-admin tervének mintájára.
+- Új RPC-k: explicit REVOKE PUBLIC/anon, célzott GRANT, rögzített search_path; SECURITY INVOKER preferált. SECURITY DEFINER csak igazolt szükség esetén, külön ACL teszttel.
+- A Data API kitettségét nem szabad implicitnek tekinteni; GRANT és RLS együtt vizsgálandó.
+
+### Kötelező CI tesztmátrix
+- admin/operator/reader/anon/service_role jogosultságok; user_metadata role-spoof tiltása;
+- érvényes/nem jogosult/nem létező Task owner, NULL eltávolítás;
+- nem jóváhagyott lead tiltása;
+- Task due_at módosításkor CRM nap szinkronja, timezone és éjfél/DST határesetek;
+- teljesítés/visszavonás idempotenciája, eltérő payload azonos kulccsal tiltott, append-only event;
+- párhuzamos RPC és row-lock, tranzakciós rollback;
+- régi rekordok nullable mezőkkel olvashatók;
+- teljes Lead → Task → CRM follow-up → completion E2E izolált CI PostgreSQL-ben.
+
+### Végrehajtási kapuk
+1. A tasks tábla tényleges definícióját, minden író RPC-t, RLS policy-t és migration replay sorrendet teljesen fel kell térképezni.
+2. A migrációt repo checkoutban a supabase migration new paranccsal kell létrehozni; kézzel timestampelt migration tilos.
+3. Migráció és pgTAP kizárólag izolált CI PostgreSQL-ben validálható; production DB próbakörnyezetként nem használható.
+4. CI zöld, coverage gate teljesül, CodeQL és dependency audit sikeres; ezután külön review.
+5. Csak ezután jöhet a UI módosítása és böngészős smoke. A Feladatközpont addig read-only.
+
+**Jelenlegi blokkoló:** a Supabase projekt branch-listája üres, és ebben a GitHub-only munkamenetben nincs repo CLI/checkout. Emiatt SQL migration, pgTAP vagy DB-változtatás most nem készült; production DB-t nem érintettük.
