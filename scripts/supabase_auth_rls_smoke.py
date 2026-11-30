@@ -336,6 +336,74 @@ class SupabaseHttp:
             )
             self._expect_status(status, (401, 403), "Reader task approval denial")
 
+            # Exercise the complete approval -> execution RPC path without
+            # creating a task row: a deliberately missing lead produces a
+            # durable, blocked result and leaves only append-only audit/ledger
+            # fixtures in this disposable integration project.
+            operation_id = str(uuid.uuid4())
+            missing_lead_id = str(uuid.uuid4())
+            action = {
+                "type": "create",
+                "operation_id": operation_id,
+                "title": "JARVIS live approval RPC smoke fixture",
+                "priority": "normal",
+                "due_at": None,
+                "notes": "Synthetic blocked fixture; no task row should be created.",
+                "lead_id": missing_lead_id,
+            }
+            execution_token = secrets.token_urlsafe(32)
+            execution_hash = hashlib.sha256(execution_token.encode("utf-8")).hexdigest()
+            execution_issue = {
+                "p_token_hash": execution_hash,
+                "p_principal": approval_principal,
+                "p_payload": action,
+                "p_ttl_seconds": 300,
+            }
+            status, result = self.admin(
+                "POST", "/rest/v1/rpc/issue_pending_approval", execution_issue
+            )
+            self._expect_status(status, (200,), "Server-only task execution approval issuance")
+            if result is not True:
+                raise SmokeTestError("Task execution approval could not be issued.")
+
+            execute_args = {
+                "p_token_hash": execution_hash,
+                "p_principal": approval_principal,
+                "p_operation_id": operation_id,
+                "p_action": action,
+            }
+            status, _ = self.rest(
+                "POST", "rpc/execute_approved_task_action",
+                token=reader_token, payload=execute_args,
+                prefer="return=representation",
+            )
+            self._expect_status(status, (401, 403), "Reader cross-principal task execution denial")
+
+            status, execution_result = self.rest(
+                "POST", "rpc/execute_approved_task_action",
+                token=operator_token, payload=execute_args,
+                prefer="return=representation",
+            )
+            self._expect_status(status, (200,), "Operator approved task execution")
+            if (
+                not isinstance(execution_result, dict)
+                or execution_result.get("ok") is not False
+                or execution_result.get("status") != "blocked"
+                or "lead" not in str(execution_result.get("message", "")).casefold()
+            ):
+                raise SmokeTestError("Missing-lead task action did not fail closed as expected.")
+
+            # The same operation ID/payload replays the stored result without
+            # consuming approval or appending another task operation.
+            status, replay_result = self.rest(
+                "POST", "rpc/execute_approved_task_action",
+                token=operator_token, payload=execute_args,
+                prefer="return=representation",
+            )
+            self._expect_status(status, (200,), "Approved task operation replay")
+            if replay_result != execution_result:
+                raise SmokeTestError("Task operation replay did not return the original result.")
+
             # The hash-chain head is visible to admin only.
             if len(self._get_rows("audit_chain_state?select=singleton", admin_token)) != 1:
                 raise SmokeTestError("Admin could not read audit_chain_state.")
