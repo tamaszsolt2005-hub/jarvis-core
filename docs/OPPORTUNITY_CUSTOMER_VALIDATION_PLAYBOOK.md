@@ -2,7 +2,7 @@
 
 **Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
 **Cél:** a JARVIS által felismert piaci mintázatok és SaaS-jelöltek valós ügyféligényének, fizetési hajlandóságának és pilot-érettségének ellenőrzése.  
-**Állapot:** módszertan dokumentálva; adatmodell és dashboard-integráció külön implementációs lépés.  
+**Állapot:** módszertan, Python domain validátor és read-only Opportunity Center tab részben implementálva; SQL/RLS/RPC és adatfelvitel nyitott.  
 **Kapcsolódó technikai alap:** `docs/OPPORTUNITY_ENGINE.md`, `opportunity_evaluator.py`, PR #40.
 
 ## 1. Alapelv: a hipotézis nem ügyfélbizonyíték
