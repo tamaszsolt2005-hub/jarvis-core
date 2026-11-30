@@ -762,7 +762,7 @@ jobs:
             echo "pgTAP reported failed Opportunity approval assertions."
             exit 1
           fi
-          grep -q '1..13' <<< "$approval_output"
+          grep -q '1..15' <<< "$approval_output"
           # Replay both migrations to verify idempotence and preserve the guard.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128100000_reject_assessments_for_rejected_opportunities.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127130000_opportunity_assessment_approvals.sql
