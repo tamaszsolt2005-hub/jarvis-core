@@ -201,8 +201,8 @@ def _validate_action(action: Any) -> None:
             not isinstance(updates["outcome"], str)
             or not updates["outcome"].strip()
             or len(updates["outcome"]) > 500
-            or "\\n" in updates["outcome"]
-            or "\\r" in updates["outcome"]
+            or "\n" in updates["outcome"]
+            or "\r" in updates["outcome"]
         ):
             raise ValueError("A feladat eredménye 1–500 karakter lehet.")
         if "due_at" in updates:
