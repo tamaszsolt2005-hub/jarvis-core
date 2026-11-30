@@ -87,7 +87,7 @@ BEGIN
   JOIN public.market_problem_patterns pattern ON pattern.id = candidate.market_pattern_id
   WHERE candidate.id = NEW.opportunity_id
     AND candidate.market_pattern_id = NEW.market_pattern_id
-  FOR SHARE OF candidate, pattern;
+  ;
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'opportunity_pattern_mismatch';
   END IF;
