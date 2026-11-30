@@ -1101,8 +1101,8 @@ A PR-eket a megfelelő előfeltétel merge-je után `main` alapra állítottam. 
 
 - A PR #43 kód HEAD-jén (`e390b720211db4ffb6b9853b0dd290b6828ad471`) a JARVIS CI run `46391170495`: **1390 passed, 3 failed, 3 skipped**, coverage **83,11%**. Mindhárom bukás a 320px-es mobil topbar/Streamlit toolbar takarási assertion Chromium, Firefox és WebKit alatt; ez a korábban parkolópályára tett vizuális eltérés.
 - Ugyanezen a kód HEAD-en a Company Research PostgreSQL-integráció és a backup/restore integráció sikeres; CodeQL és dependency audit sikeres.
-- A PR #43 merge előtti, mainbe integrált merge-commit HEAD-jén (`d9f4eb4f033486bec4bd67c8c3ff3d9c7052b876`) a Company Research PostgreSQL és backup/restore job SUCCESS, CodeQL és dependency audit SUCCESS. A JARVIS teszt job a legutóbbi ellenőrzéskor még futott.
-- A merge utáni main HEAD `58b6804fc60a17cfc9d00855ad2d31565026ab92`: CodeQL run `46393845479` SUCCESS, dependency audit `46393845454` SUCCESS; Company Research PostgreSQL és backup/restore job SUCCESS. A JARVIS CI run `46393845538` a dokumentáláskor még a Playwright böngészők telepítésénél tartott, ezért a merge utáni teljes teszteredmény még nem zárható le.
+- A PR #43 merge előtti, mainbe integrált merge-commit HEAD-jén (`d9f4eb4f033486bec4bd67c8c3ff3d9c7052b876`) a JARVIS CI run `46393651047` lezárult: **1390 passed, 3 failed, 3 skipped**, coverage **83,11%**; mindhárom bukás kizárólag a 320px-es topbar/toolbar assertion Chromium, Firefox és WebKit alatt. A Company Research PostgreSQL és backup/restore job SUCCESS, CodeQL (`46393650862`) és dependency audit (`46393650842`) SUCCESS.
+- A merge utáni main HEAD `58b6804fc60a17cfc9d00855ad2d31565026ab92`: CodeQL run `46393845479` SUCCESS, dependency audit `46393845454` SUCCESS; Company Research PostgreSQL és backup/restore job SUCCESS. A JARVIS CI run `46393845538` a következő dokumentációs push miatt CANCELLED lett; ezért a main merge commit saját teszteredménye nem zárult le. A dokumentációs main HEAD `0f10d9a98c6cef207c20c7cc6e6f5d630c68d300` új CI-je a következő, 51. fejezetben szerepel.
 - A felhasználó kifejezetten engedélyezte, hogy a 320px-es topbar vizuális hibát a PR merge-eknél figyelmen kívül hagyjuk. Ez csak merge-kivétel: nem javítás, nem sikeres UI acceptance, és nem bizonyít production működést.
 
 ### 50.3 Implementációs és production határok
@@ -1114,4 +1114,13 @@ A PR-eket a megfelelő előfeltétel merge-je után `main` alapra állítottam. 
 
 **Aktuális main merge HEAD:** `58b6804fc60a17cfc9d00855ad2d31565026ab92`.  
 **Állapot:** PR-lánc integrálva; merge utáni CI tesztjob eredménye és production release gate továbbra is külön ellenőrzendő.
+
+
+## 51. 2026-11-30 – JARVIS-P1-008-POST-MERGE-CI-RESULT-001: merge utáni CI pontosítás
+
+- A #43 merge-commitot megelőző integrációs branch HEAD `d9f4eb4f033486bec4bd67c8c3ff3d9c7052b876` JARVIS CI runja `46393651047` lezárult: **1390 passed, 3 failed, 3 skipped**, coverage **83,11%**. Mindhárom hiba a jóváhagyott 320px-es topbar/Streamlit toolbar vizuális assertion (Chromium, Firefox, WebKit); más teszthiba nem volt.
+- Ugyanezen a HEAD-en Company Research PostgreSQL integration SUCCESS, backup/restore integration SUCCESS, CodeQL `46393650862` SUCCESS, dependency audit `46393650842` SUCCESS.
+- A main merge commit `58b6804fc60a17cfc9d00855ad2d31565026ab92` CodeQL és dependency auditja SUCCESS, Company Research PostgreSQL és backup/restore jobjai SUCCESS. A hozzá tartozó JARVIS CI `46393845538` a következő dokumentációs push miatt CANCELLED lett.
+- A dokumentációs main HEAD `0f10d9a98c6cef207c20c7cc6e6f5d630c68d300` CI-je: JARVIS CI `46394270125` IN_PROGRESS; CodeQL `46394269587` IN_PROGRESS; dependency audit `46394269747` SUCCESS. A Company Research PostgreSQL job SUCCESS, a backup/restore és test job a legutóbbi ellenőrzéskor IN_PROGRESS.
+- A #38–#43 merge-ek változatlanul érvényesek; a 320px-es vizuális eltérés csak a merge-kivétel keretében elfogadott, nincs kijavítva. Production DB/deploy továbbra sem történt.
 
