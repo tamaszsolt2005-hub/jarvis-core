@@ -567,3 +567,37 @@ The SECURITY DEFINER authorization test item is complete for automated isolated-
 - A 16 repo-only feature migráció productionbe telepítése nem része ennek a feladatnak.
 - A production host létrehozása a felhasználó döntése alapján elhalasztva; nem hozunk létre új/fizetős hostot.
 - **Production migráció, deploy és valódi production UI smoke: NO-GO/BLOKKOLT.** A P0-004 csak a repository forenzikus reconciliation és dokumentációs részében tekinthető lezártnak; a release műveleti kapu nem zárható le host, független SQL review, release-napi backup és külön GO nélkül.
+
+## 17. 2026-11-30 – aktuális P0 ellenőrzési eredmény és release gate
+
+**Vizsgált HEAD:** `505845685c0a54065588da3c2773906bd66f95ab` a `fix/p0-001-p0-004-release-gates` branchen. PR #39 OPEN/DRAFT, base PR #38 branch; egyik PR sincs merge-ölve.
+
+### 17.1 Aktuális CI
+
+- JARVIS CI push run [46331494344](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331494344): FAIL, 1370 passed, 3 failed, 3 skipped.
+- PR JARVIS CI run [46331497001](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331497001): FAIL, ugyanaz a 3 topbar browser assertion.
+- A 3 bukás Chromium/Firefox/WebKit 320px-en, a topbar Streamlit 60px-es toolbar alatti elhelyezését ellenőrző assertion. A mért topbar y≈28px.
+- Coverage 83.30%, a 82%-os kapu felett.
+- Backup/restore és Company Research PostgreSQL integration SUCCESS mind push, mind PR runban.
+- CodeQL [46331494328](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331494328) és dependency audit [46331494312](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46331494312) SUCCESS.
+- A felhasználó a 320px-es topbar eltérést ideiglenesen elfogadta és elhalasztotta. Ez a prioritási döntés nem alakítja át a CI FAIL eredményt PASS-szá; a release gate a jelenlegi szabályok szerint nem teljesült.
+
+### 17.2 P0-004 migrációs forrás és replay
+
+- A repository forenzikus source reconciliation és a 41 fájlos migrációs inventory dokumentált.
+- A 5058456 HEAD-en a backup/restore integration job SUCCESS; a CI-ben futó isolated PostgreSQL migrációs és catalog tesztút sikeres.
+- A production-only snapshot-read SQL kizárólag történeti forrásreprezentáció; productionben tilos újrafuttatni.
+- A 16 repo-only feature migráció productionben nincs alkalmazva; külön review és release approval kell.
+- A CI replay nem clean Supabase bootstrap és nem production migráció.
+
+### 17.3 Továbbra is kötelező STOP feltételek
+
+1. A teljes CI jelenleg nem zöld a felhasználó által elfogadott, de továbbra is failing vizuális assertion miatt.
+2. Független SQL review nincs igazolva.
+3. A `supabase_admin` default ACL kockázat aktuális read-only preflightja és explicit object-level ellenőrzése külön gate.
+4. A 16 repo-only migráció release-sorrendje és egyedi pre/postcondition review-ja külön szükséges.
+5. Release-napi encrypted backup és izolált restore újrafuttatandó.
+6. JARVIS production host nincs kijelölve; a felhasználó döntése alapján hostot nem hozunk létre.
+7. App rollback build SHA és tényleges production health/browser smoke nincs igazolva.
+
+**Döntés: NO-GO.** Ez a runbook frissítés dokumentációs állapotot rögzít; nem engedélyez production migrációt, deployt, host létrehozást vagy PR merge-et.
