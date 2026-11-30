@@ -1007,3 +1007,12 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Ez dokumentációs terv: SQL migration, pgTAP, alkalmazáskód vagy adatbázis nem változott. Production DB nem érintett.
 - PR #43 OPEN/DRAFT, nem merge-ölt; a védett PR-ek merge-tilalma változatlan.
 - A 643897411de09272c374a04e13dccebef803243a HEAD-en dependency audit és CodeQL SUCCESS; JARVIS CI teszt job az ellenőrzéskor még futott, a két PostgreSQL integrációs job SUCCESS.
+## 45. 2026-11-30 – JARVIS-P1-007-CRM-OWNER-FOLLOWUP-001: Task schema és írási útvonal audit
+- A tényleges public.tasks séma ellenőrizve: id, lead_id, title, notes, priority, status, due_at, completed_at, created_at, updated_at, operation_id; assigned_to és CRM follow-up FK nincs.
+- A Task táblán RLS aktív. Authenticated/service_role csak SELECT; közvetlen INSERT/UPDATE/DELETE/TRUNCATE tiltott. Írás kizárólag approval-gated execute_approved_task_action RPC-n keresztül, tranzakciós audit és idempotency mellett.
+- A Python parser/_validate_action és az SQL RPC action allowlistje nem támogat Task assigned_to-t; a Feladatközpont nem olvas és nem jelenít meg Task ownert.
+- CRM owner külön működik assigned_to + owner_assigned audit eseménnyel; CRM follow-up lezárás/visszavonás külön eventként nem támogatott.
+- A CRM–Task bridge jelenleg read-only mezőegyeztetés, nem valódi FK kapcsolat. A célmodellnek meg kell őriznie a Task due_at timestamptz és CRM next_action_due date közötti Europe/Budapest időzóna-szabályt.
+- A teljes kódszintű audit a docs/LEAD_CUSTOMER_LIFECYCLE.md dokumentumba került. SQL migration, pgTAP és adatbázis-változtatás nem történt.
+- CI a c413fbebda58cd889c9657d93fec9ebacc1dcda3 HEAD-en: 1390 passed, 3 failed, 3 skipped; coverage 83.11% (82% gate teljesült); a három fail kizárólag a korábban parkolt 320px topbar assertion Chromium/Firefox/WebKit. Backup/restore és Company Research Postgres integráció SUCCESS, CodeQL SUCCESS, dependency audit pending. Újabb azonos HEAD-es CI run is ugyanezen a 3 parkolt assertionön bukott.
+- PR #43 OPEN/DRAFT, nem merge-ölt. PR #38/#39/#40/#42/#43 merge-tilalma változatlan.
