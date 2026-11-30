@@ -344,8 +344,10 @@ Minden modul külön azonosítót kap; előbb forráskód- és séma-audit, majd
 ## 12. Opportunity ügyfélvalidáció – részleges implementáció
 
 - Elkészült `opportunity_customer_validation.py`: interjú-, W0–W5 kereskedelmi jel- és pilot gate domain validáció.
-- Elkészült 11 célzott pytest a dátum, kötelező probléma-bizonyíték, recording consent, WTP bizonyíték, currency/amount és pilot KPI/approval feltételekre.
+- Elkészült `tests/test_opportunity_customer_validation.py`: célzott pytest a dátum, kötelező probléma-bizonyíték, recording consent, WTP bizonyíték, currency/amount és pilot KPI/approval feltételekre.
+- A 2026-11-30 `JARVIS-P1-005-CUSTOMER-VALIDATION-002` javítás szigorította a teljes ISO dátum ellenőrzést, a recording flag boolean típusát, és kizárja a cent alatti összegek nullára kerekítését. Regressziós tesztek lefedik ezeket.
 - Opportunity Center új „Ügyfélvalidáció” tabja a tervezett táblákat olvassa és hiányzó schema esetén read-only, egyértelmű státuszt mutat.
-- `docs/OPPORTUNITY_CUSTOMER_VALIDATION_SCHEMA.md` rögzíti az öt táblás adatmodellt, az RLS/RPC szerepkörmátrixot és a pgTAP követelményeket.
-- **CI a `2f2a0ccb` HEAD-en:** CodeQL és dependency audit SUCCESS; backup/restore és Company Research PostgreSQL integration SUCCESS; compileall SUCCESS; Python/AppTest/Playwright 1385 PASS, 3 SKIP, 3 FAIL, coverage 83.09%. A három hiba kizárólag a korábban parkolt 320 px topbar assertion Chromium/Firefox/WebKit alatt; emiatt a teljes CI FAIL.
-- **Nem kész:** SQL migration, RLS, RPC, append-only DB eventek, admin/operator adatfelvitel és PostgreSQL E2E. A Supabase CLI `migration new` parancs nem volt elérhető a GitHub-only környezetben, ezért SQL migrációt nem improvizáltunk. Production DB nem változott.
+- `docs/OPPORTUNITY_CUSTOMER_VALIDATION_SCHEMA.md` rögzíti az öt táblás adatmodellt és az egyetlen admin fiókra szabott RLS/RPC jogosultsági tervet.
+- **Legutóbbi korábbi CI a `69ae4ad` HEAD-en:** CodeQL és dependency audit SUCCESS; backup/restore és Company Research PostgreSQL integration SUCCESS; Python/AppTest/Playwright 1385 PASS, 3 SKIP, 3 FAIL, coverage 83.09%. A három hiba kizárólag a korábban parkolt 320 px topbar assertion Chromium/Firefox/WebKit alatt; emiatt a teljes CI FAIL.
+- **Új CI a `a00420f` kód-/teszt HEAD-en:** JARVIS CI, CodeQL és dependency audit elindult; végső státuszukat a legfrissebb HEAD-re még ellenőrizni kell.
+- **Nem kész:** SQL migration, RLS, RPC, append-only DB eventek, admin adatfelvitel és PostgreSQL E2E. A Supabase CLI `migration new` parancs nem volt elérhető a GitHub-only környezetben, ezért SQL migrációt nem improvizáltunk. Production DB nem változott.
