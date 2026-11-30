@@ -554,6 +554,62 @@ def render_tasks_page(db: Any) -> None:
         )
 
 
+    with validation_tab:
+        st.subheader("Ügyfélvalidáció · interjúk, WTP és pilot")
+        st.caption(
+            "A nyilvános desk research nem ügyfélbizonyíték. Ez a nézet kizárólag "
+            "first-party, anonimizált validációs rekordokat jelenít meg; ezen az oldalon "
+            "külső kapcsolatfelvétel vagy e-mailküldés nem történik."
+        )
+        validation_tables = {}
+        for table_name, columns, limit in (
+            ("opportunity_validation_cycles", "id,opportunity_id,market_pattern_id,target_segment,hypothesis,status,created_at", 100),
+            ("opportunity_customer_interviews", "id,validation_cycle_id,company_id,occurred_on,participant_role,problem_summary,impact_summary,consent_status,created_at", 300),
+            ("opportunity_commercial_signals", "id,validation_cycle_id,company_id,wtp_tier,amount,currency,billing_period,budget_status,evidence_summary,created_at", 300),
+            ("opportunity_pilot_proposals", "id,validation_cycle_id,company_id,status,commercial_type,starts_on,ends_on,created_at", 100),
+        ):
+            table_status: dict[str, Any] = {}
+            rows = _safe_rows(db, table_name, columns, limit, status=table_status)
+            validation_tables[table_name] = (rows, table_status)
+
+        unavailable = [
+            name for name, (_, table_status) in validation_tables.items()
+            if table_status.get("error")
+        ]
+        if unavailable:
+            st.info(
+                "Az ügyfélvalidációs adattáblák még nincsenek telepítve vagy nem olvashatók. "
+                "A felület read-only marad; interjú-, WTP- vagy pilot-adatot nem tárolok "
+                "ideiglenes session state-ben. A migráció és RLS ellenőrzés után aktiválható "
+                "az admin/operator adatfelvitel."
+            )
+            st.caption("Hiányzó / nem olvasható táblák: " + ", ".join(unavailable))
+        else:
+            cycle_rows = validation_tables["opportunity_validation_cycles"][0]
+            interview_rows = validation_tables["opportunity_customer_interviews"][0]
+            commercial_rows = validation_tables["opportunity_commercial_signals"][0]
+            pilot_rows = validation_tables["opportunity_pilot_proposals"][0]
+            metrics = st.columns(4)
+            metrics[0].metric("Validációs ciklus", len(cycle_rows))
+            metrics[1].metric("Interjú", len(interview_rows))
+            metrics[2].metric("Kereskedelmi jel", len(commercial_rows))
+            metrics[3].metric("Pilot-ajánlat", len(pilot_rows))
+            for label, rows, empty in (
+                ("Validációs ciklusok", cycle_rows, "Még nincs validációs ciklus."),
+                ("Problémainterjúk · anonimizált összefoglaló", interview_rows, "Még nincs rögzített problémainterjú."),
+                ("Kereskedelmi és WTP-jelek", commercial_rows, "Még nincs rögzített kereskedelmi jel."),
+                ("Pilot-ajánlatok", pilot_rows, "Még nincs pilot-ajánlat."),
+            ):
+                st.markdown("**" + label + "**")
+                if rows:
+                    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+                else:
+                    st.info(empty)
+            st.caption(
+                "Ez az áttekintő nem emeli automatikusan a validációs státuszt. "
+                "A WTP- és pilot-kapukhoz külön bizonyíték és emberi jóváhagyás szükséges."
+            )
+
 
 def _safe_research_source_url(value: Any) -> str | None:
     """Allow only public-looking HTTP(S) source links from stored dossier data."""
@@ -696,8 +752,8 @@ def render_opportunity_center_page(db: Any) -> None:
             + ". Ez nem üres eredményt jelent; a tárolási séma és jogosultságok külön fejlesztési lépés."
         )
 
-    intelligence_tab, graph_tab, pain_tab, pattern_tab, idea_tab, evaluation_tab, history_tab, dossier_tab = st.tabs(
-        ["Intelligence áttekintő", "Intelligence Graph", "Cégproblémák", "Ismétlődő mintázatok", "SaaS-ötletek", "Értékelési előnézet", "Döntési előzmények", "Cégdossziék"]
+    intelligence_tab, graph_tab, pain_tab, pattern_tab, idea_tab, evaluation_tab, history_tab, dossier_tab, validation_tab = st.tabs(
+        ["Intelligence áttekintő", "Intelligence Graph", "Cégproblémák", "Ismétlődő mintázatok", "SaaS-ötletek", "Értékelési előnézet", "Döntési előzmények", "Cégdossziék", "Ügyfélvalidáció"]
     )
     with intelligence_tab:
         st.subheader("Közös bizonyíték- és forrásnyilvántartás")
