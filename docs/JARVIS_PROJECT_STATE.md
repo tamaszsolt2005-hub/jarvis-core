@@ -795,3 +795,65 @@ A következő munkák host nélkül, izolált CI PostgreSQL-ben és mockolt kül
 7. PR #38/#39 merge továbbra is tiltott külön, új és egyértelmű jóváhagyásig.
 
 **Állapot:** a Lead → Task → CRM → Outcome belső adatbázis-E2E elkészült és a backup/restore CI jobban átment; a Python/browser tesztjob a parkolt 320px vizuális assertion miatt piros. A következő javasolt funkcionális munkacsomag az Opportunity Discovery teljes belső E2E. Production/release továbbra is NO-GO.
+
+
+## 38. 2026-11-30 – JARVIS-P1-003-OPP-E2E-001: Opportunity Discovery és assessment approval gate
+
+**Azonosító:** `JARVIS-P1-003-OPP-E2E-001`  
+**Feature branch:** `fix/opportunity-discovery-e2e-gates`  
+**Kiinduló HEAD:** `e8d120b9a3a74f98a9c4291bb3118930d0393852`  
+**PR:** [#40](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/40), OPEN/DRAFT, base: `fix/p0-001-p0-004-release-gates`. PR #38/#39 továbbra sincs merge-ölve.
+
+### 38.1 Auditmegállapítás – valós DB approval-gate hiány
+
+A Python `evaluate_opportunity_candidate` már csak `validated` market pattern és `shortlisted` SaaS-jelölt esetén hívja a provider adaptert. A DB assessment insert trigger azonban korábban csak a `rejected` jelöltet tiltotta, ezért egy admin/operator közvetlen authenticated INSERT-tel draft vagy `under_review` jelölthöz is menthetett volna assessmentet.
+
+Ez a UI/Python kapu és az adatbázis-védelmi modell közötti eltérés; a DB a végső integritási határ, ezért javítandó.
+
+### 38.2 Javítás
+
+- `supabase/migrations/20261127130000_opportunity_assessment_approvals.sql`: az assessment insert guard ellenőrzi a candidate és pattern kapcsolatát, a candidate `shortlisted` státuszát és a pattern `validated` státuszát.
+- `supabase/migrations/20261128100000_reject_assessments_for_rejected_opportunities.sql`: a SECURITY DEFINER trigger guard a candidate és pattern sort `FOR SHARE` módban zárolja, ellenőrzi a két emberi státuszkaput, és külön hibával utasítja el a rejected candidate-et. A zárolás sorosítja az assessment insertet a SaaS/pattern review RPC-k státuszváltásaival.
+- A trigger függvény fix `search_path = ''`; közvetlen EXECUTE továbbra sincs PUBLIC/anon/authenticated számára, a trigger végrehajtási útja marad.
+- A meglévő approval pgTAP teszt 13-ról 15 assertionre bővült: draft és under-review candidate assessment mentése tiltott; a shortlisted candidate pozitív útvonala megmarad.
+
+### 38.3 Új integrált E2E tesztek
+
+1. `supabase/tests/opportunity_discovery_e2e.test.sql` – 18 pgTAP assertion, egy tranzakcióban:
+   - két külön Lead és két source-backed pain fixture;
+   - user_metadata admin spoof tiltása a market-pattern review RPC-n;
+   - operator által végzett market-pattern validálás és append-only event;
+   - SaaS candidate létrehozás draft állapotban;
+   - draft assessment tiltása;
+   - user_metadata admin spoof tiltása a SaaS review RPC-n;
+   - under_review állapot és assessment tiltása;
+   - explicit shortlist, majd forráshivatkozásokkal ellátott assessment mentése;
+   - adatbázis által számolt weighted score és hitelesített approval actor ellenőrzése;
+   - teljes rollback.
+2. `tests/test_opportunity_discovery_e2e.py` – a tényleges Python discovery és evaluator kódot komponálja fake Supabase klienssel és mock providerrel:
+   - két külön cég forrásolt pain rekordjából candidate pattern és draft SaaS candidate készül;
+   - az ismételt discovery idempotens;
+   - a draft jelölt nem indít provider hívást;
+   - shortlist állapotban a preview score-olható, de nem perzisztál és nem ír assessmentet.
+
+A SQL E2E adatbázis-oldali review/approval workflow-t teszteli; a Python fake DB-s teszt a valós Python discovery/evaluator kódot. Egyik sem élő provider vagy production UI teszt.
+
+### 38.4 CI és security wiring
+
+- `.github/workflows/ci.yml`: a 18 assertiones integrált Opportunity E2E futtatása a pattern review, assessment és SaaS review migrációk CI telepítése után; az approval teszt elvárt assertion száma 15.
+- `.github/workflows/codeql.yml` és `.github/workflows/dependency-audit.yml`: az új feature branch bekerült a push trigger branch listájába.
+- `docs/OPPORTUNITY_ENGINE.md`: a DB shortlist/validated gate és a zárolási garancia dokumentálva.
+- CI legfrissebb ismert futás a dokumentáció előtti kódon túl a branch jelenlegi HEAD-jén: [JARVIS CI #4498 / run 46369524220](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46369524220) – **IN PROGRESS**.
+- [CodeQL run 46369524152](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46369524152) – **IN PROGRESS**.
+- [Dependency audit run 46369524176](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46369524176) – **IN PROGRESS**.
+- A korábbi köztes commitokra indult futások a gyors egymás utáni pushok miatt cancel állapotba kerültek; csak a legfrissebb HEAD teljes futása számít.
+
+### 38.5 Biztonsági és scope-határok
+
+- Minden változás feature branch és izolált CI; production migráció/DB írás nem történt.
+- Nincs Gemini/élő provider hívás, nincs költség, nincs scheduler/worker indítás, nincs outbound e-mail.
+- Nincs host vagy production UI smoke.
+- PR #40 draft; nem merge-ölt. PR #38/#39 változatlanul nyitott és merge-tiltott.
+- A score technikai működése nem bizonyít valós WTP-t, ügyféligényt vagy pilot-validációt.
+- **Státusz: CI és security eredményre vár; release/production NO-GO.**
+
