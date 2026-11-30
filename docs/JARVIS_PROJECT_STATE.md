@@ -898,3 +898,34 @@ Külön adatmodell szükséges validation cycle, customer interview, commercial/
 - PR #40 továbbra is OPEN/DRAFT és nem merge-ölt; PR #38/#39 merge-elése továbbra is külön engedélyhez kötött.
 - A dokumentált küszöbök kezdeti operatív javaslatok, nem statisztikai bizonyítékok.
 - **Státusz: módszertan dokumentálva; adatmodell, dashboard és valós ügyfél-validáció még NYITOTT.**
+
+
+## 40. 2026-11-30 – JARVIS-P1-005-CUSTOMER-VALIDATION-001: validációs domain rules és Opportunity Center tab
+
+**Azonosító:** `JARVIS-P1-005-CUSTOMER-VALIDATION-001`  
+**Branch:** `feat/opportunity-customer-validation-v2`  
+**Base:** PR #42 dokumentációs branch (`docs/opportunity-validation-playbook`)  
+**Kiinduló HEAD:** `72780a33adea867dfc57cea00595af557ed3bb20`
+
+### 40.1 Elkészült kód
+- Új `opportunity_customer_validation.py`: first-party problémainterjú normalizálás/validáció, W0–W5 kereskedelmi jel validáció, pilot gate ellenőrzés.
+- Interjú: kötelező konkrét közelmúltbeli példa, gyakoriság, impact, workaround; ISO dátum; hozzájárulás-kapcsolt recording gate.
+- WTP: W2 konkrét árreakció, W3 budget és procurement jel, W4 írásos intent, W5 külön megrendelés/szerződés és fizetési referencia; pozitív összeg, ISO pénznem és számlázási periódus.
+- Pilot: 1–3 KPI baseline/target/mérési módszer, helyes dátumtartomány, paid pilot ár/pénznem, belső és ügyféloldali írásos jóváhagyás.
+- Új `tests/test_opportunity_customer_validation.py`: 11 pytest teszt az interjú-, WTP- és pilot-validációra.
+- `dashboard.py`: Opportunity Center új „Ügyfélvalidáció” tab; a négy tervezett táblából olvas, ha elérhetők. Hiányzó táblák esetén világos, read-only státuszt jelez, nem tesz úgy, mintha az adatfelvitel működne. A meglévő oldalsáv/navigáció nem módosult.
+- Új `docs/OPPORTUNITY_CUSTOMER_VALIDATION_SCHEMA.md`: öt tábla, role matrix, RLS/RPC és pgTAP acceptance szerződés.
+
+### 40.2 Szándékosan nyitva maradt
+- SQL migration még nincs létrehozva; a GitHub fájlkezelő eszköz nem tudja futtatni a Supabase skill által előírt `supabase migration new` CLI parancsot. A migration fájl létrehozását nem improvizáltam és nem alkalmaztam adatbázisra.
+- Emiatt az adatmodell jelenleg specifikáció, nem létező adatbázis-séma; a dashboard tab csak read-only placeholder/lekérdező.
+- Admin/operator adatfelvitel, RPC-k, RLS, append-only DB eseménynapló és pgTAP még nincs kész.
+- Helyi tesztet nem futtattam; a CI-t kell megvárni és ellenőrizni.
+- A séma csak izolált CI PostgreSQL-ben validálható; production migráció vagy adatírás nem része a munkának.
+
+### 40.3 Biztonsági korlátok
+- Nincs customer data, interjú, recording vagy fizetési bizonyíték létrehozva.
+- Nincs ügyfélmegkeresés, e-mail, élő provider/API, scheduler/worker vagy production művelet.
+- A Python validátor önmagában nem authz réteg; a végleges jogosultságot RLS/RPC kell garantálja.
+- PR #42 és a PR #38/#39/#40 továbbra is külön review/merge gate alatt áll; automatikus merge nincs.
+- **Státusz: Python domain validátor és read-only UI tab implementálva; DB schema/RLS/RPC és adatfelvitel BLOKKOLT a CLI migration létrehozás és CI integráció előtt.**
