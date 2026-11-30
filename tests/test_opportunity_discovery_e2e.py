@@ -131,12 +131,12 @@ def test_discovery_to_human_shortlist_to_non_persisted_evaluator_preview():
     pains = [
         _source_backed_pain(
             "pain-company-one", "company-one",
-            "Manual invoice reconciliation requires repeated weekly work",
+            "Manual invoice reconciliation takes several days each week",
             "Finance staff manually reconcile invoices every week.",
         ),
         _source_backed_pain(
             "pain-company-two", "company-two",
-            "Manual invoice reconciliation consumes several hours each week",
+            "Manual invoice reconciliation requires several days each week",
             "The team repeats manual invoice reconciliation each week.",
         ),
     ]
