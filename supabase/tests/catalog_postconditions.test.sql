@@ -139,9 +139,7 @@ BEGIN
        'jarvis_memory_admin_operator_insert',
        'jarvis_memory_admin_operator_update',
        'jarvis_memory_admin_operator_delete',
-       'leads_admin_operator_insert',
        'leads_admin_operator_update',
-       'leads_admin_operator_delete',
        'posts_admin_operator_insert',
        'posts_admin_operator_update',
        'posts_admin_operator_delete',
@@ -153,8 +151,8 @@ BEGIN
        'settings_admin_update',
        'settings_admin_delete'
      ]);
-  IF object_count <> 19 THEN
-    RAISE EXCEPTION 'expected 19 command-specific RLS policies after optimization, found %', object_count;
+  IF object_count <> 17 THEN
+    RAISE EXCEPTION 'expected 17 command-specific RLS policies after lead-write lockdown, found %', object_count;
   END IF;
 
   IF NOT EXISTS (
@@ -566,6 +564,6 @@ BEGIN
     RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
   END IF;
 
-  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15+ baseline and 19 command-specific policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
+  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15+ baseline and 17 command-specific policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;
