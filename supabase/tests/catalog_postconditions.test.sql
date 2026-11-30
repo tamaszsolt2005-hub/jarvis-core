@@ -230,14 +230,25 @@ BEGIN
      OR NOT has_function_privilege('service_role',
         'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE') THEN
     RAISE EXCEPTION
-       'lead identity/consent writes are not restricted to the atomic company RPC (aliases_select=%, candidates_select=%, leads_insert=%, leads_delete=%, leads_table_update=%, status_column_update=%, company_name_update=%)',
-       has_table_privilege('service_role', 'public.lead_company_aliases', 'SELECT'),
-       has_table_privilege('service_role', 'public.lead_contact_candidates', 'SELECT'),
-       has_table_privilege('service_role', 'public.leads', 'INSERT'),
-       has_table_privilege('service_role', 'public.leads', 'DELETE'),
-       has_table_privilege('service_role', 'public.leads', 'UPDATE'),
+       'lead ACL mismatch (auth_table_iud=%, auth_status_update=%, auth_research_update=%, auth_identity_update=%, auth_rpc_exec=%, service_table_iud=%, service_status_update=%, service_research_update=%, service_identity_update=%, service_rpc_exec=%, aliases_select=%, candidates_select=%)',
+       has_table_privilege('authenticated', 'public.leads', 'INSERT')
+         OR has_table_privilege('authenticated', 'public.leads', 'UPDATE')
+         OR has_table_privilege('authenticated', 'public.leads', 'DELETE')
+         OR has_table_privilege('authenticated', 'public.leads', 'TRUNCATE'),
+       has_column_privilege('authenticated', 'public.leads', 'status', 'UPDATE'),
+       has_column_privilege('authenticated', 'public.leads', 'research_evidence', 'UPDATE'),
+       has_column_privilege('authenticated', 'public.leads', 'company_name', 'UPDATE'),
+       has_function_privilege('authenticated', 'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE'),
+       has_table_privilege('service_role', 'public.leads', 'INSERT')
+         OR has_table_privilege('service_role', 'public.leads', 'UPDATE')
+         OR has_table_privilege('service_role', 'public.leads', 'DELETE')
+         OR has_table_privilege('service_role', 'public.leads', 'TRUNCATE'),
        has_column_privilege('service_role', 'public.leads', 'status', 'UPDATE'),
-       has_column_privilege('service_role', 'public.leads', 'company_name', 'UPDATE');
+       has_column_privilege('service_role', 'public.leads', 'research_evidence', 'UPDATE'),
+       has_column_privilege('service_role', 'public.leads', 'company_name', 'UPDATE'),
+       has_function_privilege('service_role', 'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE'),
+       has_table_privilege('service_role', 'public.lead_company_aliases', 'SELECT'),
+       has_table_privilege('service_role', 'public.lead_contact_candidates', 'SELECT');
   END IF;
 
   IF EXISTS (
