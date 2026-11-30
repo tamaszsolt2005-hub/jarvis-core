@@ -21,6 +21,8 @@ CREATE TEMP TABLE jarvis_lead_task_crm_e2e_result (
   outcome_result jsonb NOT NULL,
   close_result jsonb NOT NULL
 ) ON COMMIT DROP;
+GRANT ALL ON jarvis_lead_task_crm_e2e_result TO service_role;
+GRANT SELECT ON jarvis_lead_task_crm_e2e_result TO authenticated;
 
 SET LOCAL ROLE service_role;
 SET LOCAL request.jwt.claims = '{"role":"service_role"}';
@@ -32,9 +34,9 @@ DECLARE
   v_create_op uuid := '73000000-0000-4000-8000-000000000013';
   v_outcome_op uuid := '73000000-0000-4000-8000-000000000014';
   v_close_op uuid := '73000000-0000-4000-8000-000000000015';
-  v_create_hash text := repeat('a', 64);
-  v_outcome_hash text := repeat('b', 64);
-  v_close_hash text := repeat('c', 64);
+  v_create_hash text := encode(extensions.digest('jarvis:lead-task-crm-e2e:create', 'sha256'), 'hex');
+  v_outcome_hash text := encode(extensions.digest('jarvis:lead-task-crm-e2e:outcome', 'sha256'), 'hex');
+  v_close_hash text := encode(extensions.digest('jarvis:lead-task-crm-e2e:close', 'sha256'), 'hex');
   v_action jsonb;
   v_created jsonb;
   v_outcome jsonb;
