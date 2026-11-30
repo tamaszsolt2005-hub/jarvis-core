@@ -238,10 +238,6 @@ st.markdown(
            DOM does not expose aria-expanded consistently across browsers. */
         [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
         .block-container { padding:40px 15px 6.5rem !important; }
-        @media(max-width:360px) {
-            /* Streamlit's 60px mobile toolbar overlaps the normal 40px content inset. */
-            .block-container { padding-top:80px !important; }
-        }
         .jarvis-topbar { position:relative; z-index:2; box-sizing:border-box; min-height:46px; flex-wrap:wrap; padding-top:10px; }
         .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
         .jarvis-sidebar-status { width:220px; left:16px; bottom:16px; }
@@ -254,10 +250,13 @@ st.markdown(
         [data-testid="stBottom"] { padding:.7rem 12px 1rem !important; }
         [data-testid="stChatMessage"] { padding:.9rem 1rem !important; }
     }
-    /* Streamlit's mobile toolbar is 60px tall. Offset the topbar visually and
-       reserve the same space so it cannot collide with dashboard content. */
+    /* Keep this rule independent of the wider mobile media query:
+       nested media queries inside the injected style block are not reliable
+       across the supported browser engines. The extra content inset places
+       the topbar's measured box below Streamlit's 60px mobile toolbar. */
     @media(max-width:360px) {
-        .jarvis-topbar { top:40px !important; margin-bottom:40px !important; }
+        .block-container { padding-top:80px !important; }
+        .jarvis-topbar { margin-bottom:40px !important; }
     }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
     </style>

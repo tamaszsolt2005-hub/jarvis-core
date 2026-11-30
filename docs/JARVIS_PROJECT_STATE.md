@@ -1,6 +1,6 @@
 # JARVIS – hivatalos projektállapot és javítási nyilvántartás
 
-> **Ez a repository egyetlen hivatalos projektállapot-nyilvántartása.** Új beszélgetés vagy fejlesztési szakasz esetén innen kell folytatni; a korábbi chat-összefoglalók nem írhatják felül a GitHub aktuális állapotát.
+> **Történeti projekt- és javítási nyilvántartás.** Az aktuális fejlesztési státusz és következő lépések elsődleges forrása a [CURRENT_STATE_AND_NEXT_STEPS.md](CURRENT_STATE_AND_NEXT_STEPS.md); a fejlesztési sorrendet a [JARVIS_DEVELOPMENT_ROADMAP.md](JARVIS_DEVELOPMENT_ROADMAP.md) határozza meg. Ez a fájl a korábbi auditbizonyítékokat és döntéseket őrzi.
 >
 > Utolsó dokumentációs frissítés: 2026-11-30  
 > Aktuális munkareferencia: `main`  

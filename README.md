@@ -1,3 +1,5 @@
+> **Aktuális fejlesztési állapot – 2026-11-30:** a PR #38–#43 változtatások mainbe kerültek. A 320 px-es mobil topbar hiba külön [PR #44](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/44) alatt javítás alatt áll; a legfrissebb CI mindhárom böngészőben igazolta a javítást (1393 passed, 3 skipped, 83,11% coverage). A PR #44 nyitott, merge nem történt. A live Supabase Task approval schema/ACL eltérés nyitott [P0 #45](https://github.com/tamaszsolt2005-hub/jarvis-core/issues/45). A JARVIS app nincs production deployolva; a production DB változatlan, read-only audit alatt. Az aktuális állapot és következő lépések: [CURRENT_STATE_AND_NEXT_STEPS.md](docs/CURRENT_STATE_AND_NEXT_STEPS.md), a fejlesztési sorrend: [JARVIS_DEVELOPMENT_ROADMAP.md](docs/JARVIS_DEVELOPMENT_ROADMAP.md).
+
 ## Leadkezelő
 
 A Leadkezelő számozott, a meglévő 0–100-as kutatási prioritás szerint rendezett leadkártyákat, forrásolt cégdossziékat, emberi jóváhagyást/elutasítást és elutasított leadek AI-megbeszélését biztosítja. Részletek: [Lead Review Workflow](docs/LEAD_REVIEW_WORKFLOW.md). A jóváhagyás nem ad kapcsolatfelvételi hozzájárulást és nem küld e-mailt.

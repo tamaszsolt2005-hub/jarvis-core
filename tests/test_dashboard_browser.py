@@ -322,6 +322,44 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
 
                     mobile_page.set_viewport_size({"width": 320, "height": 720})
                     mobile_page.wait_for_timeout(350)
+                    # Allow the resized Streamlit layout to settle before
+                    # resetting scroll and taking the diagnostic measurement.
+                    mobile_page.wait_for_timeout(100)
+                    # Sidebar transitions and viewport changes can leave
+                    # Streamlit's app scroll container at a nonzero offset.
+                    # Measure the initial mobile viewport from the top, and
+                    # preserve a pre-assertion screenshot for cross-engine triage.
+                    scroll_state = mobile_page.evaluate(
+                        """() => {
+                            const app = document.querySelector('[data-testid="stAppScrollToBottomContainer"]');
+                            if (app) app.scrollTop = 0;
+                            if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+                            window.scrollTo(0, 0);
+                            const topbar = document.querySelector('.jarvis-topbar');
+                            const header = document.querySelector('[data-testid="stHeader"]');
+                            const rect = (el) => {
+                                if (!el) return null;
+                                const r = el.getBoundingClientRect();
+                                return {x:r.x, y:r.y, width:r.width, height:r.height};
+                            };
+                            return {
+                                windowScrollY: window.scrollY,
+                                appScrollTop: app ? app.scrollTop : null,
+                                topbar: rect(topbar),
+                                header: rect(header),
+                                block: rect(document.querySelector('[data-testid="stMainBlockContainer"]')),
+                                topbarPosition: topbar ? getComputedStyle(topbar).position : null,
+                                blockPaddingTop: getComputedStyle(document.querySelector('[data-testid="stMainBlockContainer"]')).paddingTop
+                            };
+                        }"""
+                    )
+                    mobile_page.screenshot(
+                        path=str(screenshot_dir / "chat-small-mobile-before-sidebar.png"),
+                        full_page=True,
+                    )
+                    assert scroll_state["windowScrollY"] <= 1 and (
+                        scroll_state["appScrollTop"] is None or scroll_state["appScrollTop"] <= 1
+                    ), ("small-mobile page was not reset to top before layout assertion", scroll_state)
                     assert_mobile_topbar(320, 720)
                     exercise_mobile_sidebar(320)
                     small_mobile_box = welcome_heading.bounding_box()
