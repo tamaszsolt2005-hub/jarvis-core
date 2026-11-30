@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from google.genai import types
 
-from jarvis_common import get_gemini_client, get_model_name, log_event, audit_event, get_enforced_user_supabase
+from jarvis_common import get_gemini_client, get_model_name, log_event, audit_event, get_enforced_user_supabase, get_service_supabase
 from jarvis_errors import report_error
 from lead_identity import upsert_company_lead
 from company_dossier import build_company_dossier, render_company_dossier, stamp_company_dossier
@@ -265,8 +265,13 @@ def research_global_companies(
     enforced = get_enforced_user_supabase(
         auth_session, "leads.write", allowed_roles={"admin", "operator"}
     )
+    identity_db = db
     if enforced is not None:
         db, _ = enforced
+        # The identity RPC is intentionally service_role-only. Keep all reads,
+        # audit writes and research-evidence updates on the verified user client;
+        # use the privileged client only for this single RPC after RBAC succeeds.
+        identity_db = get_service_supabase()
 
     market_country = get_research_market(db) if market_country is None else market_country
     if not isinstance(market_country, str) or market_country not in set(MARKET_ALIASES.values()):
@@ -370,7 +375,7 @@ def research_global_companies(
             raise RuntimeError("A kutatási lead mentése leállítva: a pending auditbejegyzés nem menthető.")
         try:
             identity_result = upsert_company_lead(
-                db,
+                identity_db,
                 company_name=name,
                 website=website,
                 notes=notes,
