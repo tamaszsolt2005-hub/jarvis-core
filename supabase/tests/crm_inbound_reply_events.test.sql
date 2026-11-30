@@ -38,7 +38,7 @@ INSERT INTO public.lead_review_states (lead_id,review_status)
 VALUES (:'inbound_customer_lead_id','approved');
 INSERT INTO public.leads (company_name,website)
 VALUES ('CRM inbound conflict fixture','https://crm-inbound-conflict.invalid')
-RETURNING id \\gset inbound_conflict_lead_
+RETURNING id \gset inbound_conflict_lead_
 INSERT INTO public.lead_review_states (lead_id,review_status)
 VALUES (:'inbound_conflict_lead_id','approved');
 INSERT INTO public.lead_customer_lifecycle (lead_id,stage,updated_by)
