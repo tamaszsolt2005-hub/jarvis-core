@@ -1,6 +1,6 @@
 -- Run only against an isolated PostgreSQL/Supabase test database.
 BEGIN;
-SELECT plan(36);
+SELECT plan(41);
 
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.leads'::regclass), 'RLS enabled on leads');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.tasks'::regclass), 'RLS enabled on tasks');
@@ -24,6 +24,13 @@ INSERT INTO public.settings (key,value) VALUES
 ('lead_research_market','{"country":"Germany"}'::jsonb),
 ('smtp_password','{"value":"must stay admin-only"}'::jsonb);
 
+INSERT INTO public.leads (id, company_name, status) VALUES
+('a0000000-0000-4000-8000-000000000002','Operator update fixture','new'),
+('a0000000-0000-4000-8000-000000000003','Operator delete fixture','new'),
+('a0000000-0000-4000-8000-000000000004','Admin update fixture','new'),
+('a0000000-0000-4000-8000-000000000005','Admin delete fixture','new'),
+('a0000000-0000-4000-8000-000000000006','Service role fixture','new');
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"},"user_metadata":{"role":"admin"}}',true);
 SELECT is((SELECT count(*) FROM public.leads WHERE company_name='RBAC fixture'),1::bigint,'reader can read shared leads');
@@ -34,6 +41,8 @@ SELECT throws_ok(
 );
 UPDATE public.leads SET company_name='reader changed' WHERE company_name='RBAC fixture';
 SELECT is((SELECT count(*) FROM public.leads WHERE company_name='reader changed'),0::bigint,'reader cannot update leads');
+DELETE FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000001';
+SELECT is((SELECT count(*) FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000001'),1::bigint,'reader cannot delete leads');
 SELECT is((SELECT count(*) FROM public.settings),0::bigint,'reader cannot read settings');
 SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"unknown"},"user_metadata":{"role":"admin"}}',true);
 SELECT is((SELECT count(*) FROM public.leads),0::bigint,'unknown role fails closed even when user_metadata claims admin');
@@ -48,6 +57,10 @@ SELECT is((SELECT count(*) FROM public.audit_chain_state),0::bigint,'reader cann
 SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","app_metadata":{"role":"operator"}}',true);
 INSERT INTO public.leads (company_name) VALUES ('operator allowed');
 SELECT is((SELECT count(*) FROM public.leads WHERE company_name='operator allowed'),1::bigint,'operator can insert leads');
+UPDATE public.leads SET company_name='operator updated' WHERE id='a0000000-0000-4000-8000-000000000002';
+SELECT is((SELECT count(*) FROM public.leads WHERE company_name='operator updated'),1::bigint,'operator can update leads');
+DELETE FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000003';
+SELECT is((SELECT count(*) FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000003'),0::bigint,'operator can delete leads');
 SELECT is((SELECT count(*) FROM public.tasks WHERE id='b0000000-0000-4000-8000-000000000001'),1::bigint,'operator can read shared tasks');
 SELECT throws_ok(
   $operator$INSERT INTO public.tasks (title) VALUES ('operator approval bypass')$operator$,
@@ -70,6 +83,10 @@ SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-0000-0000-00000000
 SELECT is((SELECT count(*) FROM public.settings),2::bigint,'admin can read all settings');
 INSERT INTO public.settings (key,value) VALUES ('rbac_fixture','{}'::jsonb);
 SELECT is((SELECT count(*) FROM public.settings WHERE key='rbac_fixture'),1::bigint,'admin can write settings');
+UPDATE public.leads SET company_name='admin updated' WHERE id='a0000000-0000-4000-8000-000000000004';
+SELECT is((SELECT count(*) FROM public.leads WHERE company_name='admin updated'),1::bigint,'admin can update leads');
+DELETE FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000005';
+SELECT is((SELECT count(*) FROM public.leads WHERE id='a0000000-0000-4000-8000-000000000005'),0::bigint,'admin can delete leads');
 SELECT is((SELECT count(*) FROM public.logs WHERE module='rbac_test'),1::bigint,'admin can read the operator audit event');
 SELECT is((SELECT count(*) FROM public.audit_chain_state),1::bigint,'admin can read audit chain state');
 SELECT throws_ok(

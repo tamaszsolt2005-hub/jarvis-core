@@ -84,3 +84,24 @@ A felelős-hozzárendelés kódja és migrációja a feature ágon elkészült. 
 - A rendszer csak eseményt rögzít és a follow-upot leállítja; automatikus válasz vagy új kimenő levél nem indul.
 - A rendszer által rögzített esemény `00000000-0000-0000-0000-000000000000` actor UUID-t használ, amely a naplóban a JARVIS inbox workert jelenti.
 - Migráció: `supabase/migrations/20261128130000_crm_inbound_reply_events.sql`.
+
+
+## Lead → Task → CRM → Outcome – ellenőrzött kézi átadás
+
+A belső folyamat az alábbi, emberi döntési pontokat megtartó módon kapcsolódik össze:
+
+1. A kutatási workflow a grounded leadből belső task-javaslatot készít, amely a `lead_id` mezőn keresztül kapcsolódik a leadhez.
+2. A task tényleges létrehozása külön, principalhez kötött, egyszer használatos jóváhagyással, atomikus adatbázis-RPC-n keresztül történik. A művelet auditált és idempotens.
+3. A task lezárása és a CRM-státuszváltás külön művelet. A CRM státuszát admin/operator külön indoklással rögzíti; a task lezárása nem lépteti automatikusan a CRM-et.
+4. Az ügyfélinterakció CRM eseményként kerül naplózásra. Az összefoglalóban szerepelhet a kapcsolódó task UUID és a rögzített üzleti eredmény, hogy a két append-only előzmény visszaegyeztethető legyen.
+5. A task outcome a task notes `Eredmény:` sorában tárolódik. Az outcome-besorolás csak a task lezárása után, a workflow következő belső felülvizsgálati feladatának ajánlásakor történik; pozitív/negatív/nincs válasz kategórián kívüli szövegnél kézi besorolást kér.
+
+### Outcome-megőrzés
+
+A task action SQL a 1000 karakteres notes-korlát mellett is helyet biztosít a legújabb outcome-nak, és egy taskon belül a korábbi `Eredmény:` sort lecseréli. A több soros outcome bemenet Python- és SQL-oldalon is tiltott, hogy a workflow besorolása determinisztikus maradjon.
+
+### Integrációs teszt
+
+A `supabase/tests/lead_task_crm_outcome_e2e.test.sql` az izolált PostgreSQL CI-ben egy tranzakcióban végigfuttatja a leadhez kapcsolt task létrehozását, outcome módosítását, task lezárását, CRM stage/interakció rögzítését és a két audit-történet egyeztetését. A teszt near-limit task notes és outcome-felülírási esetet is lefed. A tranzakció rollbackkel zárul; production adatot nem érint.
+
+**Korlát:** a CRM-eseményekben a task UUID jelenleg az összefoglalóban szerepel, nem külön `task_id` foreign key oszlopban. A CRM stage és interakció rögzítése szándékosan emberi művelet, nem automatikus task-trigger.

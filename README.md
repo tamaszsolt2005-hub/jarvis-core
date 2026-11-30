@@ -70,6 +70,9 @@ python -m pytest -q
 
 ## Dokumentumtérkép
 
+**Teljes funkcióleltár:** [Mi működik már a kódban, és mi részleges?](docs/JARVIS_IMPLEMENTED_AND_PARTIAL_CAPABILITIES.md) – implementált modulok, részleges folyamatok, biztonsági kapuk és release-korlátok.
+
+
 | Dokumentum | Tartalom |
 |---|---|
 | [Master dokumentáció](docs/JARVIS_MASTER_DOCUMENTATION.md) | A projekt teljes, összevont áttekintése és az aktuális státusz |

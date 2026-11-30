@@ -96,7 +96,7 @@ st.set_page_config(
     page_title="JARVIS | AI Workspace",
     page_icon="✦",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 st.markdown(
@@ -130,7 +130,9 @@ st.markdown(
 
     [data-testid="stSidebar"] {
         background:var(--jarvis-sidebar) !important; border-right:1px solid #142b49 !important;
-        min-width:274px !important; width:274px !important;
+    }
+    @media(min-width:761px) {
+        [data-testid="stSidebar"] { min-width:274px !important; width:274px !important; }
     }
     [data-testid="stSidebar"] > div:first-child { background:var(--jarvis-sidebar) !important; padding:22px 18px 24px !important; }
     .jarvis-sidebar-brand { text-align:center; padding:14px 0 24px; border-bottom:1px solid #18304d; margin-bottom:20px; }
@@ -210,7 +212,7 @@ st.markdown(
     [data-testid="stChatInput"] button { color:#5ecaff !important; }
     div[data-testid="stTextInput"] input { min-height:3.1rem; font-size:1.05rem !important; background:#111e35 !important; border:1px solid #2474bb !important; border-radius:12px !important; }
     div.stButton > button,div[data-testid="stFormSubmitButton"] > button { min-height:2.9rem; border-radius:12px !important; font-weight:700 !important; border:1px solid #2474bb !important; }
-    .jarvis-eyebrow { color:#8fcfff; font-size:.76rem; font-weight:800; letter-spacing:.15em; margin-bottom:.4rem; }
+    .jarvis-eyebrow { color:#8fcfff; font-size:.875rem; font-weight:800; letter-spacing:.075em; line-height:1.55; margin:1.25rem 0 .75rem; }
 
     @media(max-width:1100px) {
         .block-container { padding-left:20px !important; padding-right:20px !important; }
@@ -228,8 +230,19 @@ st.markdown(
         .jarvis-kpi-value { font-size:1.7rem; }
     }
     @media(max-width:760px) {
-        [data-testid="stSidebar"] { min-width:min(274px,84vw) !important; width:min(274px,84vw) !important; }
-        .block-container { padding:16px 15px 6.5rem !important; }
+        /* Keep the status panel inside the transformed sidebar. A fixed child
+           can escape the off-canvas transform and remain visible at 320px. */
+        [data-testid="stSidebar"] > div:first-child { position:relative; }
+        .jarvis-sidebar-status { position:absolute; left:16px; bottom:16px; width:220px; }
+        /* Let Streamlit own the mobile collapsed/overlay state. Its sidebar
+           DOM does not expose aria-expanded consistently across browsers. */
+        [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
+        .block-container { padding:40px 15px 6.5rem !important; }
+        @media(max-width:360px) {
+            /* Streamlit's 60px mobile toolbar overlaps the normal 40px content inset. */
+            .block-container { padding-top:80px !important; }
+        }
+        .jarvis-topbar { position:relative; z-index:2; box-sizing:border-box; min-height:46px; flex-wrap:wrap; padding-top:10px; }
         .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
         .jarvis-sidebar-status { width:220px; left:16px; bottom:16px; }
         .jarvis-topbar { gap:10px; font-size:.82rem; }
@@ -237,8 +250,14 @@ st.markdown(
         .jarvis-welcome { padding:clamp(5.5rem,14vh,8rem) 0 10px !important; position:relative; z-index:1; }
         .jarvis-prompts { gap:8px; margin:20px auto 28px; }
         .jarvis-prompt { min-height:46px; padding:0 13px; font-size:.82rem; }
+        .jarvis-eyebrow { font-size:.875rem !important; letter-spacing:.045em !important; line-height:1.55 !important; text-align:center; display:block; max-width:100%; overflow-wrap:anywhere; margin-top:1.25rem !important; }
         [data-testid="stBottom"] { padding:.7rem 12px 1rem !important; }
         [data-testid="stChatMessage"] { padding:.9rem 1rem !important; }
+    }
+    /* Streamlit's mobile toolbar is 60px tall. Offset the topbar visually and
+       reserve the same space so it cannot collide with dashboard content. */
+    @media(max-width:360px) {
+        .jarvis-topbar { top:40px !important; margin-bottom:40px !important; }
     }
     @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
     </style>

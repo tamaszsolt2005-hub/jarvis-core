@@ -312,6 +312,8 @@ BEGIN
        OR (p_action -> 'updates' ? 'outcome' AND (
          jsonb_typeof(p_action -> 'updates' -> 'outcome') IS DISTINCT FROM 'string'
          OR length(btrim(p_action -> 'updates' ->> 'outcome')) NOT BETWEEN 1 AND 500
+         OR position(chr(10) IN p_action -> 'updates' ->> 'outcome') > 0
+         OR position(chr(13) IN p_action -> 'updates' ->> 'outcome') > 0
        ))
        OR (p_action -> 'updates' ? 'due_at' AND CASE
          WHEN jsonb_typeof(p_action -> 'updates' -> 'due_at') = 'string' THEN
@@ -501,8 +503,24 @@ BEGIN
                            THEN (p_action -> 'updates' ->> 'due_at')::timestamptz ELSE due_at END,
              notes = CASE
                WHEN p_action -> 'updates' ? 'outcome' THEN
-                 left(concat_ws(E'\n', nullif(notes, ''),
-                   'Eredmény: ' || (p_action -> 'updates' ->> 'outcome')), 1000)
+                 CASE
+                   WHEN btrim(regexp_replace(
+                     COALESCE(notes, ''),
+                     '(^|' || chr(10) || ')Eredmény: [^' || chr(10) || ']*',
+                     '', 'g'
+                   )) = '' THEN
+                     'Eredmény: ' || (p_action -> 'updates' ->> 'outcome')
+                   ELSE
+                     left(
+                       btrim(regexp_replace(
+                         COALESCE(notes, ''),
+                         '(^|' || chr(10) || ')Eredmény: [^' || chr(10) || ']*',
+                         '', 'g'
+                       )),
+                       greatest(0, 1000 - length('Eredmény: ' || (p_action -> 'updates' ->> 'outcome')) - 1)
+                     )
+                     || chr(10) || 'Eredmény: ' || (p_action -> 'updates' ->> 'outcome')
+                 END
                WHEN p_action -> 'updates' ? 'notes'
                  THEN p_action -> 'updates' ->> 'notes'
                ELSE notes

@@ -6,6 +6,7 @@ DO $catalog_postconditions$
 DECLARE
   object_count integer;
   bad_count integer;
+  bad_names text;
   expected_tables text[] := ARRAY[
     'leads', 'tasks', 'email_drafts', 'settings', 'logs',
     'jarvis_memory', 'jarvis_proactive_state', 'posts', 'audit_chain_state',
@@ -36,14 +37,120 @@ BEGIN
     RAISE EXCEPTION 'RLS is not enabled on every expected public table';
   END IF;
 
-  -- The migration chain should install exactly the documented policy set:
-  -- 5 shared business tables x 2, settings x 2, logs x 2, chain state x 1.
+  -- Global public-schema guardrails. These catch newly introduced tables,
+  -- sequences, or RPCs even when they are not yet in expected_tables.
+  -- The fixture models repository migrations owned by postgres; Supabase's
+  -- platform-managed supabase_admin default ACL is audited separately.
+  SELECT count(*) INTO bad_count
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relkind IN ('r', 'p')
+     AND NOT c.relrowsecurity;
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public tables have RLS disabled', bad_count;
+  END IF;
+
+  SELECT string_agg(format('%I (relkind=%s)', c.relname, c.relkind), ', ' ORDER BY c.relname)
+    INTO bad_names
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     -- Include base/partitioned tables plus views, materialized views,
+     -- and foreign tables exposed in the public API schema.
+     AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+     -- Ignore relations installed as members of extensions (e.g. pgTAP
+     -- diagnostic views); application-created relations remain in scope.
+     AND NOT EXISTS (
+       SELECT 1
+         FROM pg_depend d
+        WHERE d.classid = 'pg_class'::regclass
+          AND d.objid = c.oid
+          AND d.refclassid = 'pg_extension'::regclass
+          AND d.deptype = 'e'
+     )
+     AND (
+       has_table_privilege('anon', c.oid, 'SELECT')
+       OR has_table_privilege('anon', c.oid, 'INSERT')
+       OR has_table_privilege('anon', c.oid, 'UPDATE')
+       OR has_table_privilege('anon', c.oid, 'DELETE')
+     );
+  IF bad_names IS NOT NULL THEN
+    RAISE EXCEPTION 'public relations grant direct privileges to anon: %', bad_names;
+  END IF;
+
+  SELECT count(*) INTO bad_count
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relkind = 'S'
+     AND (
+       has_sequence_privilege('anon', c.oid, 'USAGE')
+       OR has_sequence_privilege('anon', c.oid, 'SELECT')
+       OR has_sequence_privilege('anon', c.oid, 'UPDATE')
+     );
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public sequences grant direct privileges to anon', bad_count;
+  END IF;
+
+  SELECT count(*) INTO bad_count
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.prokind IN ('f', 'p')
+     AND p.prorettype <> 'trigger'::regtype
+     -- Ignore extension-owned helpers (for example pgTAP, installed in
+     -- public by this CI fixture); only application RPCs are API surface.
+     AND NOT EXISTS (
+       SELECT 1
+         FROM pg_depend d
+        WHERE d.classid = 'pg_proc'::regclass
+          AND d.objid = p.oid
+          AND d.refclassid = 'pg_extension'::regclass
+          AND d.deptype = 'e'
+     )
+     AND has_function_privilege('anon', p.oid, 'EXECUTE');
+  IF bad_count <> 0 THEN
+    RAISE EXCEPTION '% public non-trigger functions are executable by anon', bad_count;
+  END IF;
+
+  -- The later RLS optimization splits broad ALL policies into command-
+  -- specific INSERT/UPDATE/DELETE policies. Preserve the baseline minimum
+  -- while asserting the full command-specific policy set below.
   SELECT count(*) INTO object_count
     FROM pg_policies
    WHERE schemaname = 'public'
      AND tablename = ANY(expected_tables);
-  IF object_count <> 15 THEN
-    RAISE EXCEPTION 'expected 15 public RBAC policies, found %', object_count;
+  IF object_count < 15 THEN
+    RAISE EXCEPTION 'expected at least 15 public RBAC policies, found %', object_count;
+  END IF;
+
+  SELECT count(*) INTO object_count
+    FROM pg_policies
+   WHERE schemaname = 'public'
+     AND policyname = ANY(ARRAY[
+       'email_drafts_admin_operator_insert',
+       'email_drafts_admin_operator_update',
+       'email_drafts_admin_operator_delete',
+       'jarvis_memory_admin_operator_insert',
+       'jarvis_memory_admin_operator_update',
+       'jarvis_memory_admin_operator_delete',
+       'leads_admin_operator_insert',
+       'leads_admin_operator_update',
+       'leads_admin_operator_delete',
+       'posts_admin_operator_insert',
+       'posts_admin_operator_update',
+       'posts_admin_operator_delete',
+       'tasks_admin_operator_insert',
+       'tasks_admin_operator_update',
+       'tasks_admin_operator_delete',
+       'settings_role_read',
+       'settings_admin_insert',
+       'settings_admin_update',
+       'settings_admin_delete'
+     ]);
+  IF object_count <> 19 THEN
+    RAISE EXCEPTION 'expected 19 command-specific RLS policies after optimization, found %', object_count;
   END IF;
 
   IF NOT EXISTS (
@@ -232,12 +339,22 @@ BEGIN
     RAISE EXCEPTION 'company identity RPC execution boundary is incorrect';
   END IF;
 
-  -- Approval state is isolated in an unexposed schema. Application roles
-  -- execute only the narrow SECURITY DEFINER RPCs, never table DML.
+  -- The private schema also contains SECURITY INVOKER JWT helpers used by
+  -- optimized RLS policies. Authenticated therefore needs schema USAGE and
+  -- EXECUTE on those two helpers, but must never receive table DML access.
   IF has_schema_privilege('anon', 'private', 'USAGE')
-     OR has_schema_privilege('authenticated', 'private', 'USAGE')
+     OR NOT has_schema_privilege('authenticated', 'private', 'USAGE')
      OR has_schema_privilege('service_role', 'private', 'USAGE') THEN
-    RAISE EXCEPTION 'private approval schema is exposed to an API role';
+    RAISE EXCEPTION 'private schema USAGE grants do not match the RLS-helper boundary';
+  END IF;
+
+  IF has_function_privilege('anon', 'private.current_user_jwt()', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.current_user_jwt()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.current_user_jwt()', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.current_user_id()', 'EXECUTE')
+     OR has_function_privilege('service_role', 'private.current_user_id()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.current_user_id()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'private JWT/UID helper EXECUTE grants are incorrect';
   END IF;
 
   IF has_table_privilege('anon', 'private.task_approvals', 'SELECT')
@@ -403,6 +520,6 @@ BEGIN
     RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
   END IF;
 
-  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15 policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
+  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15+ baseline and 19 command-specific policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;
