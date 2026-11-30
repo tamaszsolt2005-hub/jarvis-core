@@ -141,3 +141,12 @@ A 2026-11-30-i read-only lekérdezés 17 célobjektumot ellenőrzött: 9 táblá
 - A `530fab5` futás standard `test` jobja később `cancelled` lett, miközben a következő main commitok érkeztek; ezért az új live-smoke kód tesztje nem kapott zöld vagy piros végső eredményt ebben a futásban.
 - A `dd5389b` és `4fc696a` javítások után a legfrissebb ellenőrzéskor a main HEAD-hez még nem volt check-run jelentve. A javított pgTAP terv és CI assertion tehát bekerült, de az új CI-eredmény még hiányzik.
 - A `backup-restore-integration` és `company-research-postgres-integration` a korábbi `530fab5` futásban SUCCESS; az `Analyze Python` és `pip-audit` szintén SUCCESS. Ez nem teszi a teljes futást zölddé, mert a `test` job cancelled.
+
+
+### 6.7 Supabase Security Advisor – friss ellenőrzés
+
+- A 2026-11-30-i Security Advisor továbbra is 8 `authenticated_security_definer_function_executable` figyelmeztetést jelez: worker control, lead-email eligibility/contact/event, CRM lifecycle, lead review és recipient suppression RPC-k.
+- A figyelmeztetés azt jelenti, hogy az `authenticated` szerep elérheti ezeket a SECURITY DEFINER függvényeket; önmagában nem bizonyít kihasználható hibát. A repó izolált SQL tesztjei a reader tiltást, az operator/admin engedélyezést és a `user_metadata.role` spoof elutasítását ellenőrzik.
+- A figyelmeztetéseket nem szabad vakon megszüntetni az EXECUTE jogok visszavonásával: a dashboard legitim műveletei is ezeket az RPC-ket használják. A teljes Auth/JWT live smoke szükséges a valós PostgREST viselkedés igazolásához.
+- Advisor leírás és lehetséges remediation: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+
