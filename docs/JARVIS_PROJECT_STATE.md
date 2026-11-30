@@ -997,3 +997,13 @@ A felhasználói döntés szerint a JARVIS-t egyelőre kizárólag egyetlen admi
 - Ez kizárólag státuszszöveg pontosítás; nincs új adatfelviteli vezérlő, DB hozzáférés vagy jogosultságváltozás.
 - A Customer Validation SQL migration/RLS/RPC/pgTAP továbbra is nyitott. Production DB nem módosult.
 - A friss CI a módosított HEAD-re még futtatandó/ellenőrizendő.
+
+## 44. 2026-11-30 – JARVIS-P1-007-CRM-OWNER-FOLLOWUP-001: Task owner és CRM follow-up tervezés
+- A PR #43 feature branch LEAD_CUSTOMER_LIFECYCLE.md dokumentumában rögzítettük a Task-felelős és CRM follow-up összekötésének célmodelljét, tranzakciós működését, jogosultsági elveit, tesztmátrixát és végrehajtási kapuit.
+- Meglévő állapot: CRM owner és owner_assigned audit esemény létezik; Task owner nincs a Feladatközpont lekérdezésében; CRM next_action_due és Task due_at nincs atomikusan összekötve; follow-up teljesítés/visszavonás külön eseményként nincs megvalósítva.
+- A terv megőrzi a külön emberi CRM stage döntést és az outbound e-mail hard-disabled korlátot.
+- A Customer Validation single-admin döntés nem terjed ki automatikusan a CRM/Task meglévő admin/operator RBAC modelljére.
+- Supabase projekt kiutreccucbegskxowek, aktív PostgreSQL 17; branch lista üres. GitHub-only környezetben repo CLI/checkout nem érhető el.
+- Ez dokumentációs terv: SQL migration, pgTAP, alkalmazáskód vagy adatbázis nem változott. Production DB nem érintett.
+- PR #43 OPEN/DRAFT, nem merge-ölt; a védett PR-ek merge-tilalma változatlan.
+- A 643897411de09272c374a04e13dccebef803243a HEAD-en dependency audit és CodeQL SUCCESS; JARVIS CI teszt job az ellenőrzéskor még futott, a két PostgreSQL integrációs job SUCCESS.
