@@ -2,7 +2,7 @@ name: JARVIS CodeQL security analysis
 
 on:
   push:
-    branches: ["main", "docs/pre-feature-readiness-gates", "feature/opportunity-center-readonly", "audit/p0-007-auth-matrix-clean-bootstrap", "fix/p0-001-p0-004-release-gates", "fix/opportunity-discovery-e2e-gates"]
+    branches: ["main", "docs/pre-feature-readiness-gates", "feature/opportunity-center-readonly", "audit/p0-007-auth-matrix-clean-bootstrap", "fix/p0-001-p0-004-release-gates", "fix/opportunity-discovery-e2e-gates", "feat/opportunity-customer-validation-v2"]
   pull_request:
     branches: ["main"]
   schedule:
