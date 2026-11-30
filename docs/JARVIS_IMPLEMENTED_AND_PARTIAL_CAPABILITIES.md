@@ -339,3 +339,12 @@ Minden modul külön azonosítót kap; előbb forráskód- és séma-audit, majd
 - Külön kezeli a nyilvános forrásbizonyítékot és a first-party ügyfélinterjú / kereskedelmi bizonyítékot.
 - Meghatározza az interjúk rögzítési minimumát, a W0–W5 fizetési hajlandóság létrát, a pilot elfogadási kaput, az előre rögzítendő validációs küszöböket és az adatminimalizálási elveket.
 - **Állapot:** dokumentált módszertan; nincs még validation adatmodell, dashboard tab, ügyféladat vagy valós pilot. Ezek külön fejlesztési és felhasználói tevékenységet igényelnek.
+
+
+## 12. Opportunity ügyfélvalidáció – részleges implementáció
+
+- Elkészült `opportunity_customer_validation.py`: interjú-, W0–W5 kereskedelmi jel- és pilot gate domain validáció.
+- Elkészült 11 célzott pytest a dátum, kötelező probléma-bizonyíték, recording consent, WTP bizonyíték, currency/amount és pilot KPI/approval feltételekre.
+- Opportunity Center új „Ügyfélvalidáció” tabja a tervezett táblákat olvassa és hiányzó schema esetén read-only, egyértelmű státuszt mutat.
+- `docs/OPPORTUNITY_CUSTOMER_VALIDATION_SCHEMA.md` rögzíti az öt táblás adatmodellt, az RLS/RPC szerepkörmátrixot és a pgTAP követelményeket.
+- **Nem kész:** SQL migration, RLS, RPC, append-only DB eventek, admin/operator adatfelvitel és PostgreSQL E2E. A Supabase CLI `migration new` parancs nem volt elérhető a GitHub-only környezetben, ezért SQL migrációt nem improvizáltunk. Production DB nem változott.
