@@ -52,7 +52,10 @@ def _is_overdue(state: dict[str, Any], *, today: date | None = None) -> bool:
         elif isinstance(due_value, date):
             due = due_value
         else:
-            due = date.fromisoformat(str(due_value)[:10])
+            raw_due = str(due_value).strip()
+            if len(raw_due) != 10 or raw_due[4:5] != "-" or raw_due[7:8] != "-":
+                return False
+            due = date.fromisoformat(raw_due)
     except (TypeError, ValueError):
         return False
     reference_day = today or datetime.now(ZoneInfo("Europe/Budapest")).date()
