@@ -294,3 +294,28 @@ A 320px-es topbar eltérés külön, elfogadott vizuális backlogként marad. A 
 - A CRM stage és interakció külön emberi lépés maradt. A task UUID jelenleg az interakció summary szövegében kapcsolja össze a task- és CRM-előzményt; külön CRM `task_id` FK még nincs.
 - A `e26a3dc` HEAD-hez tartozó backup/restore és Company Research PostgreSQL integráció SUCCESS, CodeQL és dependency audit SUCCESS. A Python/AppTest/Playwright teljes test job ekkor még folyamatban volt; a coverage/overall CI státusz nem lett előre PASS-nak minősítve.
 - Nem igazolt: production UI smoke, élő felhasználói üzleti E2E, strukturált task↔CRM FK, automatikus CRM stage advancement. Outbound email és scheduler továbbra is tiltott.
+
+
+## 9. 2026-11-30 – Lead → Task → CRM → Outcome: friss CI és következő végrehajtási terv
+
+**Aktuális dokumentációs HEAD:** `8effc0e10a48ad4ee7644c4954c5c82c8b5d0fcb`.  
+**PR #39:** OPEN/DRAFT, nem merge-ölt. A #38/#39 merge továbbra sem része a munkának.
+
+### 9.1 Friss ellenőrzési eredmény
+- A Lead → Task → CRM → Outcome adatbázis-integrációs E2E SQL teszt bekerült a CI migration/backup-restore láncába.
+- Outcome-megőrzési hiba javítva: a legutolsó `Eredmény:` sor marad, near-limit notes mellett sem vágódik le, több soros outcome elutasított.
+- A legfrissebb HEAD-en a backup/restore + 41 fájlos migration replay és a Company Research PostgreSQL integration SUCCESS.
+- CodeQL és dependency audit SUCCESS.
+- Coverage **83.30%**, az előírt 82% fölött.
+- A JARVIS CI összességében FAIL, mert a korábban elfogadott 320px topbar/header assertion Chromium/Firefox/WebKit alatt megbukik; 1371 teszt PASS, 3 FAIL, 3 SKIP. Ez a vizuális eltérés parkolópályán marad, nem része a következő funkcionális modulnak.
+- CI screenshot artifact: 15 kép; ez nem production UI smoke.
+
+### 9.2 Következő fejlesztési sorrend
+1. **Opportunity Discovery belső E2E:** pain/evidence → cross-company pattern → SaaS candidate → evaluator preview → emberi review/approval → append-only assessment. Izolált PostgreSQL fixture, legalább két cég, idempotencia, deduplikáció, reader/operator/admin és user_metadata spoof negatív tesztek. Provider mockolt, nincs élő Gemini-hívás.
+2. **Lead/Task/CRM owner és follow-up:** előbb owner/Auth adatmodell audit; majd jogosultság, aktív/ismeretlen user, due date, lejárt follow-up és következő belső task tesztek. CRM stage nem változik automatikusan.
+3. **Inbound email → CRM offline E2E:** fake IMAP/UIDVALIDITY fixture, checkpoint/retry/idempotencia, duplicate message, unknown sender, opt-out és audit failure reconciliation. Monitor opt-in marad, outbound email nincs.
+4. **Provider budget/hibakezelés:** mockolt timeout, 429/503, retry cap, usage és actual-cost reconciliation, reservation/budget fail-closed teszt. Belső becslés nem bizonyít provider oldali hard capet.
+5. **Később, külön jóváhagyással:** élő provider smoke, scheduler, host, production DB migration, deploy/rollback és production UI smoke.
+
+### 9.3 Végrehajtási és biztonsági kapuk
+Minden modul külön azonosítót kap; előbb forráskód- és séma-audit, majd negatív jogosultsági/idempotencia tesztmátrix, izolált CI fixture, teljes CI/security/coverage ellenőrzés, végül dokumentációs frissítés. Helyi tesztfuttatás nincs. Nincs fizetős staging, production adatírás, scheduler/worker indítás, outbound e-mail vagy PR merge. A production/release állapot NO-GO.
