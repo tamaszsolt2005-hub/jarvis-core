@@ -34,9 +34,11 @@ DECLARE
   v_create_op uuid := '73000000-0000-4000-8000-000000000013';
   v_outcome_op uuid := '73000000-0000-4000-8000-000000000014';
   v_close_op uuid := '73000000-0000-4000-8000-000000000015';
+  v_revision_op uuid := '73000000-0000-4000-8000-000000000016';
   v_create_hash text := encode(extensions.digest('jarvis:lead-task-crm-e2e:create', 'sha256'), 'hex');
   v_outcome_hash text := encode(extensions.digest('jarvis:lead-task-crm-e2e:outcome', 'sha256'), 'hex');
   v_close_hash text := encode(extensions.digest('jarvis:lead-task-crm-e2e:close', 'sha256'), 'hex');
+  v_revision_hash text := encode(extensions.digest('jarvis:lead-task-crm-e2e:revision', 'sha256'), 'hex');
   v_action jsonb;
   v_created jsonb;
   v_outcome jsonb;
@@ -69,7 +71,7 @@ BEGIN
     'operation_id', v_outcome_op,
     'id', v_task_id,
     'updates', jsonb_build_object(
-      'outcome', 'pozitív: a vevő validálta az igényt és pilot egyeztetést kért'
+      'outcome', 'negatív: az első értékelés még nem volt meggyőző'
     )
   );
   IF NOT public.issue_pending_approval(v_outcome_hash, v_principal, v_action, 300) THEN
@@ -80,6 +82,26 @@ BEGIN
   );
   IF v_outcome ->> 'status' IS DISTINCT FROM 'success' THEN
     RAISE EXCEPTION 'Task outcome update failed: %', v_outcome;
+  END IF;
+
+  -- A későbbi, szintén jóváhagyott eredmény lecseréli az előző sort,
+  -- nem duplikálja és nem hagyja elöl a régi besorolást.
+  v_action := jsonb_build_object(
+    'type', 'update',
+    'operation_id', v_revision_op,
+    'id', v_task_id,
+    'updates', jsonb_build_object(
+      'outcome', 'pozitív: a vevő validálta az igényt és pilot egyeztetést kért'
+    )
+  );
+  IF NOT public.issue_pending_approval(v_revision_hash, v_principal, v_action, 300) THEN
+    RAISE EXCEPTION 'Could not issue the revised task outcome approval';
+  END IF;
+  v_outcome := public.execute_approved_task_action(
+    v_revision_hash, v_principal, v_revision_op, v_action
+  );
+  IF v_outcome ->> 'status' IS DISTINCT FROM 'success' THEN
+    RAISE EXCEPTION 'Revised task outcome update failed: %', v_outcome;
   END IF;
 
   v_action := jsonb_build_object(
@@ -148,6 +170,7 @@ BEGIN
       AND completed_at IS NOT NULL
       AND notes LIKE '%[JARVIS_STAGE:outcome_measurement]%'
       AND notes LIKE '%Eredmény: pozitív: a vevő validálta az igényt és pilot egyeztetést kért%'
+      AND notes NOT LIKE '%Eredmény: negatív:%'
   ) THEN
     RAISE EXCEPTION 'Completed task or structured workflow outcome is missing: %', v_notes;
   END IF;
@@ -166,6 +189,10 @@ BEGIN
     RAISE EXCEPTION 'CRM stage and interaction events were not both recorded';
   END IF;
 
+  IF length(v_notes) - length(replace(v_notes, 'Eredmény: ', '')) <> length('Eredmény: ') THEN
+    RAISE EXCEPTION 'Task notes contain duplicate outcome markers: %', v_notes;
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM public.lead_customer_lifecycle_events
     WHERE lead_id = '73000000-0000-4000-8000-000000000011'
@@ -180,9 +207,10 @@ BEGIN
       WHERE operation_id IN (
         '73000000-0000-4000-8000-000000000013'::uuid,
         '73000000-0000-4000-8000-000000000014'::uuid,
-        '73000000-0000-4000-8000-000000000015'::uuid
+        '73000000-0000-4000-8000-000000000015'::uuid,
+        '73000000-0000-4000-8000-000000000016'::uuid
       )
-      AND status IN ('pending','success')) <> 6 THEN
+      AND status IN ('pending','success')) <> 8 THEN
     RAISE EXCEPTION 'Task create/outcome/close audit trail is incomplete';
   END IF;
 END;
