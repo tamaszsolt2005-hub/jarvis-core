@@ -3437,7 +3437,7 @@ if st.session_state.chat:
             with st.chat_message(role):
                 st.markdown(message)
 
-prompt = st.chat_input("Kérdezd a JARVIS-t a cégekről, a kutatásokról vagy a következő üzleti lépésről...")
+prompt = st.chat_input("Írj üzenetet a JARVIS-nak...")
 if prompt:
     st.session_state.chat.append(("user", prompt))
     with st.chat_message("user"):
