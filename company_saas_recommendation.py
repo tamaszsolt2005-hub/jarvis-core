@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 RECOMMENDATION_VERSION = "1.0"
 MAX_CANDIDATES = 500
-PROMPT_CANDIDATES = 30
+PROMPT_CANDIDATES = 12
 MAX_EVIDENCE_PER_OPTION = 12
 VALID_WTP = {"unverified", "weak", "moderate", "strong", "paid"}
 VALID_OUTCOMES = {"positive", "mixed", "negative", "unknown"}
@@ -227,7 +227,7 @@ def build_company_saas_recommendation_prompt(
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
-    for pain in pains[:40]:
+    for pain in pains[:12]:
         if isinstance(pain, dict):
             clean_pains.append({
                 "id": _text(pain.get("id"), 80),
@@ -235,7 +235,7 @@ def build_company_saas_recommendation_prompt(
                 "category": _text(pain.get("category"), 80),
                 "confidence": pain.get("confidence"),
                 "status": _text(pain.get("status"), 40),
-                "evidence": _evidence_items(pain.get("evidence")),
+                "evidence": [{**proof, "excerpt": proof["excerpt"][:350]} for proof in _evidence_items(pain.get("evidence"), limit=2)],
             })
     facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
     payload = {
@@ -248,15 +248,25 @@ def build_company_saas_recommendation_prompt(
         },
         "company_facts": [
             {
-                "fact": _text(item.get("fact"), 500),
+                "fact": _text(item.get("fact"), 250),
                 "category": _text(item.get("category"), 80),
                 "source_url": _public_url(item.get("source_url")),
             }
-            for item in facts[:30] if isinstance(item, dict)
+            for item in facts[:12] if isinstance(item, dict)
         ],
         "pain_hypotheses": clean_pains,
-        "available_saas_universe": saas_universe[:PROMPT_CANDIDATES],
-        "similar_company_memory": similar_company_memory[:12],
+        "available_saas_universe": [
+            {
+                "candidate_id": item.get("candidate_id"),
+                "name": _text(item.get("name"), 120),
+                "summary": _text(item.get("summary"), 300),
+                "origin": _text(item.get("origin"), 40),
+                "status": _text(item.get("status"), 30),
+                "pattern_title": _text(item.get("pattern_title"), 120),
+            }
+            for item in saas_universe[:PROMPT_CANDIDATES]
+        ],
+        "similar_company_memory": similar_company_memory[:8],
     }
     return (
         "You are JARVIS Company-Specific SaaS Recommendation Engine. Compare ALL supplied SaaS "
