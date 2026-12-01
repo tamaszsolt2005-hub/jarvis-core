@@ -29,8 +29,8 @@ TABLE_COLUMNS = {
     "intelligence_relationships": "source_entity_id,target_entity_id,relationship_type,created_at",
     "lead_customer_lifecycle": "lead_id,stage,updated_at",
     "lead_customer_lifecycle_events": "id,lead_id,event_type,from_stage,to_stage,created_at",
-    "saas_opportunities": "id,title,status,scoring_status,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,weighted_score,created_at,updated_at",
-    "opportunity_assessments": "id,opportunity_id,market_pattern_id,decision,created_at",
+    "saas_opportunities": "id,market_pattern_id,name,status,scoring_status,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,weighted_score,created_at,updated_at",
+    "opportunity_assessments": "id,opportunity_id,market_pattern_id,approval_status,created_at",
 }
 
 VALID_LIFECYCLE_TRANSITIONS = {
@@ -186,6 +186,28 @@ def analyze_data_quality(
                 "Árva opportunity-bizonyíték", "A bizonyíték nem létező problémahipotézishez kapcsolódik.",
                 "intelligence_evidence", row.get("evidence_id", "")))
 
+    for row in tables.get("saas_opportunities", []):
+        pattern_id = str(row.get("market_pattern_id") or "")
+        if pattern_id and pattern_id not in pattern_ids:
+            findings.append(_finding("orphan_saas_pattern", "critical", "relationships",
+                "Árva SaaS-lehetőség", "A SaaS-lehetőség nem létező piaci mintázatra hivatkozik.",
+                "saas_opportunity", row.get("id", "")))
+        if row.get("status") not in {"draft", "under_review", "shortlisted", "rejected"}:
+            findings.append(_finding("invalid_saas_status", "high", "statuses",
+                "Ismeretlen SaaS-státusz", "A SaaS-lehetőség státusza kívül esik az engedélyezett állapotokon.",
+                "saas_opportunity", row.get("id", "")))
+
+    opportunity_ids = {str(row.get("id")) for row in tables.get("saas_opportunities", []) if row.get("id")}
+    for row in tables.get("opportunity_assessments", []):
+        if str(row.get("opportunity_id") or "") not in opportunity_ids:
+            findings.append(_finding("orphan_opportunity_assessment", "critical", "relationships",
+                "Árva Opportunity-értékelés", "Az értékelés nem létező SaaS-lehetőséghez hivatkozik.",
+                "opportunity_assessment", row.get("id", "")))
+        if str(row.get("market_pattern_id") or "") not in pattern_ids:
+            findings.append(_finding("orphan_assessment_pattern", "critical", "relationships",
+                "Árva értékelési mintázat", "Az értékelés nem létező piaci mintázatra hivatkozik.",
+                "opportunity_assessment", row.get("id", "")))
+
     for row in tables.get("intelligence_relationships", []):
         source_id = str(row.get("source_entity_id") or "")
         target_id = str(row.get("target_entity_id") or "")
@@ -213,6 +235,11 @@ def analyze_data_quality(
                     "Érvénytelen CRM státuszátmenet", "A naplózott státuszváltás nem engedélyezett átmenet.",
                     "lead_customer_lifecycle_events", event.get("id", "")))
     current_lifecycle = {str(row.get("lead_id")): row for row in tables.get("lead_customer_lifecycle", [])}
+    for lead_id, lifecycle in current_lifecycle.items():
+        if lifecycle.get("stage") not in VALID_LIFECYCLE_TRANSITIONS:
+            findings.append(_finding("invalid_current_lifecycle_stage", "high", "statuses",
+                "Ismeretlen aktuális CRM-státusz", "A CRM rekord státusza kívül esik az engedélyezett állapotokon.",
+                "lead_customer_lifecycle", lead_id))
     for lead_id, events in events_by_lead.items():
         ordered = sorted(events, key=lambda item: _parse_time(item.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc))
         if ordered and lead_id in current_lifecycle:
