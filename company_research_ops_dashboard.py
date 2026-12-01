@@ -118,7 +118,7 @@ def set_worker_paused(db: Any, *, paused: bool, note: str) -> dict[str, Any]:
 
 
 def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
-    render_workspace_eyebrow("SYSTEM OPERATIONS / RESEARCH WORKERS")
+    render_workspace_eyebrow("SYSTEM OPERATIONS / RESEARCH WORKERS", st)
     st.title("Kutatási műveletek")
     st.caption("A cégkutatási worker állapota, feladatai és napi költségkerete.")
     if not auth_enabled or role not in {"admin", "operator", "reader"}:
