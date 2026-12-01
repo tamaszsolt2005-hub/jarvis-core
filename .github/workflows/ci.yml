@@ -249,12 +249,6 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: 3.4.0
-      - name: Generate forward migration filename with Supabase CLI
-        shell: bash
-        run: |
-          set -euo pipefail
-          supabase migration new fix_worker_control_auth_and_market_pattern_index
-          find supabase/migrations -maxdepth 1 -type f -name "*_fix_worker_control_auth_and_market_pattern_index.sql" -print
       - name: Validate 20261117 migration drift and legacy data preservation
         shell: bash
         run: |
@@ -853,6 +847,7 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205134_index_company_research_jobs_lead_id.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205410_make_backend_only_rls_denials_explicit.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201000524_fix_worker_control_auth_and_market_pattern_index.sql
           # RLS optimization rebuilds command-specific policies, including lead INSERT/DELETE.
           # Reapply the final lead lockdown after all policy-rebuilding migrations.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
