@@ -803,6 +803,7 @@ def render_lead_review_page(
                                         "pain_summary": saved.get("company_problem_summary", ""),
                                         "recommended_saas": winner.get("name", ""),
                                         "decision": review.get("decision") or prior.get("status", "provisional"),
+                                        "is_rejected": review.get("decision") == "rejected",
                                         "observed_outcome": "unknown",
                                         "company_lifecycle_stage": lifecycle_by_lead.get(str(prior.get("lead_id")), "unknown"),
                                         "price_signal": review.get("pricing_signal") or "unverified",
