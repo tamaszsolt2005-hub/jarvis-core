@@ -1,0 +1,349 @@
+"""Company-specific SaaS recommendation engine.
+
+Combines the complete internal SaaS opportunity catalogue, current company pain/evidence,
+and anonymized outcomes from similar prior companies. It deliberately distinguishes
+public-market evidence, internal precedent, and actual willingness-to-pay signals.
+No provider or database I/O is performed in this module.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any
+from urllib.parse import urlparse
+
+RECOMMENDATION_VERSION = "1.0"
+MAX_CANDIDATES = 40
+MAX_EVIDENCE_PER_OPTION = 12
+VALID_WTP = {"unverified", "weak", "moderate", "strong", "paid"}
+VALID_OUTCOMES = {"positive", "mixed", "negative", "unknown"}
+SCORE_WEIGHTS = {
+    "problem_fit": 0.25,
+    "business_value": 0.20,
+    "urgency": 0.10,
+    "willingness_to_pay": 0.15,
+    "feasibility": 0.15,
+    "implementation_fit": 0.05,
+    "risk": 0.10,
+}
+
+
+def _text(value: Any, limit: int = 1200) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
+
+
+def _public_url(value: Any) -> str | None:
+    raw = _text(value, 2048)
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").casefold()
+        if parsed.scheme not in {"http", "https"} or not host:
+            return None
+        if parsed.username or parsed.password or host == "localhost" or host.endswith((".local", ".internal")):
+            return None
+        return raw
+    except ValueError:
+        return None
+
+
+def _evidence_items(raw: Any, *, limit: int = MAX_EVIDENCE_PER_OPTION) -> list[dict[str, str]]:
+    if not isinstance(raw, list):
+        return []
+    result, seen = [], set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        url = _public_url(item.get("source_url"))
+        excerpt = _text(item.get("excerpt") or item.get("claim"), 1000)
+        if not url or len(excerpt) < 12:
+            continue
+        key = (url, excerpt)
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append({
+            "source_url": url,
+            "excerpt": excerpt,
+            "evidence_type": _text(item.get("evidence_type") or "supporting", 30),
+            "observed_at": _text(item.get("observed_at") or "undated", 80),
+            "source_kind": _text(item.get("source_kind") or "company_research", 60),
+        })
+        if len(result) >= limit:
+            break
+    return result
+
+
+def _tokens(value: Any) -> set[str]:
+    return {
+        token for token in re.findall(r"[a-z0-9áéíóöőúüű]{3,}", _text(value, 4000).casefold())
+        if token not in {"the", "and", "for", "with", "from", "that", "this", "egy", "hogy", "van", "ami"}
+    }
+
+
+def _similarity(left: str, right: str) -> float:
+    a, b = _tokens(left), _tokens(right)
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+def collect_saas_universe(
+    *,
+    saas_opportunities: list[dict[str, Any]],
+    market_patterns: list[dict[str, Any]] | None = None,
+    external_catalog: list[dict[str, Any]] | None = None,
+    limit: int = MAX_CANDIDATES,
+) -> list[dict[str, Any]]:
+    """Collect every stored opportunity plus supplied external/catalog candidates.
+
+    No status filter is applied: draft, under-review, shortlisted and rejected records
+    remain visible to the engine as historical candidates, with their status preserved.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValueError("limit must be between 1 and 500")
+    patterns = {str(p.get("id")): p for p in (market_patterns or []) if isinstance(p, dict) and p.get("id")}
+    rows: dict[str, dict[str, Any]] = {}
+    for index, raw in enumerate(saas_opportunities or []):
+        if not isinstance(raw, dict):
+            continue
+        pattern = patterns.get(str(raw.get("market_pattern_id")), {})
+        name = _text(raw.get("name") or raw.get("title"), 240)
+        summary = _text(raw.get("summary") or raw.get("description"), 1600)
+        if not name or not summary:
+            continue
+        key = str(raw.get("id") or hashlib.sha256((name + summary).encode()).hexdigest()[:20])
+        rows[key] = {
+            "candidate_id": key, "name": name, "summary": summary,
+            "origin": "internal_opportunity", "status": _text(raw.get("status") or "unknown", 40),
+            "market_pattern_id": _text(raw.get("market_pattern_id"), 80),
+            "pattern_title": _text(pattern.get("title"), 240),
+            "pattern_description": _text(pattern.get("description"), 1200),
+            "source_evidence": _evidence_items(raw.get("evidence") or raw.get("score_evidence")),
+        }
+    for index, raw in enumerate(external_catalog or []):
+        if not isinstance(raw, dict):
+            continue
+        name, summary = _text(raw.get("name"), 240), _text(raw.get("summary") or raw.get("description"), 1600)
+        if not name or not summary:
+            continue
+        key = _text(raw.get("candidate_id") or raw.get("id") or f"external-{index}", 100)
+        rows.setdefault(key, {
+            "candidate_id": key, "name": name, "summary": summary,
+            "origin": _text(raw.get("origin") or "external_market_catalog", 60),
+            "status": _text(raw.get("status") or "discovered", 40),
+            "market_pattern_id": "", "pattern_title": "", "pattern_description": "",
+            "source_evidence": _evidence_items(raw.get("source_evidence") or raw.get("evidence")),
+        })
+    return sorted(rows.values(), key=lambda item: (item["origin"], item["name"].casefold()))[:limit]
+
+
+def find_similar_company_precedents(
+    *,
+    current_company: dict[str, Any],
+    current_pains: list[dict[str, Any]],
+    prior_cases: list[dict[str, Any]],
+    minimum_similarity: float = 0.12,
+    limit: int = 12,
+) -> list[dict[str, Any]]:
+    """Retrieve relevant prior company decisions as anonymized JARVIS business memory."""
+    company_text = " ".join([
+        _text(current_company.get("industry"), 200),
+        _text(current_company.get("company_size"), 100),
+        _text(current_company.get("business_model"), 200),
+        " ".join(_text(p.get("statement"), 500) for p in current_pains if isinstance(p, dict)),
+    ])
+    matches = []
+    for case in prior_cases or []:
+        if not isinstance(case, dict):
+            continue
+        if case.get("is_rejected") or case.get("privacy_excluded"):
+            continue
+        prior_text = " ".join([
+            _text(case.get("industry"), 200),
+            _text(case.get("company_size"), 100),
+            _text(case.get("business_model"), 200),
+            _text(case.get("pain_summary"), 1000),
+        ])
+        similarity = _similarity(company_text, prior_text)
+        if similarity < minimum_similarity:
+            continue
+        matches.append({
+            "case_id": _text(case.get("case_id") or case.get("id"), 80),
+            "similarity": round(similarity, 4),
+            "industry": _text(case.get("industry"), 120),
+            "pain_summary": _text(case.get("pain_summary"), 500),
+            "recommended_saas": _text(case.get("recommended_saas"), 240),
+            "decision": _text(case.get("decision") or "unknown", 40),
+            "observed_outcome": _text(case.get("observed_outcome") or "unknown", 40),
+            "evidence_strength": _text(case.get("evidence_strength") or "unknown", 40),
+            "price_signal": _text(case.get("price_signal") or "unverified", 40),
+        })
+    return sorted(matches, key=lambda item: (-item["similarity"], item["case_id"]))[:limit]
+
+
+def build_company_saas_recommendation_prompt(
+    *,
+    company: dict[str, Any],
+    dossier: dict[str, Any],
+    pains: list[dict[str, Any]],
+    saas_universe: list[dict[str, Any]],
+    similar_company_memory: list[dict[str, Any]],
+) -> str:
+    """Build a bounded prompt that exposes all retrieved options and evidence."""
+    clean_pains = []
+    for pain in pains[:40]:
+        if isinstance(pain, dict):
+            clean_pains.append({
+                "id": _text(pain.get("id"), 80),
+                "statement": _text(pain.get("statement"), 800),
+                "category": _text(pain.get("category"), 80),
+                "confidence": pain.get("confidence"),
+                "status": _text(pain.get("status"), 40),
+                "evidence": _evidence_items(pain.get("evidence")),
+            })
+    facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
+    payload = {
+        "company": {
+            "name": _text(company.get("company_name") or company.get("name"), 240),
+            "website": _public_url(company.get("website")),
+            "industry": _text(company.get("industry"), 200),
+            "size": _text(company.get("company_size"), 100),
+            "business_model": _text(company.get("business_model"), 200),
+        },
+        "company_facts": [
+            {
+                "fact": _text(item.get("fact"), 500),
+                "category": _text(item.get("category"), 80),
+                "source_url": _public_url(item.get("source_url")),
+            }
+            for item in facts[:30] if isinstance(item, dict)
+        ],
+        "pain_hypotheses": clean_pains,
+        "available_saas_universe": saas_universe[:MAX_CANDIDATES],
+        "similar_company_memory": similar_company_memory[:12],
+    }
+    return (
+        "You are JARVIS Company-Specific SaaS Recommendation Engine. Compare ALL supplied SaaS "
+        "candidates and discover additional existing commercial SaaS products where relevant. "
+        "Do not assume the best answer must be a new product: an existing vendor, a combination "
+        "of tools, a custom integration, or no purchase may be best. Never claim access to every "
+        "SaaS product in existence; use supplied catalogue plus verifiable public-market evidence. "
+        "Use prior company memory only as precedent, not proof this company will buy. "
+        "Return ONLY valid JSON with schema: {version, company_problem_summary, alternatives:["
+        "{id,name,kind,provider,website,problem_fit,business_value,urgency,willingness_to_pay,"
+        "feasibility,implementation_fit,risk,price_signal,expected_roi,why_fit,why_not,features,"
+        "evidence:[{source_url,excerpt,evidence_type}],counter_evidence:[{source_url,excerpt}],"
+        "similar_company_precedents:[case_id],confidence,unknowns}], winner_id, winner_rationale,"
+        "purchase_hypothesis, validation_plan, no_recommendation_reason}. "
+        "kind must be existing_saas, internal_candidate, custom_build, or no_change. Scores are "
+        "0..100. willingness_to_pay is a hypothesis unless supported by explicit customer pricing "
+        "or transaction evidence. Use price_signal unverified/weak/moderate/strong/paid. Public "
+        "pricing is not proof this company will pay. No made-up source URLs, prices, customers, "
+        "or commercial outcomes. Every factual claim needs evidence; identify missing evidence. "
+        "If evidence is insufficient, set winner_id null and explain why. "
+        "Return 3-8 materially different alternatives when evidence allows. "
+        "The most important requirement is to optimize for this company's evidenced needs, not "
+        "for JARVIS cross-company product reusability.\n\nINPUT_JSON:\n"
+        + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+    )
+
+
+def validate_company_saas_recommendation(
+    raw: dict[str, Any],
+    *,
+    company_pains: list[dict[str, Any]],
+    allowed_precedent_ids: set[str] | None = None,
+) -> dict[str, Any]:
+    """Validate model output and compute a comparable score without inventing WTP."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("alternatives"), list):
+        raise ValueError("recommendation must contain an alternatives list")
+    pains_by_id = {
+        _text(p.get("id"), 80): _evidence_items(p.get("evidence"), limit=30)
+        for p in company_pains if isinstance(p, dict) and p.get("id")
+    }
+    alternatives, seen = [], set()
+    for item in raw["alternatives"][:20]:
+        if not isinstance(item, dict):
+            continue
+        name = _text(item.get("name"), 240)
+        option_id = _text(item.get("id") or name, 100)
+        if not name or option_id in seen:
+            continue
+        seen.add(option_id)
+        evidence = _evidence_items(item.get("evidence"))
+        counter = _evidence_items(item.get("counter_evidence"))
+        scores = {}
+        for dimension in SCORE_WEIGHTS:
+            value = item.get(dimension)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
+                scores[dimension] = None
+            else:
+                scores[dimension] = float(value)
+        price_signal = _text(item.get("price_signal") or "unverified", 30)
+        if price_signal not in VALID_WTP:
+            price_signal = "unverified"
+        # WTP score is never inferred from generic market size or public pricing.
+        if price_signal in {"unverified", "weak"}:
+            scores["willingness_to_pay"] = None
+        usable = [key for key, value in scores.items() if value is not None]
+        available_weight = sum(SCORE_WEIGHTS[key] for key in usable)
+        score = None
+        if available_weight >= 0.70 and usable:
+            weighted = sum(
+                (100 - value if key == "risk" else value) * SCORE_WEIGHTS[key]
+                for key, value in scores.items() if value is not None
+            )
+            score = round(weighted / available_weight, 2)
+        precedent_ids = [
+            _text(value, 80) for value in (item.get("similar_company_precedents") or [])
+            if _text(value, 80) and (
+                allowed_precedent_ids is None or _text(value, 80) in allowed_precedent_ids
+            )
+        ][:12]
+        alternatives.append({
+            "id": option_id,
+            "name": name,
+            "kind": _text(item.get("kind") or "existing_saas", 40),
+            "provider": _text(item.get("provider"), 160),
+            "website": _public_url(item.get("website")),
+            "scores": scores,
+            "weighted_score": score,
+            "price_signal": price_signal,
+            "expected_roi": _text(item.get("expected_roi"), 500),
+            "why_fit": _text(item.get("why_fit"), 1200),
+            "why_not": _text(item.get("why_not"), 1200),
+            "features": [_text(v, 200) for v in item.get("features", [])[:8] if _text(v, 200)]
+                if isinstance(item.get("features"), list) else [],
+            "evidence": evidence,
+            "counter_evidence": counter,
+            "similar_company_precedents": precedent_ids,
+            "confidence": min(1.0, max(0.0, float(item.get("confidence", 0))))
+                if isinstance(item.get("confidence"), (int, float)) and not isinstance(item.get("confidence"), bool) else 0.0,
+            "unknowns": [_text(v, 300) for v in item.get("unknowns", [])[:8] if _text(v, 300)]
+                if isinstance(item.get("unknowns"), list) else [],
+        })
+    alternatives.sort(key=lambda item: (
+        item["weighted_score"] is None,
+        -(item["weighted_score"] or 0),
+        item["name"].casefold(),
+    ))
+    winner_id = _text(raw.get("winner_id"), 100) or None
+    winner = next((item for item in alternatives if item["id"] == winner_id), None)
+    if winner is None or winner["weighted_score"] is None or not winner["evidence"]:
+        winner_id = None
+    return {
+        "version": RECOMMENDATION_VERSION,
+        "company_problem_summary": _text(raw.get("company_problem_summary"), 2000),
+        "alternatives": alternatives,
+        "winner_id": winner_id,
+        "winner_rationale": _text(raw.get("winner_rationale"), 2000) if winner_id else "",
+        "purchase_hypothesis": _text(raw.get("purchase_hypothesis"), 1200),
+        "validation_plan": [_text(v, 500) for v in raw.get("validation_plan", [])[:8] if _text(v, 500)]
+            if isinstance(raw.get("validation_plan"), list) else [],
+        "no_recommendation_reason": _text(raw.get("no_recommendation_reason"), 1200) if not winner_id else "",
+        "status": "provisional" if winner_id else "insufficient_evidence",
+        "alternatives_count": len(alternatives),
+        "evidence_count": sum(len(item["evidence"]) for item in alternatives),
+        "memory_precedent_count": len({
+            precedent for item in alternatives for precedent in item["similar_company_precedents"]
+        }),
+    }
