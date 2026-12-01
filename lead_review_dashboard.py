@@ -93,6 +93,7 @@ def _load_all_rows(
     for offset in range(0, max_rows, page_size):
         response = (
             db.table(table).select(columns)
+            .order("id")
             .range(offset, min(offset + page_size - 1, max_rows - 1))
             .execute()
         )
@@ -789,7 +790,10 @@ def render_lead_review_page(
                                 # Older installations may not yet have the append-only recommendation table.
                                 prior_cases = []
                             company_profile = {
-                                "industry": str(dossier.get("industry") or ""),
+                                "industry": str(
+                                    dossier.get("industry")
+                                    or _note_value(re.compile(r"iparág\s*:\s*(.*?)(?:;|$)", re.I), str(lead.get("notes") or ""))
+                                ),
                                 "company_size": str(dossier.get("company_size") or ""),
                                 "business_model": str(dossier.get("business_model") or ""),
                             }
