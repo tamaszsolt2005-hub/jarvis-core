@@ -44,7 +44,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Inbound email monitoring skipped: required secrets or explicit monitor switch are not configured."
+            echo "::notice::Inbound email monitoring skipped: required connection secrets are not configured."
           fi
       - name: Read database automation switch
         id: automation_gate
