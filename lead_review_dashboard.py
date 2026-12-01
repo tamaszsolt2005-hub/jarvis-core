@@ -15,6 +15,7 @@ import streamlit as st
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
     collect_saas_universe,
+    extract_company_saas_validation_signals,
     find_similar_company_precedents,
     rank_saas_universe_for_company,
     validate_company_saas_recommendation,
@@ -757,6 +758,8 @@ def render_lead_review_page(
                                 saas_opportunities=saas_rows, market_patterns=pattern_rows, limit=10000,
                             )
                             prior_cases = []
+                            prior_rows = []
+                            review_rows = []
                             try:
                                 prior_response = (
                                     db.table("company_saas_recommendations")
@@ -823,6 +826,20 @@ def render_lead_review_page(
                                 current_pains=company_pains,
                                 prior_cases=prior_cases,
                             )
+                            target_recommendations = [
+                                item for item in prior_rows if str(item.get("lead_id")) == lead_id
+                            ]
+                            target_recommendation_ids = {
+                                str(item.get("id")) for item in target_recommendations if item.get("id")
+                            }
+                            target_reviews = [
+                                item for item in review_rows
+                                if str(item.get("recommendation_id") or "") in target_recommendation_ids
+                            ]
+                            company_pricing_validation = extract_company_saas_validation_signals(
+                                recommendations=target_recommendations,
+                                reviews=target_reviews,
+                            )
                             ranked_universe = rank_saas_universe_for_company(
                                 current_company=company_profile,
                                 current_pains=company_pains,
@@ -834,6 +851,7 @@ def render_lead_review_page(
                                 pains=company_pains,
                                 saas_universe=ranked_universe,
                                 similar_company_memory=memory,
+                                company_pricing_validation=company_pricing_validation,
                             )
                             if len(prompt) > 12000:
                                 raise ValueError("A cégkutatási és SaaS-katalógus bemenet túl nagy a biztonságos keresési kéréshez.")
@@ -856,6 +874,7 @@ def render_lead_review_page(
                                 company_pains=company_pains,
                                 allowed_precedent_ids={item["case_id"] for item in memory},
                                 grounded_source_urls=grounded_urls,
+                                company_pricing_validation=company_pricing_validation,
                             )
                             recommendation["company_profile"] = company_profile
                             fingerprint = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
@@ -1023,7 +1042,7 @@ def render_lead_review_page(
                             try:
                                 review_history = _load_rows(
                                     db, "company_saas_recommendation_reviews",
-                                    "decision,pricing_signal,evidence_summary,created_at",
+                                    "recommendation_id,decision,pricing_signal,evidence_summary,created_at",
                                     5000,
                                 )
                                 review_history = [
