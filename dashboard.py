@@ -3387,10 +3387,17 @@ home_can_view_company_data = (
 home_can_view_research_ops = (
     _auth_login_enabled() and has_permission(home_role, "research.read")
 )
+home_auth_session = st.session_state.get("_jarvis_auth_session")
+home_cache_scope = (
+    str(home_auth_session.get("user_id") or "authenticated-session")
+    if _auth_login_enabled() and isinstance(home_auth_session, dict)
+    else "legacy-session"
+)
 render_dashboard_home(
     home_db,
     can_view_company_data=home_can_view_company_data,
     show_research_ops=home_can_view_research_ops,
+    cache_scope=home_cache_scope,
 )
 
 if st.session_state.chat:
