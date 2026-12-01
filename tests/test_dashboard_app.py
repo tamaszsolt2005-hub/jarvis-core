@@ -1057,6 +1057,42 @@ def test_streamlit_email_center_navigation_renders_read_only_workspace(monkeypat
     assert len(app.chat_input) == 0
 
 
+def test_streamlit_chat_home_exposes_module_launcher_without_running_actions(monkeypatch):
+    app, _smtp_calls, _email_switch = _prepare_dashboard(monkeypatch)
+    app.run()
+    app.text_input[0].set_value("app-test-password")
+    app.button[0].click().run()
+
+    assert not app.exception
+    values = _markdown_values(app)
+    assert any("Gyors elérés" in value for value in values)
+    assert any("Cégfelderítés és Leadek" in value for value in values)
+    assert any("Cégspecifikus SaaS-ajánló" in value for value in values)
+    assert any("Piaci lehetőségek" in value for value in values)
+    assert any("E-mail központ" in value for value in values)
+    assert app.button(key="jarvis_home_open_Cégfelderítés és Leadek")
+    assert app.button(key="jarvis_home_open_Piaci lehetőségek")
+    assert app.button(key="jarvis_home_open_E-mail központ")
+    assert app.session_state["jarvis_page"] == "chat"
+    assert app.session_state["chat"] == []
+    assert _smtp_calls == []
+    assert "_jarvis_db" not in app.session_state
+    assert len(app.chat_input) == 1
+
+    app.button(key="jarvis_home_open_Cégspecifikus SaaS-ajánló").click().run()
+    assert not app.exception
+    assert app.session_state["jarvis_page"] == "leads"
+    assert any("Leadkezelő" in item.value for item in app.title)
+
+    app.button(key="jarvis_nav_chat").click().run()
+    assert not app.exception
+    assert app.session_state["jarvis_page"] == "chat"
+
+    app.button(key="jarvis_home_open_Piaci lehetőségek").click().run()
+    assert not app.exception
+    assert app.session_state["jarvis_page"] == "opportunities"
+
+
 def test_streamlit_data_quality_guardian_page_is_read_only(monkeypatch):
     app, _smtp_calls, _email_switch = _prepare_dashboard(monkeypatch)
     app.run()
