@@ -428,3 +428,11 @@ def test_daily_briefing_does_not_treat_missing_crm_tables_as_zero_outcomes():
     report = build_daily_briefing(MissingCrmDB(), today=date(2026, 11, 15))
     assert "A CRM outcome-adatok most nem olvashatók" in report
     assert "Értékes üzleti előrelépés: 0" not in report
+
+
+def test_daily_briefing_includes_read_only_evidence_quality_and_calibration():
+    db = FakeDB()
+    report = build_daily_briefing(db, today=date(2026, 11, 15))
+    assert "## Evidence Quality & Confidence Calibration" in report
+    assert "Még nincs indexelt, strukturált forrásbizonyíték" in report
+    assert "nem módosít forrásreputációt, confidence-ot vagy leadpontszámot" in report
