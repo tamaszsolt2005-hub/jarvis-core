@@ -362,6 +362,7 @@ def validate_company_saas_recommendation(
     company_pains: list[dict[str, Any]],
     allowed_precedent_ids: set[str] | None = None,
     grounded_source_urls: set[str] | None = None,
+    grounded_source_snippets: dict[str, str] | None = None,
     company_pricing_validation: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Validate model output and compute a comparable score without inventing WTP."""
@@ -387,6 +388,13 @@ def validate_company_saas_recommendation(
             verified_market_urls = {_public_url(url) for url in grounded_source_urls}
             evidence = [proof for proof in evidence if proof["source_url"] in verified_market_urls]
             counter = [proof for proof in counter if proof["source_url"] in verified_market_urls]
+        if grounded_source_snippets is not None:
+            def snippet_supported(proof: dict[str, str]) -> bool:
+                source_text = _text(grounded_source_snippets.get(proof["source_url"]), 2000)
+                shared_tokens = _tokens(proof["excerpt"]) & _tokens(source_text)
+                return len(shared_tokens) >= 2
+            evidence = [proof for proof in evidence if snippet_supported(proof)]
+            counter = [proof for proof in counter if snippet_supported(proof)]
         scores = {}
         for dimension in SCORE_WEIGHTS:
             value = item.get(dimension)
