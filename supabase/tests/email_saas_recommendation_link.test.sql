@@ -1,3 +1,16 @@
+DO $fixture$
+BEGIN
+  IF to_regclass('public.lead_email_drafts') IS NULL THEN
+    CREATE TABLE public.lead_email_drafts (
+      id uuid PRIMARY KEY,
+      lead_id uuid NOT NULL
+    );
+  END IF;
+END;
+$fixture$;
+
+\i supabase/migrations/20261201022000_link_email_drafts_to_saas_recommendations.sql
+
 BEGIN;
 SELECT plan(3);
 
