@@ -220,7 +220,7 @@ def _validate_saas_email_draft(subject: str, body: str, accepted: dict[str, Any]
     review = accepted.get("review") if isinstance(accepted.get("review"), dict) else {}
     pricing_signal = str(review.get("pricing_signal") or "unverified")
     currency_amounts = re.findall(
-        r"(?:€|\\$|£)\\s?\\d[\\d.,]*|\\b\\d[\\d.,]*\\s?(?:EUR|USD|HUF|GBP|Ft)\\b",
+        r"(?:€|\$|£)\s?\d[\d.,]*|\b\d[\d.,]*\s?(?:EUR|USD|HUF|GBP|Ft)\b",
         f"{subject}\n{body}",
         flags=re.IGNORECASE,
     )
@@ -232,7 +232,7 @@ def _validate_saas_email_draft(subject: str, body: str, accepted: dict[str, Any]
             raise ValueError("The accepted price amount is missing from the validation record.")
         expected = Decimal(str(expected_raw))
         for match in currency_amounts:
-            number = re.search(r"\\d[\\d.,]*", match)
+            number = re.search(r"\d[\d.,]*", match)
             raw = number.group(0) if number else ""
             if "," in raw and "." in raw:
                 raw = raw.replace(",", "") if raw.rfind(".") > raw.rfind(",") else raw.replace(".", "").replace(",", ".")
