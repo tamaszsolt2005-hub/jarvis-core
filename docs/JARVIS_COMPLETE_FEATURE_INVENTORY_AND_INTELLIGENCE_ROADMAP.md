@@ -1,3 +1,5 @@
+> **Human Decision Benchmark – 2026-12-01:** elkészült az első offline, read-only benchmark motor. Külön kezeli az emberi jóváhagyás/elutasítás előrejelzését és a későbbi CRM üzleti eredményt; precision/recall/F1, Brier, kalibrációs hibák, minimum 10 minta és időbeli leakage-védelem. A jelenlegi review/CRM sémák nem tárolnak kötelező döntés előtti modell-pillanatképet, ezért most esemény-lefedettséget mér, nem gyárt mesterséges teljesítménymutatót. Nincs modelltréning vagy automatikus score-módosítás. Részletek: [Human Decision Benchmark](HUMAN_DECISION_BENCHMARK.md).
+
 > **Opportunity Evidence Audit – 2026-12-01:** elkészült az egyes üzleti lehetőségek teljes, read-only bizonyítékláncának megjelenítése (Opportunity → Pattern → Company → Dossier snapshot → Pain → Evidence → approved Assessment), explicit ellentmondásokkal és hiányzó információkkal. A korábbi Evidence Quality & Confidence Calibration fejlesztés változatlanul megmaradt és továbbra is integrált. Részletek: [Opportunity Evidence Audit](OPPORTUNITY_EVIDENCE_AUDIT.md).
 
 # JARVIS – teljes funkcióleltár, készültségi állapot és intelligencia-roadmap
