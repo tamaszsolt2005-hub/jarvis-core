@@ -583,6 +583,43 @@ BEGIN
     RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
   END IF;
 
+  -- Forward-only hardening: worker-control RPCs must bind to a real Auth UID,
+  -- and the opportunity assessment FK must have its supporting index.
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'company_research_worker_control_state'
+       AND p.prosrc ILIKE '%auth.uid() IS NULL%'
+  ) THEN
+    RAISE EXCEPTION 'worker-control read RPC does not reject a missing auth.uid()';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'company_research_worker_set_paused'
+       AND p.prosrc ILIKE '%v_actor uuid := auth.uid()%'
+       AND p.prosrc NOT ILIKE '%->> ''sub''%'
+  ) THEN
+    RAISE EXCEPTION 'worker-control write RPC does not derive its actor from auth.uid()';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_index i
+      JOIN pg_class idx ON idx.oid = i.indexrelid
+     WHERE i.indrelid = 'public.opportunity_assessments'::regclass
+       AND idx.relname = 'opportunity_assessments_market_pattern_idx'
+       AND i.indisvalid
+       AND i.indisready
+  ) THEN
+    RAISE EXCEPTION 'opportunity_assessments.market_pattern_id index is missing or invalid';
+  END IF;
+
   RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15+ baseline and 17 command-specific policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;
