@@ -1,4 +1,6 @@
 """Tests for safe lead-linked email draft helpers; no delivery is invoked."""
+
+import pytest
 from lead_email_dashboard import (
     _accepted_saas_recommendation_for_lead,
     _email,
