@@ -10,7 +10,7 @@ repository variables or secrets. The database is the source of truth.
 | `company_research_schedule` | `company-research-refresh.yml` | Refresh company dossiers and process bounded research jobs |
 | `email_inbox_monitor` | `email-automation.yml` | Read inbound replies and unsubscribe requests only |
 | `daily_briefing` | `daily-briefing.yml` | Generate a read-only executive briefing |
-| `proactive_monitor` | `proactive-monitor.yml` | Generate a read-only proactive report |
+| `proactive_monitor` | `proactive-monitor.yml` | Generate a proactive report and refresh one dedicated technical snapshot row; no lead/task/CRM changes or outbound messages |
 | `global_lead_research` | `global-lead-research.yml` | Research public company information |
 
 All five rows are created with `enabled = false`. Missing rows, malformed
@@ -46,6 +46,9 @@ therefore cause the next scheduled run to perform its documented work.
 
 - The company-research worker pause/resume control and server-side daily
   research budget remain independent gates.
+- The proactive monitor refreshes only its dedicated technical snapshot in
+  `jarvis_proactive_state`; it does not change leads, tasks, CRM records, or
+  contact permissions.
 - Inbound email monitoring does not enable replies or outbound delivery.
 - Outbound email remains hard-disabled in code and is not represented by an
   enableable switch.
