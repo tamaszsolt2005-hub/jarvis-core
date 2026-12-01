@@ -19,7 +19,7 @@ MAX_ROWS = 5000
 STALE_RESEARCH_DAYS = 90
 
 TABLE_COLUMNS = {
-    "leads": "id,company_name,website,email,created_at,updated_at,research_evidence",
+    "leads": "id,company_name,website,email,created_at,updated_at",
     "company_research_snapshots": "lead_id,snapshot_id,researched_at,created_at,dossier",
     "business_pain_hypotheses": "id,lead_id,snapshot_id,status,evidence,created_at,updated_at",
     "market_problem_patterns": "id,title,status,created_at,updated_at",
@@ -29,8 +29,14 @@ TABLE_COLUMNS = {
     "intelligence_relationships": "source_entity_id,target_entity_id,relationship_type,created_at",
     "lead_customer_lifecycle": "lead_id,stage,updated_at",
     "lead_customer_lifecycle_events": "id,lead_id,event_type,from_stage,to_stage,created_at",
-    "saas_opportunities": "id,market_pattern_id,name,status,scoring_status,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,weighted_score,created_at,updated_at",
+    "saas_opportunities": "id,market_pattern_id,name,status,created_at,updated_at",
     "opportunity_assessments": "id,opportunity_id,market_pattern_id,approval_status,created_at",
+}
+OPTIONAL_COLUMN_QUERIES = {
+    "saas_opportunity_scores": (
+        "saas_opportunities",
+        "id,scoring_status,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,weighted_score",
+    ),
 }
 
 VALID_LIFECYCLE_TRANSITIONS = {
@@ -275,11 +281,6 @@ def analyze_data_quality(
             findings.append(_finding("stale_research", "medium", "research",
                 "Elavult cégkutatás", f"Az utolsó kutatási snapshot {age_days} napos.",
                 "lead", lead_id))
-        evidence = lead.get("research_evidence")
-        if evidence is not None and not isinstance(evidence, list):
-            findings.append(_finding("invalid_lead_evidence", "medium", "research",
-                "Hibás lead-bizonyítéklista", "A research_evidence mező nem JSON-lista.",
-                "lead", lead_id))
 
     for row in tables.get("saas_opportunities", []):
         if row.get("scoring_status") == "scored":
@@ -337,6 +338,13 @@ def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
         rows, status = _fetch_table(db, table, columns, limit)
         tables[table] = rows
         table_status[table] = status
+    for key, (table, columns) in OPTIONAL_COLUMN_QUERIES.items():
+        score_rows, score_status = _fetch_table(db, table, columns, limit)
+        table_status[key] = score_status
+        if score_status["available"]:
+            scores_by_id = {str(row.get("id")): row for row in score_rows if row.get("id")}
+            for row in tables.get(table, []):
+                row.update(scores_by_id.get(str(row.get("id")), {}))
     return analyze_data_quality(
         tables, table_status, now=now,
         stale_after_days=stale_after_days, row_limit=limit,
