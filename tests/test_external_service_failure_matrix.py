@@ -6,6 +6,7 @@ connections, Supabase writes, or production records are used.
 import pytest
 
 import email_inbox
+import automation_control
 import email_utils
 import jarvis_common
 
@@ -49,7 +50,7 @@ def test_missing_smtp_credentials_fail_before_opening_smtp(monkeypatch, missing_
 
 
 def test_disabled_inbox_monitor_does_not_read_secrets_or_connect(monkeypatch, capsys):
-    monkeypatch.setattr(email_inbox, "env_bool", lambda _name, default=False: default)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: False)
     monkeypatch.setattr(
         email_inbox, "get_secret",
         lambda *_args, **_kwargs: pytest.fail("Disabled inbox must not read IMAP settings"),
@@ -64,7 +65,7 @@ def test_disabled_inbox_monitor_does_not_read_secrets_or_connect(monkeypatch, ca
     )
     monkeypatch.setattr(
         email_inbox, "get_service_supabase",
-        lambda: pytest.fail("Disabled inbox must not access Supabase"),
+        lambda: object(),
     )
 
     assert email_inbox._run() == 0
@@ -122,7 +123,7 @@ def test_invalid_smtp_port_fails_before_network_connection(monkeypatch, bad_port
 
 @pytest.mark.parametrize("bad_port", ["not-a-port", "0", "-1", "70000"])
 def test_invalid_imap_port_fails_before_network_or_database_access(monkeypatch, bad_port):
-    monkeypatch.setattr(email_inbox, "env_bool", lambda _name, default=False: True)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(
         email_inbox, "get_secret",
         lambda name, default=None: bad_port if name == "IMAP_PORT" else default,
@@ -134,7 +135,7 @@ def test_invalid_imap_port_fails_before_network_or_database_access(monkeypatch, 
     )
     monkeypatch.setattr(
         email_inbox, "get_service_supabase",
-        lambda: pytest.fail("Invalid IMAP port must fail before database access"),
+        lambda: object(),
     )
 
     with pytest.raises(ValueError):
@@ -207,7 +208,7 @@ def test_missing_supabase_api_key_fails_before_client_creation(monkeypatch):
 
 @pytest.mark.parametrize("missing_name", ["EMAIL_USER", "EMAIL_PASSWORD"])
 def test_missing_imap_credentials_fail_before_connecting_or_database_access(monkeypatch, missing_name):
-    monkeypatch.setattr(email_inbox, "env_bool", lambda _name, default=False: True)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(email_inbox, "get_secret", lambda _name, default=None: default)
     monkeypatch.setattr(
         email_inbox, "required_secret",
@@ -219,7 +220,7 @@ def test_missing_imap_credentials_fail_before_connecting_or_database_access(monk
     )
     monkeypatch.setattr(
         email_inbox, "get_service_supabase",
-        lambda: pytest.fail("Supabase must not be initialized without IMAP credentials"),
+        lambda: object(),
     )
 
     with pytest.raises(RuntimeError, match=missing_name):
@@ -243,7 +244,7 @@ def test_invalid_email_subject_is_rejected_before_smtp_connection(monkeypatch):
 
 
 def test_imap_transport_outage_is_reported_and_propagated(monkeypatch):
-    monkeypatch.setattr(email_inbox, "env_bool", lambda _name, default=False: True)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(email_inbox, "get_secret", lambda _name, default=None: default)
     monkeypatch.setattr(email_inbox, "required_secret", lambda _name: "mock-credential")
     monkeypatch.setattr(email_inbox, "get_service_supabase", lambda: object())
