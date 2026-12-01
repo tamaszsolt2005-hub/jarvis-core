@@ -48,7 +48,7 @@ def _snapshot_evidence_count(snapshots: list[dict[str, Any]] | None) -> int | No
     for snapshot in snapshots:
         dossier = snapshot.get("dossier") if isinstance(snapshot.get("dossier"), dict) else {}
         records = dossier.get("evidence_records")
-        if isinstance(records, list):
+        if isinstance(records, list) and records:
             for record in records:
                 if not isinstance(record, dict):
                     continue
@@ -310,6 +310,25 @@ def render_dashboard_home(
                 researched_ids = {
                     str(row.get("lead_id")) for row in snapshots if row.get("lead_id")
                 }
+                jobs_by_lead: dict[str, dict[str, Any]] = {}
+                if jobs is not None:
+                    for job in sorted(jobs, key=lambda row: str(row.get("created_at") or "")):
+                        lead_id = str(job.get("lead_id") or "")
+                        if lead_id:
+                            jobs_by_lead[lead_id] = job
+                    active_jobs = sum(
+                        1 for job in jobs
+                        if str(job.get("status") or "") in {"queued", "running", "retry_wait"}
+                    )
+                    dead_letter_jobs = sum(
+                        1 for job in jobs if str(job.get("status") or "") == "dead_letter"
+                    )
+                    st.caption(
+                        f"Kutatási sor · {active_jobs} aktív / újrapróbálásra váró · "
+                        f"{dead_letter_jobs} hibazsákban"
+                    )
+                else:
+                    st.caption("A kutatási sor állapota ezen a munkameneten nem olvasható.")
                 pending = [
                     row for row in leads
                     if row.get("id") and str(row.get("id")) not in researched_ids
@@ -318,12 +337,18 @@ def render_dashboard_home(
                     for lead in pending:
                         name = str(lead.get("company_name") or "Névtelen vállalat")
                         domain = str(lead.get("website") or "Weboldal nincs megadva")
+                        job = jobs_by_lead.get(str(lead.get("id")))
+                        job_status = str(job.get("status") or "").replace("_", " ") if job else ""
+                        detail = (
+                            f"{domain} · kutatási sor: {job_status}"
+                            if job_status else f"{domain} · még nincs mentett dosszié"
+                        )
                         st.markdown(
                             '<div class="jarvis-home-activity">'
                             '<span class="jarvis-home-activity-mark"></span>'
                             '<div class="jarvis-home-activity-main">'
                             f'<div class="jarvis-home-activity-title">{escape(name[:140])}</div>'
-                            f'<div class="jarvis-home-activity-meta">{escape(domain[:150])} · még nincs mentett dosszié</div>'
+                            f'<div class="jarvis-home-activity-meta">{escape(detail[:190])}</div>'
                             '</div>'
                             '</div>',
                             unsafe_allow_html=True,
