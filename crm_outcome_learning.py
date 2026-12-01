@@ -105,10 +105,12 @@ def _classify(stage: str | None, task_outcome: str | None) -> tuple[str, bool]:
         return "positive", False
     if crm_signal == "negative":
         return "negative", False
-    if crm_signal == "engagement":
-        return "engagement", False
+    # A later explicit outcome-measurement can refine an earlier
+    # "responded" stage (response is engagement, not the final result).
     if task_outcome:
         return task_outcome, False
+    if crm_signal == "engagement":
+        return "engagement", False
     return "unknown", False
 
 
