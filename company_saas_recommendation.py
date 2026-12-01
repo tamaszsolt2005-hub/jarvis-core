@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 RECOMMENDATION_VERSION = "1.0"
 MAX_CANDIDATES = 500
+PROMPT_CANDIDATES = 30
 MAX_EVIDENCE_PER_OPTION = 12
 VALID_WTP = {"unverified", "weak", "moderate", "strong", "paid"}
 VALID_OUTCOMES = {"positive", "mixed", "negative", "unknown"}
@@ -107,7 +108,7 @@ def collect_saas_universe(
             continue
         pattern = patterns.get(str(raw.get("market_pattern_id")), {})
         name = _text(raw.get("name") or raw.get("title"), 240)
-        summary = _text(raw.get("summary") or raw.get("description"), 1600)
+        summary = _text(raw.get("summary") or raw.get("description"), 900)
         if not name or not summary:
             continue
         key = str(raw.get("id") or hashlib.sha256((name + summary).encode()).hexdigest()[:20])
@@ -134,6 +135,42 @@ def collect_saas_universe(
             "source_evidence": _evidence_items(raw.get("source_evidence") or raw.get("evidence")),
         })
     return sorted(rows.values(), key=lambda item: (item["origin"], item["name"].casefold()))[:limit]
+
+
+def rank_saas_universe_for_company(
+    *,
+    current_company: dict[str, Any],
+    current_pains: list[dict[str, Any]],
+    saas_universe: list[dict[str, Any]],
+    limit: int = PROMPT_CANDIDATES,
+) -> list[dict[str, Any]]:
+    """Shortlist from the full catalogue deterministically before grounded web research."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("limit must be between 1 and 100")
+    problem_text = " ".join(
+        _text(item.get("statement"), 600)
+        for item in current_pains if isinstance(item, dict)
+    )
+    company_text = " ".join(
+        _text(current_company.get(key), 300)
+        for key in ("industry", "company_size", "business_model")
+    )
+    query = problem_text + " " + company_text
+    ranked = []
+    for item in saas_universe or []:
+        if not isinstance(item, dict):
+            continue
+        candidate_text = " ".join(
+            _text(item.get(key), 800)
+            for key in ("name", "summary", "pattern_title", "pattern_description")
+        )
+        similarity = _similarity(query, candidate_text)
+        ranked.append((similarity, str(item.get("candidate_id") or ""), item))
+    ranked.sort(key=lambda row: (-row[0], row[1]))
+    return [
+        {**item, "catalogue_similarity": round(score, 4)}
+        for score, _key, item in ranked[:limit]
+    ]
 
 
 def find_similar_company_precedents(
@@ -218,7 +255,7 @@ def build_company_saas_recommendation_prompt(
             for item in facts[:30] if isinstance(item, dict)
         ],
         "pain_hypotheses": clean_pains,
-        "available_saas_universe": saas_universe[:MAX_CANDIDATES],
+        "available_saas_universe": saas_universe[:PROMPT_CANDIDATES],
         "similar_company_memory": similar_company_memory[:12],
     }
     return (
@@ -252,6 +289,7 @@ def validate_company_saas_recommendation(
     *,
     company_pains: list[dict[str, Any]],
     allowed_precedent_ids: set[str] | None = None,
+    grounded_source_urls: set[str] | None = None,
 ) -> dict[str, Any]:
     """Validate model output and compute a comparable score without inventing WTP."""
     if not isinstance(raw, dict) or not isinstance(raw.get("alternatives"), list):
@@ -271,6 +309,15 @@ def validate_company_saas_recommendation(
         seen.add(option_id)
         evidence = _evidence_items(item.get("evidence"))
         counter = _evidence_items(item.get("counter_evidence"))
+        trusted_urls = {
+            _public_url(proof.get("source_url"))
+            for pain in company_pains if isinstance(pain, dict)
+            for proof in _evidence_items(pain.get("evidence"))
+        }
+        if grounded_source_urls is not None:
+            trusted_urls.update(_public_url(url) for url in grounded_source_urls)
+            evidence = [proof for proof in evidence if proof["source_url"] in trusted_urls]
+            counter = [proof for proof in counter if proof["source_url"] in trusted_urls]
         scores = {}
         for dimension in SCORE_WEIGHTS:
             value = item.get(dimension)
@@ -304,7 +351,7 @@ def validate_company_saas_recommendation(
             "name": name,
             "kind": _text(item.get("kind") or "existing_saas", 40),
             "provider": _text(item.get("provider"), 160),
-            "website": _public_url(item.get("website")),
+            "website": _public_url(item.get("website")) if grounded_source_urls is None or _public_url(item.get("website")) in grounded_source_urls else None,
             "scores": scores,
             "weighted_score": score,
             "price_signal": price_signal,
