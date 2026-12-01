@@ -12,6 +12,8 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
+from jarvis_visual_system import render_workspace_eyebrow
+
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
     collect_saas_universe,
@@ -282,6 +284,7 @@ def render_lead_review_page(
         """,
         unsafe_allow_html=True,
     )
+    render_workspace_eyebrow("COMPANY INTELLIGENCE / LEAD & SAAS")
     st.title("Leadkezelő")
     st.caption(
         "A 0–100 pontos kutatási prioritás kizárólag a legfrissebb, forrásolt snapshot strukturált értékeléséből "
