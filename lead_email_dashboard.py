@@ -419,6 +419,18 @@ def render_email_center(
             with st.container(border=True):
                 st.markdown(f"**{lead.get('company_name') or 'Ismeretlen cég'}**")
                 st.caption("Szerkeszthető piszkozat · emberi jóváhagyás szükséges")
+                linked_recommendation_id = str(draft.get("company_saas_recommendation_id") or "")
+                linked_recommendation = recommendation_by_id.get(linked_recommendation_id, {})
+                linked_payload = linked_recommendation.get("recommendation") if isinstance(linked_recommendation.get("recommendation"), dict) else {}
+                linked_winner = next(
+                    (item for item in linked_payload.get("alternatives", [])
+                     if isinstance(item, dict) and item.get("id") == linked_payload.get("winner_id")),
+                    None,
+                )
+                if linked_winner:
+                    st.caption(f"Kapcsolódó SaaS-ajánlás: {linked_winner.get('name')}")
+                elif not linked_recommendation_id:
+                    st.caption("Korábbi piszkozat · nincs hozzá rögzített SaaS-ajánlás.")
                 snapshot = snapshot_by_lead.get(lead_id)
                 with st.expander("Cégdosszié és a személyre szabás forrásai"):
                     st.write(f"Weboldal: {lead.get('website') or 'nincs megadva'}")
