@@ -75,6 +75,7 @@ BEGIN
       AND COALESCE(item.value ->> 'source_url','') ~ '^https?://';
 
     IF COALESCE(v_assessment ->> 'status','') = 'assessed'
+      AND COALESCE(v_assessment ->> 'assessment_version','') = '1.0'
       AND v_fit BETWEEN 0 AND 100
       AND v_confidence BETWEEN 0 AND 1
       AND v_evidence_count > 0
@@ -142,7 +143,7 @@ BEGIN
       'score_kind', 'pattern_confidence',
       'score_scale', '0_to_1',
       'score', v_pattern_confidence,
-      'status_before_decision', v_pattern_status,
+      'status_at_capture', v_pattern_status,
       'source_backed_company_count', v_company_count,
       'source_evidence_count', v_source_evidence_count
     );
@@ -192,7 +193,7 @@ BEGIN
       'market_pattern_id', v_opportunity.market_pattern_id,
       'market_pattern_confidence', v_pattern_confidence,
       'market_pattern_status', v_pattern_status,
-      'status_before_decision', v_opportunity.status
+      'status_at_capture', v_opportunity.status
     );
     RETURN NEW;
   END IF;
