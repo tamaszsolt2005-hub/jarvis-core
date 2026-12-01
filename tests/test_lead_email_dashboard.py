@@ -3,6 +3,7 @@ from lead_email_dashboard import (
     _accepted_saas_recommendation_for_lead,
     _email,
     _saas_offer_context,
+    _validate_saas_email_draft,
     _safe_public_source,
     _source_facts,
     _split_draft,
@@ -163,3 +164,51 @@ def test_newer_unreviewed_recommendation_blocks_older_accepted_email_offer():
         "created_at": "2026-12-01T11:00:00Z",
     }]
     assert _accepted_saas_recommendation_for_lead("lead-1", recommendations, reviews) is None
+
+
+
+def test_saas_email_must_name_the_accepted_product_and_use_grounded_evidence():
+    accepted = {
+        "winner": {
+            "name": "Inventory SaaS",
+            "evidence": [{"source_url": "https://vendor.example/features"}],
+        },
+        "review": {"pricing_signal": "unverified"},
+    }
+    _validate_saas_email_draft(
+        "Tárgy: Inventory SaaS",
+        "Az Inventory SaaS segíthet a dokumentált készlet-egyeztetési folyamatban.",
+        accepted,
+    )
+    with pytest.raises(ValueError):
+        _validate_saas_email_draft(
+            "Tárgy: Ajánlat",
+            "Egy másik termék segíthet a folyamatban.",
+            accepted,
+        )
+
+
+def test_saas_email_cannot_invent_price_without_company_validation():
+    accepted = {
+        "winner": {
+            "name": "Inventory SaaS",
+            "evidence": [{"source_url": "https://vendor.example/features"}],
+        },
+        "review": {"pricing_signal": "unverified"},
+    }
+    with pytest.raises(ValueError):
+        _validate_saas_email_draft(
+            "Tárgy: Inventory SaaS",
+            "Az Inventory SaaS havi 99 EUR összegért elérhető.",
+            accepted,
+        )
+
+
+def test_saas_email_requires_grounded_product_evidence():
+    accepted = {"winner": {"name": "Inventory SaaS", "evidence": []}, "review": {}}
+    with pytest.raises(ValueError):
+        _validate_saas_email_draft(
+            "Tárgy: Inventory SaaS",
+            "Az Inventory SaaS segíthet a készletkezelésben.",
+            accepted,
+        )
