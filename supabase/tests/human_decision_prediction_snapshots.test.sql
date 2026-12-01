@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(9);
+SELECT plan(10);
 
 SELECT has_column('public','lead_review_events','prediction_snapshot',
   'lead review events have an additive prediction snapshot');
@@ -75,6 +75,16 @@ SELECT is(
    FROM public.market_pattern_review_events WHERE market_pattern_id=:'prediction_pattern_id'),
   0.63::numeric,
   'market pattern review captures confidence at decision time'
+);
+
+SELECT public.review_market_pattern(
+  :'prediction_pattern_id','under_review','The pattern requires another evidence review.'
+);
+SELECT is(
+  (SELECT prediction_snapshot FROM public.market_pattern_review_events
+   WHERE market_pattern_id=:'prediction_pattern_id' AND decision='under_review'),
+  NULL::jsonb,
+  'nonterminal review events do not receive a prediction snapshot'
 );
 
 SELECT public.review_saas_opportunity(
