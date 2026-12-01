@@ -149,26 +149,28 @@ def _accepted_saas_recommendation_for_lead(
         key=lambda row: str(row.get("created_at") or ""),
         reverse=True,
     )
-    for row in candidates:
-        review = latest_review.get(str(row.get("id") or ""), {})
-        saved = row.get("recommendation") if isinstance(row.get("recommendation"), dict) else {}
-        winner_id = str(saved.get("winner_id") or "")
-        winner = next(
-            (item for item in saved.get("alternatives", [])
-             if isinstance(item, dict) and str(item.get("id") or "") == winner_id),
-            None,
-        )
-        if (
-            row.get("status") == "provisional"
-            and review.get("decision") == "accepted"
-            and winner
-        ):
-            return {
-                "id": str(row.get("id")),
-                "recommendation": saved,
-                "winner": winner,
-                "review": review,
-            }
+    if not candidates:
+        return None
+    row = candidates[0]
+    review = latest_review.get(str(row.get("id") or ""), {})
+    saved = row.get("recommendation") if isinstance(row.get("recommendation"), dict) else {}
+    winner_id = str(saved.get("winner_id") or "")
+    winner = next(
+        (item for item in saved.get("alternatives", [])
+         if isinstance(item, dict) and str(item.get("id") or "") == winner_id),
+        None,
+    )
+    if (
+        row.get("status") == "provisional"
+        and review.get("decision") == "accepted"
+        and winner
+    ):
+        return {
+            "id": str(row.get("id")),
+            "recommendation": saved,
+            "winner": winner,
+            "review": review,
+        }
     return None
 
 
