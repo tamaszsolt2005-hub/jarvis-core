@@ -11,7 +11,7 @@ def _event(event_id, decision, score, *, captured="2026-11-01T10:00:00Z", review
         "source": "lead_review",
         "event_type": decision,
         "reviewed_at": reviewed,
-        "prediction_snapshot": {"score": score, "captured_at": captured},
+        "prediction_snapshot": {"probability": score, "captured_at": captured},
     }
 
 
@@ -61,10 +61,10 @@ def test_later_outcomes_skip_no_response_unknown_and_conflicting_rows():
     outcomes = [
         {"lead_id": "positive", "learning_label": "positive",
          "outcome_at": "2026-11-02T10:00:00Z",
-         "prediction_snapshot": {"score": 0.9, "captured_at": "2026-11-01T10:00:00Z"}},
+         "prediction_snapshot": {"probability": 0.9, "captured_at": "2026-11-01T10:00:00Z"}},
         {"lead_id": "negative", "learning_label": "negative",
          "outcome_at": "2026-11-02T10:00:00Z",
-         "prediction_snapshot": {"score": 0.1, "captured_at": "2026-11-01T10:00:00Z"}},
+         "prediction_snapshot": {"probability": 0.1, "captured_at": "2026-11-01T10:00:00Z"}},
         {"lead_id": "no-response", "learning_label": "no_response"},
         {"lead_id": "conflict", "learning_label": "conflict", "conflicting_signals": True},
         {"lead_id": "unknown", "learning_label": "unknown"},
@@ -104,3 +104,16 @@ def test_report_is_read_only_and_validates_parameters():
         build_human_decision_benchmark([], min_sample_size=1)
     with pytest.raises(ValueError, match="threshold"):
         build_human_decision_benchmark([], threshold=1)
+
+
+def test_zero_to_one_probability_and_zero_to_one_hundred_score_are_unambiguous():
+    events = [
+        {"id": "prob", "event_type": "approved", "reviewed_at": "2026-11-02T10:00:00Z",
+         "prediction_snapshot": {"probability": 0.8, "captured_at": "2026-11-01T10:00:00Z"}},
+        {"id": "score", "event_type": "rejected", "reviewed_at": "2026-11-02T10:00:00Z",
+         "prediction_snapshot": {"score": 20, "captured_at": "2026-11-01T10:00:00Z"}},
+    ]
+    report = build_human_decision_benchmark(events)
+    assert report["human_decision"]["confusion_matrix"] == {
+        "tp": 1, "fp": 0, "tn": 1, "fn": 0
+    }
