@@ -950,6 +950,13 @@ jobs:
           grep -q '1..10' <<< "$service_role_output"
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
+          recommendation_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendations.test.sql)"
+          printf '%s\\n' "$recommendation_output"
+          if grep -q '^not ok ' <<< "$recommendation_output"; then
+            echo "pgTAP reported failed company SaaS recommendation assertions."
+            exit 1
+          fi
+          grep -q '1..10' <<< "$recommendation_output"
       - name: Run real encrypted backup and restore roundtrip
         run: python -m pytest -q tests/test_backup_restore_integration.py
       - name: Remove test age identity
