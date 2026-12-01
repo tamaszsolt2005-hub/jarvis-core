@@ -156,8 +156,12 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
             assessments = db.table("opportunity_assessments").select(
                 "id,opportunity_id,market_pattern_id,approval_status,score_evidence,approved_at,created_at"
             ).order("approved_at", desc=True).limit(1000).execute().data or []
+            snapshots = db.table("company_research_snapshots").select(
+                "snapshot_id,lead_id,created_at"
+            ).limit(2000).execute().data or []
             opportunity_audits = build_opportunity_evidence_audits(
-                opportunities, patterns, pattern_links, pains, assessments
+                opportunities, patterns, pattern_links, pains, assessments,
+                companies=leads, snapshots=snapshots,
             )
     except Exception as exc:
         opportunity_audit_available = False
