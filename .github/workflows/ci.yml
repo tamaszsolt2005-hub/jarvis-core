@@ -171,7 +171,7 @@ jobs:
             echo "pgTAP reported failed company research worker operations assertions."
             exit 1
           fi
-          grep -q '1..15' <<< "$worker_ops_output"
+          grep -q '1..17' <<< "$worker_ops_output"
           PGPASSWORD=postgres psql "$db_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127220000_company_research_worker_ops.sql
 
   backup-restore-integration:
@@ -848,6 +848,13 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205410_make_backend_only_rls_denials_explicit.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201000524_fix_worker_control_auth_and_market_pattern_index.sql
+          worker_forward_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_research_worker_ops.test.sql)"
+          printf '%s\\n' "$worker_forward_output"
+          if grep -q '^not ok ' <<< "$worker_forward_output"; then
+            echo "pgTAP reported failed forward worker-control authentication assertions."
+            exit 1
+          fi
+          grep -q '1..17' <<< "$worker_forward_output"
           # RLS optimization rebuilds command-specific policies, including lead INSERT/DELETE.
           # Reapply the final lead lockdown after all policy-rebuilding migrations.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
