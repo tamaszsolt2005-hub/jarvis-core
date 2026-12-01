@@ -668,6 +668,7 @@ jobs:
           # Finalize the rolling deployment only after the RPC path is present.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201020000_company_saas_recommendations.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201021000_company_saas_recommendation_reviews.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
           # Install and verify append-only, service-role-only company dossier history.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126140000_company_research_snapshot_history.sql
@@ -853,7 +854,7 @@ jobs:
           test "$remaining" = "2"
           index_count="$(PGPASSWORD=postgres psql "$preflight_url" --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='leads' AND indexname='leads_email_normalized_uidx'")"
           test "$index_count" = "0"
-      - name: Replay remaining production-ledger migrations and verify all 44 files
+      - name: Replay remaining production-ledger migrations and verify all 45 files
         shell: bash
         run: |
           set -euo pipefail
@@ -958,6 +959,13 @@ jobs:
             exit 1
           fi
           grep -q '1..10' <<< "$recommendation_output"
+          recommendation_review_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendation_reviews.test.sql)"
+          printf '%s\\n' "$recommendation_review_output"
+          if grep -q '^not ok ' <<< "$recommendation_review_output"; then
+            echo "pgTAP reported failed company SaaS recommendation review assertions."
+            exit 1
+          fi
+          grep -q '1..10' <<< "$recommendation_review_output"
       - name: Run real encrypted backup and restore roundtrip
         run: python -m pytest -q tests/test_backup_restore_integration.py
       - name: Remove test age identity
