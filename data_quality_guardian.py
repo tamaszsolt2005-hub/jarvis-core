@@ -1,0 +1,356 @@
+"""Read-only business-data integrity checks for JARVIS.
+
+The Guardian reports suspicious records; it never repairs, deletes, or writes to
+business tables. Missing optional tables are reported as unavailable so schema
+drift is distinguishable from clean data.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from urllib.parse import urlsplit
+import re
+
+import streamlit as st
+
+
+MAX_ROWS = 5000
+STALE_RESEARCH_DAYS = 90
+
+TABLE_COLUMNS = {
+    "leads": "id,company_name,website,email,created_at,updated_at,research_evidence",
+    "company_research_snapshots": "lead_id,snapshot_id,researched_at,created_at,dossier",
+    "business_pain_hypotheses": "id,lead_id,snapshot_id,status,evidence,created_at,updated_at",
+    "market_problem_patterns": "id,title,status,created_at,updated_at",
+    "market_pattern_pains": "market_pattern_id,company_pain_id,created_at",
+    "intelligence_evidence": "evidence_id,source_domain,entity_type,entity_id,lead_id,snapshot_id,source_url,excerpt,evidence_type,observed_at,captured_at,created_at",
+    "intelligence_entities": "id,entity_type,source_id,lead_id,status,label,created_at",
+    "intelligence_relationships": "source_entity_id,target_entity_id,relationship_type,created_at",
+    "lead_customer_lifecycle": "lead_id,stage,updated_at",
+    "lead_customer_lifecycle_events": "id,lead_id,event_type,from_stage,to_stage,created_at",
+    "saas_opportunities": "id,title,status,scoring_status,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,weighted_score,created_at,updated_at",
+    "opportunity_assessments": "id,opportunity_id,market_pattern_id,decision,created_at",
+}
+
+VALID_LIFECYCLE_TRANSITIONS = {
+    "approved_lead": {"contacted", "lost"},
+    "contacted": {"responded", "qualified", "lost"},
+    "responded": {"qualified", "proposal", "lost"},
+    "qualified": {"proposal", "pilot", "lost"},
+    "proposal": {"pilot", "customer", "lost"},
+    "pilot": {"customer", "lost"},
+    "customer": {"lost"},
+    "lost": set(),
+}
+
+
+def _normal_name(value: Any) -> str:
+    return re.sub(r"\s+", " ", str(value or "").strip().casefold()) or ""
+
+
+def _normal_domain(value: Any) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    candidate = raw if "://" in raw else f"https://{raw}"
+    try:
+        host = (urlsplit(candidate).hostname or "").casefold().removeprefix("www.")
+    except ValueError:
+        return ""
+    return host
+
+
+def _normal_email(value: Any) -> str:
+    return str(value or "").strip().casefold()
+
+
+def _parse_time(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _finding(code: str, severity: str, category: str, title: str, detail: str,
+             entity_type: str = "database", entity_id: str = "") -> dict[str, str]:
+    return {
+        "code": code, "severity": severity, "category": category,
+        "title": title[:140], "detail": detail[:300],
+        "entity_type": entity_type, "entity_id": str(entity_id or "")[:100],
+    }
+
+
+def _fetch_table(db: Any, table: str, columns: str, limit: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    try:
+        response = db.table(table).select(columns).limit(limit).execute()
+        rows = getattr(response, "data", None)
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise TypeError("unexpected response shape")
+        return rows, {"available": True, "rows": len(rows), "truncated": len(rows) >= limit}
+    except Exception as exc:
+        return [], {
+            "available": False, "rows": 0, "truncated": False,
+            "error": type(exc).__name__,
+        }
+
+
+def _duplicates(rows: list[dict[str, Any]], field: str, normalizer, label: str,
+                findings: list[dict[str, str]]) -> None:
+    groups: dict[str, list[str]] = defaultdict(list)
+    for row in rows:
+        key = normalizer(row.get(field))
+        if key:
+            groups[key].append(str(row.get("id") or ""))
+    for key, ids in groups.items():
+        if len(ids) > 1:
+            findings.append(_finding(
+                f"duplicate_{field}", "high", "duplicates",
+                f"Duplikált {label}", f"{len(ids)} rekord ugyanarra a normalizált értékre mutat.",
+                "lead", ", ".join(ids[:5]),
+            ))
+
+
+def analyze_data_quality(
+    tables: dict[str, list[dict[str, Any]]],
+    table_status: dict[str, dict[str, Any]] | None = None,
+    *,
+    now: datetime | None = None,
+    stale_after_days: int = STALE_RESEARCH_DAYS,
+    row_limit: int = MAX_ROWS,
+) -> dict[str, Any]:
+    """Analyze bounded row snapshots without database access or mutation."""
+    now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    findings: list[dict[str, str]] = []
+    status = table_status or {}
+    leads = tables.get("leads", [])
+    lead_ids = {str(row.get("id")) for row in leads if row.get("id")}
+    snapshots = tables.get("company_research_snapshots", [])
+    snapshot_keys = {
+        (str(row.get("lead_id")), str(row.get("snapshot_id")))
+        for row in snapshots if row.get("lead_id") and row.get("snapshot_id")
+    }
+    pains = tables.get("business_pain_hypotheses", [])
+    pain_ids = {str(row.get("id")) for row in pains if row.get("id")}
+    patterns = tables.get("market_problem_patterns", [])
+    pattern_ids = {str(row.get("id")) for row in patterns if row.get("id")}
+    graph_entities = tables.get("intelligence_entities", [])
+    graph_entity_ids = {str(row.get("id")) for row in graph_entities if row.get("id")}
+
+    _duplicates(leads, "company_name", _normal_name, "cégnév", findings)
+    _duplicates(leads, "website", _normal_domain, "webdomain", findings)
+    _duplicates(leads, "email", _normal_email, "e-mail", findings)
+    _duplicates(patterns, "title", _normal_name, "piaciminta-cím", findings)
+
+    for row in pains:
+        lead_id = str(row.get("lead_id") or "")
+        if lead_id and lead_id not in lead_ids:
+            findings.append(_finding("orphan_pain_lead", "critical", "relationships",
+                "Árva problémahipotézis", "A problémahipotézis nem létező leadre hivatkozik.",
+                "business_pain_hypothesis", row.get("id", "")))
+        snapshot_id = str(row.get("snapshot_id") or "")
+        if lead_id and snapshot_id and (lead_id, snapshot_id) not in snapshot_keys:
+            findings.append(_finding("orphan_pain_snapshot", "high", "relationships",
+                "Hiányzó kutatási snapshot", "A problémahipotézishez rendelt cégkutatási snapshot nem található.",
+                "business_pain_hypothesis", row.get("id", "")))
+        if row.get("status") not in {"hypothesis", "under_review", "supported", "rejected"}:
+            findings.append(_finding("invalid_pain_status", "high", "statuses",
+                "Ismeretlen hipotézis-státusz", "A problémahipotézis státusza kívül esik az engedélyezett állapotokon.",
+                "business_pain_hypothesis", row.get("id", "")))
+
+    for row in tables.get("market_pattern_pains", []):
+        if str(row.get("market_pattern_id") or "") not in pattern_ids:
+            findings.append(_finding("orphan_pattern_link", "critical", "relationships",
+                "Árva piaci mintázat-kapcsolat", "A kapcsolat célja nem létező piaci mintázat.",
+                "market_pattern_pains", row.get("company_pain_id", "")))
+        if str(row.get("company_pain_id") or "") not in pain_ids:
+            findings.append(_finding("orphan_pain_link", "critical", "relationships",
+                "Árva probléma-kapcsolat", "A kapcsolat nem létező problémahipotézisre mutat.",
+                "market_pattern_pains", row.get("market_pattern_id", "")))
+
+    for row in tables.get("intelligence_evidence", []):
+        lead_id = str(row.get("lead_id") or "")
+        if lead_id and lead_id not in lead_ids:
+            findings.append(_finding("orphan_evidence_lead", "high", "relationships",
+                "Árva bizonyíték-lead kapcsolat", "A központi bizonyítékindex nem létező leadre hivatkozik.",
+                "intelligence_evidence", row.get("evidence_id", "")))
+        source_domain = row.get("source_domain")
+        entity_id = str(row.get("entity_id") or "")
+        if source_domain == "opportunity" and entity_id and entity_id not in pain_ids:
+            findings.append(_finding("orphan_evidence_pain", "high", "relationships",
+                "Árva opportunity-bizonyíték", "A bizonyíték nem létező problémahipotézishez kapcsolódik.",
+                "intelligence_evidence", row.get("evidence_id", "")))
+
+    for row in tables.get("intelligence_relationships", []):
+        source_id = str(row.get("source_entity_id") or "")
+        target_id = str(row.get("target_entity_id") or "")
+        if source_id not in graph_entity_ids or target_id not in graph_entity_ids:
+            findings.append(_finding("orphan_graph_edge", "high", "relationships",
+                "Árva intelligenciagráf-kapcsolat", "A gráfkapcsolat egyik végpontja hiányzik.",
+                "intelligence_relationships", f"{source_id}->{target_id}"))
+
+    for table in ("lead_customer_lifecycle", "lead_customer_lifecycle_events"):
+        for row in tables.get(table, []):
+            lead_id = str(row.get("lead_id") or "")
+            if lead_id and lead_id not in lead_ids:
+                findings.append(_finding(f"orphan_{table}", "critical", "relationships",
+                    "Árva CRM rekord", f"A(z) {table} rekord nem létező leadre hivatkozik.",
+                    table, row.get("id", lead_id)))
+
+    lifecycle_events = tables.get("lead_customer_lifecycle_events", [])
+    events_by_lead: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for event in lifecycle_events:
+        if event.get("event_type") == "stage_changed":
+            events_by_lead[str(event.get("lead_id") or "")].append(event)
+            old, new = event.get("from_stage"), event.get("to_stage")
+            if old not in VALID_LIFECYCLE_TRANSITIONS or new not in VALID_LIFECYCLE_TRANSITIONS.get(old, set()):
+                findings.append(_finding("invalid_lifecycle_transition", "high", "statuses",
+                    "Érvénytelen CRM státuszátmenet", "A naplózott státuszváltás nem engedélyezett átmenet.",
+                    "lead_customer_lifecycle_events", event.get("id", "")))
+    current_lifecycle = {str(row.get("lead_id")): row for row in tables.get("lead_customer_lifecycle", [])}
+    for lead_id, events in events_by_lead.items():
+        ordered = sorted(events, key=lambda item: _parse_time(item.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc))
+        if ordered and lead_id in current_lifecycle:
+            latest_stage = ordered[-1].get("to_stage")
+            current_stage = current_lifecycle[lead_id].get("stage")
+            if latest_stage and current_stage and latest_stage != current_stage:
+                findings.append(_finding("lifecycle_state_mismatch", "high", "statuses",
+                    "CRM státusz és eseménynapló eltér", "A legutóbbi státuszváltási esemény nem egyezik az aktuális CRM státusszal.",
+                    "lead_customer_lifecycle", lead_id))
+
+    stale_before = now - timedelta(days=max(1, stale_after_days))
+    latest_snapshot: dict[str, datetime] = {}
+    for row in snapshots:
+        timestamp = _parse_time(row.get("researched_at") or row.get("created_at"))
+        lead_id = str(row.get("lead_id") or "")
+        if timestamp and lead_id and (lead_id not in latest_snapshot or timestamp > latest_snapshot[lead_id]):
+            latest_snapshot[lead_id] = timestamp
+        dossier = row.get("dossier")
+        if not isinstance(dossier, dict):
+            findings.append(_finding("incomplete_dossier", "medium", "research",
+                "Hiányos kutatási dosszié", "A snapshot dossier mezője nem strukturált objektum.",
+                "company_research_snapshot", row.get("snapshot_id", "")))
+        elif not isinstance(dossier.get("evidence_records", []), list):
+            findings.append(_finding("invalid_dossier_evidence", "medium", "research",
+                "Hibás kutatási bizonyítéklista", "A dossier evidence_records mezője nem lista.",
+                "company_research_snapshot", row.get("snapshot_id", "")))
+
+    for lead in leads:
+        lead_id = str(lead.get("id") or "")
+        timestamp = latest_snapshot.get(lead_id)
+        if timestamp and timestamp < stale_before:
+            age_days = (now - timestamp).days
+            findings.append(_finding("stale_research", "medium", "research",
+                "Elavult cégkutatás", f"Az utolsó kutatási snapshot {age_days} napos.",
+                "lead", lead_id))
+        evidence = lead.get("research_evidence")
+        if evidence is not None and not isinstance(evidence, list):
+            findings.append(_finding("invalid_lead_evidence", "medium", "research",
+                "Hibás lead-bizonyítéklista", "A research_evidence mező nem JSON-lista.",
+                "lead", lead_id))
+
+    for row in tables.get("saas_opportunities", []):
+        if row.get("scoring_status") == "scored":
+            dimensions = (
+                "score_problem_evidence", "score_business_value",
+                "score_willingness_to_pay", "score_feasibility",
+                "score_reusability", "score_risk", "assessment_confidence",
+            )
+            if any(row.get(field) is None for field in dimensions) or row.get("weighted_score") is None:
+                findings.append(_finding("incomplete_scored_opportunity", "critical", "statuses",
+                    "Hiányos pontozott lehetőség", "A scored állapotú SaaS-lehetőség pontozási mezői hiányosak.",
+                    "saas_opportunity", row.get("id", "")))
+
+    for table, table_info in status.items():
+        if not table_info.get("available"):
+            findings.append(_finding("schema_unavailable", "medium", "schema",
+                f"Nem ellenőrizhető tábla: {table}",
+                "A tábla vagy a kért oszlopok nem érhetők el; az adott ellenőrzés kimaradt. "
+                f"Hibaosztály: {table_info.get('error', 'unknown')}.",
+                "table", table))
+
+    if any(item.get("truncated") for item in status.values()):
+        findings.append(_finding("scan_truncated", "medium", "coverage",
+            "Az ellenőrzés rekordszáma korlátozott", f"Legalább egy tábla elérte a {row_limit} soros vizsgálati korlátot.",
+            "database", ""))
+
+    severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    findings.sort(key=lambda item: (severity_order.get(item["severity"], 9), item["category"], item["code"]))
+    counts = {level: sum(item["severity"] == level for item in findings)
+              for level in ("critical", "high", "medium", "low")}
+    available_tables = sum(bool(item.get("available")) for item in status.values())
+    return {
+        "scanned_at": now.isoformat(),
+        "rows_scanned": sum(int(item.get("rows", 0)) for item in status.values()),
+        "tables_available": available_tables,
+        "tables_total": len(status),
+        "truncated": any(item.get("truncated") for item in status.values()),
+        "counts": counts,
+        "findings": findings,
+        "table_status": status,
+    }
+
+
+def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
+                              stale_after_days: int = STALE_RESEARCH_DAYS,
+                              now: datetime | None = None) -> dict[str, Any]:
+    """Read bounded, explicitly selected columns and analyze them; never writes."""
+    if db is None or not callable(getattr(db, "table", None)):
+        raise ValueError("A database client is required.")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_ROWS:
+        raise ValueError(f"limit must be between 1 and {MAX_ROWS}.")
+    tables: dict[str, list[dict[str, Any]]] = {}
+    table_status: dict[str, dict[str, Any]] = {}
+    for table, columns in TABLE_COLUMNS.items():
+        rows, status = _fetch_table(db, table, columns, limit)
+        tables[table] = rows
+        table_status[table] = status
+    return analyze_data_quality(
+        tables, table_status, now=now,
+        stale_after_days=stale_after_days, row_limit=limit,
+    )
+
+
+def render_data_quality_guardian_page(db: Any) -> None:
+    """Render a read-only dashboard view of the latest on-demand integrity scan."""
+    st.title("JARVIS Data Quality Guardian")
+    st.caption(
+        "Read-only adatminőségi ellenőrzés. A Guardian nem javít, nem töröl és nem módosít üzleti rekordot."
+    )
+    if st.button("Ellenőrzés futtatása", key="data_quality_guardian_run"):
+        st.session_state.pop("_jarvis_data_quality_report", None)
+    report = st.session_state.get("_jarvis_data_quality_report")
+    if report is None:
+        with st.spinner("Üzleti adatok konzisztenciájának ellenőrzése…"):
+            report = run_data_quality_guardian(db)
+        st.session_state["_jarvis_data_quality_report"] = report
+
+    counts = report["counts"]
+    cols = st.columns(4)
+    cols[0].metric("Kritikus", counts["critical"])
+    cols[1].metric("Magas", counts["high"])
+    cols[2].metric("Közepes", counts["medium"])
+    cols[3].metric("Vizsgált sor", report["rows_scanned"])
+    st.caption(
+        f"Utolsó vizsgálat: {report['scanned_at']} · "
+        f"Elérhető táblák: {report['tables_available']}/{report['tables_total']}"
+    )
+    if report["truncated"]:
+        st.warning("A vizsgálat legalább egy táblánál elérte a rekordszám-korlátot; az eredmény nem teljes körű.")
+    if report["findings"]:
+        st.warning(f"{len(report['findings'])} adatminőségi jelzés található.")
+        st.dataframe(report["findings"], hide_index=True, width="stretch")
+    else:
+        st.success("A vizsgált adatokban nem találtam eltérést.")
+    with st.expander("Tábla-hozzáférés és vizsgálati lefedettség"):
+        st.dataframe([
+            {"Tábla": table, "Elérhető": info["available"],
+             "Sor": info["rows"], "Korlátos": info["truncated"],
+             "Hibaosztály": info.get("error", "")}
+            for table, info in report["table_status"].items()
+        ], hide_index=True, width="stretch")
