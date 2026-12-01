@@ -76,10 +76,12 @@ def test_prompt_exposes_complete_retrieved_universe_and_memory():
             {"candidate_id": "vendor-1", "name": "External vendor", "summary": "Existing inventory platform"},
         ],
         similar_company_memory=[{"case_id": "case-1", "recommended_saas": "Inventory platform"}],
+        jarvis_business_memory=[{"category": "business_preference", "content": "Prefer existing SaaS integrations before custom development.", "source": "explicit_user_instruction"}],
     )
     assert "Internal idea" in prompt
     assert "External vendor" in prompt
     assert "case-1" in prompt
+    assert "Prefer existing SaaS integrations" in prompt
     assert "willingness_to_pay" in prompt
 
 
