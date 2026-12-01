@@ -128,7 +128,7 @@ def _recommendation(**overrides):
 def test_recommendation_validates_and_computes_provisional_winner():
     result = validate_company_saas_recommendation(
         _recommendation(),
-        company_pains=[{"id": "pain-1", "evidence": []}],
+        company_pains=[{"id": "pain-1", "evidence": [{"source_url": "https://example.com/pain", "excerpt": "Manual inventory reconciliation is documented by the company."}]}],
         allowed_precedent_ids={"case-1"},
     )
     assert result["status"] == "provisional"
@@ -213,3 +213,17 @@ def test_full_catalogue_shortlisting_is_stable_and_uses_company_problem_similari
     )
     assert ranked[0]["candidate_id"] == "matching"
     assert {item["candidate_id"] for item in ranked} == {"matching", "unrelated"}
+
+
+
+def test_private_ip_urls_are_not_accepted_as_grounded_sources():
+    result = validate_company_saas_recommendation(
+        _recommendation(evidence=[{
+            "source_url": "http://192.168.1.1/private",
+            "excerpt": "This private address must not be trusted as evidence.",
+        }]),
+        company_pains=[{"id": "pain-1", "evidence": [
+            {"source_url": "https://example.com/pain", "excerpt": "Manual inventory reconciliation is documented by the company."}
+        ]}],
+    )
+    assert result["winner_id"] is None
