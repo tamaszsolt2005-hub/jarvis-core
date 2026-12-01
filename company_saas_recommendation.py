@@ -227,7 +227,7 @@ def build_company_saas_recommendation_prompt(
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
-    for pain in pains[:12]:
+    for pain in pains[:8]:
         if isinstance(pain, dict):
             clean_pains.append({
                 "id": _text(pain.get("id"), 80),
@@ -235,7 +235,7 @@ def build_company_saas_recommendation_prompt(
                 "category": _text(pain.get("category"), 80),
                 "confidence": pain.get("confidence"),
                 "status": _text(pain.get("status"), 40),
-                "evidence": [{**proof, "excerpt": proof["excerpt"][:350]} for proof in _evidence_items(pain.get("evidence"), limit=2)],
+                "evidence": [{**proof, "excerpt": proof["excerpt"][:220]} for proof in _evidence_items(pain.get("evidence"), limit=2)],
             })
     facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
     payload = {
@@ -248,25 +248,25 @@ def build_company_saas_recommendation_prompt(
         },
         "company_facts": [
             {
-                "fact": _text(item.get("fact"), 250),
+                "fact": _text(item.get("fact"), 180),
                 "category": _text(item.get("category"), 80),
                 "source_url": _public_url(item.get("source_url")),
             }
-            for item in facts[:12] if isinstance(item, dict)
+            for item in facts[:8] if isinstance(item, dict)
         ],
         "pain_hypotheses": clean_pains,
         "available_saas_universe": [
             {
                 "candidate_id": item.get("candidate_id"),
                 "name": _text(item.get("name"), 120),
-                "summary": _text(item.get("summary"), 300),
+                "summary": _text(item.get("summary"), 180),
                 "origin": _text(item.get("origin"), 40),
                 "status": _text(item.get("status"), 30),
-                "pattern_title": _text(item.get("pattern_title"), 120),
+                "pattern_title": _text(item.get("pattern_title"), 80),
             }
             for item in saas_universe[:PROMPT_CANDIDATES]
         ],
-        "similar_company_memory": similar_company_memory[:8],
+        "similar_company_memory": similar_company_memory[:6],
     }
     return (
         "You are JARVIS Company-Specific SaaS Recommendation Engine. Compare ALL supplied SaaS "
@@ -325,9 +325,9 @@ def validate_company_saas_recommendation(
             for proof in _evidence_items(pain.get("evidence"))
         }
         if grounded_source_urls is not None:
-            trusted_urls.update(_public_url(url) for url in grounded_source_urls)
-            evidence = [proof for proof in evidence if proof["source_url"] in trusted_urls]
-            counter = [proof for proof in counter if proof["source_url"] in trusted_urls]
+            verified_market_urls = {_public_url(url) for url in grounded_source_urls}
+            evidence = [proof for proof in evidence if proof["source_url"] in verified_market_urls]
+            counter = [proof for proof in counter if proof["source_url"] in verified_market_urls]
         scores = {}
         for dimension in SCORE_WEIGHTS:
             value = item.get(dimension)
@@ -373,6 +373,10 @@ def validate_company_saas_recommendation(
             "evidence": evidence,
             "counter_evidence": counter,
             "similar_company_precedents": precedent_ids,
+            "pain_hypothesis_ids": [
+                _text(value, 80) for value in (item.get("pain_hypothesis_ids") or [])
+                if _text(value, 80) in pains_by_id
+            ][:12],
             "confidence": min(1.0, max(0.0, float(item.get("confidence", 0))))
                 if isinstance(item.get("confidence"), (int, float)) and not isinstance(item.get("confidence"), bool) else 0.0,
             "unknowns": [_text(v, 300) for v in item.get("unknowns", [])[:8] if _text(v, 300)]
@@ -385,7 +389,10 @@ def validate_company_saas_recommendation(
     ))
     winner_id = _text(raw.get("winner_id"), 100) or None
     winner = next((item for item in alternatives if item["id"] == winner_id), None)
-    if winner is None or winner["weighted_score"] is None or not winner["evidence"]:
+    if (
+        winner is None or winner["weighted_score"] is None or not winner["evidence"]
+        or not winner["pain_hypothesis_ids"]
+    ):
         winner_id = None
     return {
         "version": RECOMMENDATION_VERSION,
