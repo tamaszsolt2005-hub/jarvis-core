@@ -11,7 +11,7 @@ from lead_workflow import build_lead_workflow_recommendations
 from crm_outcome_learning import build_crm_outcome_learning_report
 from evidence_quality_calibration import build_evidence_quality_report
 from opportunity_evidence_audit import build_opportunity_evidence_audits
-from human_decision_benchmark import build_human_decision_benchmark
+from human_decision_benchmark import (\n    attach_lead_review_predictions_to_outcomes,\n    build_human_decision_benchmark,\n)
 from jarvis_errors import report_error
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
@@ -149,9 +149,11 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
                 report_error(exc, module="daily_briefing", operation=f"human_decision_benchmark:{table_name}")
         if not available_review_sources:
             raise RuntimeError("no_human_review_event_sources_available")
+        outcome_rows = outcome_learning_report.get("leads", []) if outcome_learning_available else []
+        outcome_rows = attach_lead_review_predictions_to_outcomes(outcome_rows, review_events)
         human_benchmark_report = build_human_decision_benchmark(
             review_events,
-            outcome_learning_report.get("leads", []) if outcome_learning_available else [],
+            outcome_rows,
             min_sample_size=10,
         )
         human_benchmark_report["available_review_sources"] = available_review_sources
@@ -339,30 +341,40 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         lines += [
             f"- Elérhető review adatforrások: {', '.join(hb.get('available_review_sources', []))}.",
             f"- Rögzített emberi review esemény: {hb['review_event_count']}; "
-            f"előzetes, időbélyegzett modellpillanatképpel értékelhető: {hb['scorable_review_count']}.",
+            f"előzetes, időbélyegzett score-pillanatképpel értékelhető: {hb['scorable_review_count']}.",
             f"- Későbbi CRM kimeneti jelöltek: {hb['outcome_candidate_count']}; "
-            f"előzetes modellpillanatképpel értékelhető: {hb['scorable_outcome_count']}.",
+            f"korábbi lead-score pillanatképpel értékelhető: {hb['scorable_outcome_count']}.",
         ]
-        if decision_metrics["sample_count"]:
+        for source, metrics in hb["human_decision_by_source"].items():
             lines.append(
-                f"- Emberi döntés benchmark: n={decision_metrics['sample_count']}; "
-                f"precision={decision_metrics['precision']}; recall={decision_metrics['recall']}; "
-                f"F1={decision_metrics['f1']}; Brier={decision_metrics['brier_score']}."
+                f"- Emberi döntés – {source}: n={metrics['sample_count']}; "
+                f"ROC AUC={metrics['roc_auc']}; average precision={metrics['average_precision']}; "
+                f"pozitív átlagpont={metrics['mean_positive_score']}; "
+                f"negatív átlagpont={metrics['mean_negative_score']}."
             )
-        else:
-            lines.append("- Emberi döntésekhez még nincs összevethető, döntés előtti modellpontszám-pillanatkép.")
+            if metrics["probability_sample_count"]:
+                lines.append(
+                    f"  Kalibrált valószínűség alminta: n={metrics['probability_sample_count']}; "
+                    f"Brier={metrics['brier_score']}; ECE={metrics['expected_calibration_error']}."
+                )
+            if not metrics["ranking_eligible_for_interpretation"]:
+                lines.append("  A minimum 10 minta és mindkét osztály feltétele még nem teljesül.")
+        if not hb["human_decision_by_source"]:
+            lines.append("- Még nincs emberi döntéshez kapcsolható, időbélyegzett score-pillanatkép.")
         if outcome_metrics["sample_count"]:
             lines.append(
-                f"- Későbbi üzleti eredmény benchmark: n={outcome_metrics['sample_count']}; "
-                f"precision={outcome_metrics['precision']}; recall={outcome_metrics['recall']}; "
-                f"F1={outcome_metrics['f1']}; Brier={outcome_metrics['brier_score']}."
+                f"- Későbbi üzleti eredmény (lead research score): n={outcome_metrics['sample_count']}; "
+                f"ROC AUC={outcome_metrics['roc_auc']}; average precision={outcome_metrics['average_precision']}; "
+                f"pozitív átlagpont={outcome_metrics['mean_positive_score']}; "
+                f"negatív átlagpont={outcome_metrics['mean_negative_score']}."
             )
+            if not outcome_metrics["ranking_eligible_for_interpretation"]:
+                lines.append("- A CRM outcome minta még nem éri el a minimum 10 esetet és a két osztályt.")
         else:
-            lines.append("- A CRM outcome-okhoz még nincs megőrzött, az eredmény előtti modellpontszám-pillanatkép.")
-        if not decision_metrics["eligible_for_interpretation"] or not outcome_metrics["eligible_for_interpretation"]:
-            lines.append("- A minimum 10 minta és mindkét osztály feltétele nem teljesül; nincs megbízható teljesítményállítás.")
+            lines.append("- A CRM outcome-okhoz még nincs az eredmény előtt rögzített lead-score pillanatkép.")
         lines.append(
             f"- Kizárások: hiányzó score-pillanatkép={hb['excluded']['missing_prediction_snapshot']}; "
+            f"érvénytelen score={hb['excluded']['invalid_prediction_score']}; "
             f"nem döntés előtti időbélyeg={hb['excluded']['prediction_not_predecision']}; "
             f"ellentmondó outcome={hb['excluded']['conflicting_outcome']}; "
             f"válasz nélkül={hb['excluded']['no_response']}."
