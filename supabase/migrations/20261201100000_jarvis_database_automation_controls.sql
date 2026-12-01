@@ -56,6 +56,7 @@ DECLARE
   v_role text := auth.jwt() -> 'app_metadata' ->> 'role';
   v_actor uuid := auth.uid();
   v_controls jsonb;
+  v_events jsonb;
 BEGIN
   IF v_actor IS NULL OR COALESCE(v_role, '') NOT IN ('admin', 'operator') THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'automation_control_read_forbidden';
@@ -73,7 +74,23 @@ BEGIN
   INTO v_controls
   FROM public.jarvis_automation_controls;
 
-  RETURN jsonb_build_object('automations', v_controls);
+  SELECT COALESCE(jsonb_agg(event_row ORDER BY event_row->>'created_at' DESC), '[]'::jsonb)
+    INTO v_events
+    FROM (
+      SELECT jsonb_build_object(
+        'event_id', event_id,
+        'automation_key', automation_key,
+        'enabled', enabled,
+        'note', note,
+        'actor_id', actor_id,
+        'created_at', created_at
+      ) AS event_row
+      FROM public.jarvis_automation_control_events
+      ORDER BY created_at DESC, event_id DESC
+      LIMIT 30
+    ) recent_events;
+
+  RETURN jsonb_build_object('automations', v_controls, 'recent_events', v_events);
 END;
 $automation_control$;
 
