@@ -42,6 +42,8 @@ def build_opportunity_evidence_audits(
     pains: list[dict[str, Any]],
     assessments: list[dict[str, Any]] | None = None,
     evidence_index: list[dict[str, Any]] | None = None,
+    companies: list[dict[str, Any]] | None = None,
+    snapshots: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Return one full provenance/contradiction/gap audit per opportunity."""
     pattern_by_id = {_s(row.get("id")): row for row in patterns if _s(row.get("id"))}
@@ -52,6 +54,8 @@ def build_opportunity_evidence_audits(
         if pattern_id and pain_id:
             pain_ids_by_pattern.setdefault(pattern_id, set()).add(pain_id)
 
+    company_by_id = {_s(row.get("id")): row for row in companies or [] if _s(row.get("id"))}
+    snapshot_by_id = {_s(row.get("snapshot_id")): row for row in snapshots or [] if _s(row.get("snapshot_id"))}
     assessments_by_opportunity: dict[str, list[dict[str, Any]]] = {}
     for row in assessments or []:
         assessments_by_opportunity.setdefault(_s(row.get("opportunity_id")), []).append(row)
@@ -96,6 +100,23 @@ def build_opportunity_evidence_audits(
             lead_id = _s(pain.get("lead_id"))
             if lead_id:
                 companies.add(lead_id)
+            company = company_by_id.get(lead_id)
+            if company:
+                chain.append({
+                    "stage": "company", "id": lead_id,
+                    "label": _s(company.get("company_name")) or lead_id,
+                    "status": _s(company.get("status")) or "unknown",
+                })
+            snapshot_id = _s(pain.get("snapshot_id"))
+            if snapshot_id:
+                snapshot = snapshot_by_id.get(snapshot_id)
+                chain.append({
+                    "stage": "dossier_snapshot", "id": snapshot_id,
+                    "label": "Cégdosszié-kutatási pillanatkép",
+                    "status": "available" if snapshot else "missing",
+                })
+                if not snapshot:
+                    missing.append(f"A hivatkozott cégdosszié-pillanatkép nem olvasható: {snapshot_id}")
             chain.append({
                 "stage": "company_pain", "id": pain_id,
                 "label": _s(pain.get("statement")),
