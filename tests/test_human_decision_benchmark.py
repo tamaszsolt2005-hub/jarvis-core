@@ -120,10 +120,10 @@ def test_report_is_read_only_and_validates_parameters():
 
 def test_uncalibrated_model_score_is_ranking_only_not_probability():
     events = [
-        {"id": "prob", "event_type": "approved", "reviewed_at": "2026-11-02T10:00:00Z",
+        {"id": "prob", "source": "lead_review", "event_type": "approved", "reviewed_at": "2026-11-02T10:00:00Z",
          "prediction_snapshot": {"score": 80, "score_scale": "0_to_100", "score_kind": "business_fit_score",
                                  "probability": 0.8, "captured_at": "2026-11-01T10:00:00Z"}},
-        {"id": "score", "event_type": "rejected", "reviewed_at": "2026-11-02T10:00:00Z",
+        {"id": "score", "source": "lead_review", "event_type": "rejected", "reviewed_at": "2026-11-02T10:00:00Z",
          "prediction_snapshot": {"score": 20, "score_scale": "0_to_100",
                                  "score_kind": "business_fit_score", "captured_at": "2026-11-01T10:00:00Z"}},
     ]
