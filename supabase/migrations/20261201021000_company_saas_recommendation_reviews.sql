@@ -4,8 +4,8 @@ BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.company_saas_recommendation_reviews (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  recommendation_id uuid NOT NULL REFERENCES public.company_saas_recommendations(id) ON DELETE CASCADE,
-  lead_id uuid NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+  recommendation_id uuid NOT NULL REFERENCES public.company_saas_recommendations(id) ON DELETE RESTRICT,
+  lead_id uuid NOT NULL REFERENCES public.leads(id) ON DELETE RESTRICT,
   decision text NOT NULL CHECK (decision IN ('accepted','rejected','needs_research','alternative')),
   decision_note text CHECK (decision_note IS NULL OR length(decision_note) <= 2000),
   pricing_signal text NOT NULL DEFAULT 'unverified'
@@ -114,7 +114,7 @@ BEGIN
       MESSAGE = 'company_saas_pricing_evidence_required';
   END IF;
   IF p_pricing_signal IN ('price_accepted','paid_pilot','paid_customer')
-    AND (p_price_amount IS NULL OR p_price_amount < 0 OR v_currency !~ '^[A-Z]{3}$'
+    AND (p_price_amount IS NULL OR p_price_amount <= 0 OR v_currency !~ '^[A-Z]{3}$'
       OR p_price_period NOT IN ('one_time','monthly','annual','per_seat_month','unknown')) THEN
     RAISE EXCEPTION USING ERRCODE = '22023',
       MESSAGE = 'company_saas_price_terms_required';
