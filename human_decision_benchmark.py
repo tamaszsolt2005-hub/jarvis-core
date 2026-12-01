@@ -119,6 +119,42 @@ def _metrics(rows: list[dict[str, Any]], threshold: float, minimum: int) -> dict
     }
 
 
+def attach_lead_review_predictions_to_outcomes(
+    outcome_rows: list[dict[str, Any]],
+    review_events: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Attach the latest lead review snapshot captured before each terminal CRM outcome."""
+    candidates: dict[str, list[tuple[datetime, dict[str, Any]]]] = defaultdict(list)
+    for event in review_events:
+        if not isinstance(event, dict):
+            continue
+        if event.get("source") not in {"lead_review", "lead_review_events"}:
+            continue
+        if str(event.get("event_type") or "").casefold() not in {"approved", "rejected"}:
+            continue
+        lead_id = str(event.get("lead_id") or "")
+        snapshot = event.get("prediction_snapshot")
+        captured = _instant(snapshot.get("captured_at")) if isinstance(snapshot, dict) else None
+        if lead_id and captured is not None:
+            candidates[lead_id].append((captured, snapshot))
+
+    enriched = []
+    for original in outcome_rows:
+        row = dict(original)
+        if not isinstance(row.get("prediction_snapshot"), dict):
+            outcome_at = _instant(row.get("outcome_at"))
+            lead_id = str(row.get("lead_id") or "")
+            eligible = [
+                (captured, snapshot)
+                for captured, snapshot in candidates.get(lead_id, [])
+                if outcome_at is not None and captured <= outcome_at
+            ]
+            if eligible:
+                row["prediction_snapshot"] = max(eligible, key=lambda item: item[0])[1]
+        enriched.append(row)
+    return enriched
+
+
 def build_human_decision_benchmark(
     review_events: list[dict[str, Any]],
     outcome_rows: list[dict[str, Any]] | None = None,
@@ -204,7 +240,12 @@ def build_human_decision_benchmark(
     }
     return {
         "human_decision_by_source": by_source,
-        "human_decision": _metrics(decisions, float(threshold), min_sample_size),
+        "human_decision": {
+            "sample_count": len(decisions),
+            "source_count": len(by_source),
+            "metrics_pooled": False,
+            "reason": "Eltérő pontozási rendszerekből származó review score-okat nem vonunk össze; forrásonkénti metrikák használhatók.",
+        },
         "later_business_outcome": _metrics(outcomes, float(threshold), min_sample_size),
         "review_event_count": len(review_events),
         "scorable_review_count": len(decisions),
