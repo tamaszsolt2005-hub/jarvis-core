@@ -202,6 +202,7 @@ def build_human_decision_benchmark(
         target.append({
             "score": score, "probability": _probability(snapshot),
             "label": label, "item_id": item_id, "source": source,
+            "score_family": str(snapshot.get("score_kind") or "unknown"),
         })
         source_counts[source]["scorable"] += 1
 
@@ -216,7 +217,7 @@ def build_human_decision_benchmark(
             event.get("reviewed_at") or event.get("created_at"),
             event.get("prediction_snapshot"), decisions)
     for row in decisions:
-        decision_groups[row["source"]].append(row)
+        decision_groups[f"{row['source']}:{row['score_family']}"].append(row)
 
     for row in outcome_rows or []:
         if not isinstance(row, dict):
