@@ -956,40 +956,119 @@ def render_lead_review_page(
                         else:
                             st.warning("Nincs megbízható győztes: a bizonyíték vagy fizetési jel még elégtelen.")
                         st.write(recommendation.get("company_problem_summary") or "Nincs összefoglaló.")
-                        for option in recommendation.get("alternatives", []):
-                            with st.expander(
-                                f"{option.get('name')} · {option.get('weighted_score') if option.get('weighted_score') is not None else 'nem pontozható'}"
-                            ):
-                                st.write(option.get("why_fit") or "")
-                                st.caption(f"Mi szól ellene: {option.get('why_not') or 'Nincs megadva'}")
-                                price_signal = str(option.get("price_signal") or "unverified")
-                                st.caption(
-                                    f"Ügyféloldali fizetési jel: {price_signal} · "
-                                    f"modellbecslés bizonyossága: {option.get('confidence')}"
+                        alternatives = [
+                            item for item in recommendation.get("alternatives", [])
+                            if isinstance(item, dict)
+                        ]
+                        winner_id = recommendation.get("winner_id")
+                        dimension_labels = {
+                            "problem_fit": "Probléma-illeszkedés",
+                            "business_value": "Üzleti érték",
+                            "urgency": "Sürgősség",
+                            "willingness_to_pay": "Fizetési jel",
+                            "feasibility": "Megvalósíthatóság",
+                            "implementation_fit": "Bevezetési illeszkedés",
+                            "risk": "Kockázat",
+                        }
+                        if not alternatives:
+                            st.info("A mentett ajánlás nem tartalmaz megjeleníthető SaaS-alternatívát.")
+                        for option in alternatives:
+                            with st.container(border=True):
+                                heading_cols = st.columns([3, 1])
+                                with heading_cols[0]:
+                                    st.markdown(f"#### {option.get('name') or 'Névtelen SaaS-jelölt'}")
+                                    provider = str(option.get("provider") or "").strip()
+                                    kind = str(option.get("kind") or "existing_saas").replace("_", " ")
+                                    st.caption(" · ".join(value for value in (provider, kind) if value) or "SaaS-alternatíva")
+                                with heading_cols[1]:
+                                    weighted_score = option.get("weighted_score")
+                                    heading_cols[1].metric(
+                                        "Súlyozott illeszkedés",
+                                        f"{weighted_score:.1f}/100"
+                                        if isinstance(weighted_score, (int, float)) and not isinstance(weighted_score, bool)
+                                        else "Nem pontozható",
+                                    )
+                                if option.get("id") == winner_id:
+                                    st.success("A modell szerint ez a legerősebb jelölt · emberi validáció szükséges.")
+                                if option.get("why_fit"):
+                                    st.write(option["why_fit"])
+                                scores = option.get("scores") if isinstance(option.get("scores"), dict) else {}
+                                score_keys = [
+                                    "problem_fit", "business_value", "urgency",
+                                    "willingness_to_pay", "feasibility", "implementation_fit", "risk",
+                                ]
+                                score_columns = st.columns(4)
+                                visible_scores = [
+                                    (key, scores.get(key)) for key in score_keys
+                                    if isinstance(scores.get(key), (int, float))
+                                    and not isinstance(scores.get(key), bool)
+                                ]
+                                for score_index, (dimension, score_value) in enumerate(visible_scores):
+                                    with score_columns[score_index % len(score_columns)]:
+                                        st.metric(
+                                            dimension_labels[dimension],
+                                            f"{score_value:.0f}/100",
+                                        )
+                                detail_cols = st.columns(3)
+                                detail_cols[0].metric(
+                                    "Ügyféloldali fizetési jel",
+                                    str(option.get("price_signal") or "unverified").replace("_", " "),
                                 )
-                                if option.get("validated_price_amount") is not None:
-                                    st.caption(
-                                        f"Rögzített árjel: {option.get('validated_price_amount')} "
-                                        f"{option.get('validated_price_currency') or ''} / "
-                                        f"{option.get('validated_price_period') or 'időszak nélkül'}"
-                                    )
-                                if option.get("pricing_evidence_summary"):
-                                    st.write(f"Fizetési bizonyíték: {option['pricing_evidence_summary']}")
-                                if option.get("public_pricing_context"):
-                                    st.caption(f"Nyilvános árazási információ: {option['public_pricing_context']}")
-                                if option.get("similar_company_precedents"):
-                                    st.caption(
-                                        f"Hasonló korábbi JARVIS-esetek: {len(option['similar_company_precedents'])} "
-                                        "(előzmény, nem vásárlási bizonyíték)"
-                                    )
-                                if option.get("expected_roi"):
-                                    st.write(f"Várható üzleti érték: {option['expected_roi']}")
-                                if option.get("features"):
-                                    st.write("Funkciók: " + " · ".join(option["features"]))
-                                for evidence in option.get("evidence", []):
-                                    st.markdown(f"[Forrás]({evidence['source_url']})")
-                                for evidence in option.get("counter_evidence", []):
-                                    st.markdown(f"[Ellenbizonyíték]({evidence['source_url']})")
+                                confidence = option.get("confidence")
+                                detail_cols[1].metric(
+                                    "Modell-bizonyosság",
+                                    f"{confidence:.0%}"
+                                    if isinstance(confidence, (int, float)) and not isinstance(confidence, bool)
+                                    else "—",
+                                )
+                                detail_cols[2].metric(
+                                    "Kapcsolt előzmény",
+                                    len(option.get("similar_company_precedents") or []),
+                                )
+                                with st.expander("Ellenérvek, árazás és bizonyítékok", expanded=False):
+                                    st.markdown("**Mi szól ellene?**")
+                                    st.write(option.get("why_not") or "Nincs külön rögzített ellenérv.")
+                                    if option.get("validated_price_amount") is not None:
+                                        st.markdown("**Rögzített ügyféloldali árjel**")
+                                        st.write(
+                                            f"{option.get('validated_price_amount')} "
+                                            f"{option.get('validated_price_currency') or ''} / "
+                                            f"{option.get('validated_price_period') or 'időszak nélkül'}"
+                                        )
+                                    if option.get("pricing_evidence_summary"):
+                                        st.write(f"Fizetési bizonyíték: {option['pricing_evidence_summary']}")
+                                    if option.get("public_pricing_context"):
+                                        st.caption(f"Nyilvános árazási információ: {option['public_pricing_context']}")
+                                    if option.get("expected_roi"):
+                                        st.write(f"Várható üzleti érték: {option['expected_roi']}")
+                                    if option.get("features"):
+                                        st.write("Funkciók: " + " · ".join(str(value) for value in option["features"]))
+                                    if option.get("unknowns"):
+                                        st.markdown("**Nyitott kérdések**")
+                                        for unknown in option["unknowns"]:
+                                            st.write(f"• {unknown}")
+                                    if option.get("similar_company_precedents"):
+                                        st.caption(
+                                            f"Hasonló korábbi JARVIS-esetek: {len(option['similar_company_precedents'])} "
+                                            "(előzmény, nem vásárlási bizonyíték)"
+                                        )
+                                    evidence_items = option.get("evidence") if isinstance(option.get("evidence"), list) else []
+                                    counter_items = option.get("counter_evidence") if isinstance(option.get("counter_evidence"), list) else []
+                                    evidence_cols = st.columns(2)
+                                    with evidence_cols[0]:
+                                        st.markdown("**Alátámasztó források**")
+                                        for evidence in evidence_items:
+                                            if isinstance(evidence, dict) and evidence.get("source_url"):
+                                                st.markdown(f"[Forrás megnyitása]({evidence['source_url']})")
+                                        if not evidence_items:
+                                            st.caption("Nincs megjeleníthető alátámasztó forrás.")
+                                    with evidence_cols[1]:
+                                        st.markdown("**Ellenbizonyítékok**")
+                                        for evidence in counter_items:
+                                            if isinstance(evidence, dict) and evidence.get("source_url"):
+                                                st.markdown(f"[Forrás megnyitása]({evidence['source_url']})")
+                                        if not counter_items:
+                                            st.caption("Nincs rögzített ellenbizonyíték.")
                         if recommendation.get("validation_plan"):
                             st.markdown("**Fizetési hajlandóság és vásárlási validáció következő lépései**")
                             for step in recommendation["validation_plan"]:
