@@ -763,16 +763,24 @@ WHERE l.email IS NOT NULL
   AND NOT l.opted_out
 ON CONFLICT (email_normalized) DO NOTHING;
 
--- The deployed application uses the RPC for inserts; direct writes are closed.
+-- The RPC is the only supported lead-creation path. Revoke table-level
+-- DML from every API role, including authenticated users; RLS policies alone
+-- do not constrain which columns an authorized role may mutate.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
-  ON TABLE public.leads FROM service_role;
+  ON TABLE public.leads FROM PUBLIC, anon, authenticated, service_role;
+-- Table-level REVOKE does not clear pre-existing column-level grants.
 REVOKE UPDATE (id, company_name, website, email, consent_basis,
-  approved_to_contact, consent_confirmed_at)
-  ON TABLE public.leads FROM service_role;
-GRANT SELECT ON TABLE public.leads TO service_role;
+  approved_to_contact, consent_confirmed_at, created_at)
+  ON TABLE public.leads FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.leads TO authenticated, service_role;
 
--- Keep routine CRM status/outreach updates, but only the SECURITY DEFINER
--- company RPC may change company identity, selected email or consent proof.
+-- Remove obsolete direct-create/delete policies. Operational updates remain
+-- available to authenticated admins/operators and trusted service workers.
+DROP POLICY IF EXISTS leads_admin_operator_insert ON public.leads;
+DROP POLICY IF EXISTS leads_admin_operator_delete ON public.leads;
+
+-- Keep CRM status/outreach and research-evidence updates, but only the
+-- SECURITY DEFINER company RPC may change company identity or consent proof.
 DO $lead_update_column_grants$
 DECLARE
   update_columns text;
@@ -790,7 +798,7 @@ BEGIN
 
   IF update_columns IS NOT NULL THEN
     EXECUTE format(
-      'GRANT UPDATE (%s) ON TABLE public.leads TO service_role',
+      'GRANT UPDATE (%s) ON TABLE public.leads TO service_role, authenticated',
       update_columns
     );
   END IF;

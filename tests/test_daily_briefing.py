@@ -366,3 +366,144 @@ def test_follow_up_queue_marks_overdue_items_without_contacting_them():
     assert len(queue) == 1
     assert queue[0]["overdue"] is True
     assert queue[0]["lead_id"] == "lead-overdue"
+
+
+def test_daily_briefing_surfaces_crm_outcomes_and_only_learns_from_minimum_sample():
+    db = FakeDB()
+    db.rows["leads"].extend([
+        {
+            "id": "223e4567-e89b-42d3-a456-426614174001",
+            "company_name": "Második Kft.", "source": "manual",
+            "notes": "Leadkutatás; tényleges ország: Hungary; iparág: Manufacturing. "
+                     "AI üzleti illeszkedési becslés: 75/100; bizonyosság: high; "
+                     "alátámasztó jelek: termékoldal; esettanulmány; javasolt kutatási lépés: validálás",
+        },
+        {
+            "id": "323e4567-e89b-42d3-a456-426614174002",
+            "company_name": "Harmadik Kft.", "source": "manual",
+            "notes": "Leadkutatás; tényleges ország: Hungary; iparág: Manufacturing. "
+                     "AI üzleti illeszkedési becslés: 70/100; bizonyosság: medium; "
+                     "alátámasztó jelek: termékoldal; javasolt kutatási lépés: validálás",
+        },
+        {
+            "id": "423e4567-e89b-42d3-a456-426614174003",
+            "company_name": "Negyedik Kft.", "source": "manual",
+            "notes": "Leadkutatás; tényleges ország: Hungary; iparág: Manufacturing. "
+                     "AI üzleti illeszkedési becslés: 65/100; bizonyosság: medium; "
+                     "alátámasztó jelek: termékoldal; javasolt kutatási lépés: validálás",
+        },
+    ])
+    db.rows["lead_customer_lifecycle"] = [
+        {"lead_id": "123e4567-e89b-42d3-a456-426614174000", "stage": "customer"},
+        {"lead_id": "223e4567-e89b-42d3-a456-426614174001", "stage": "lost"},
+        {"lead_id": "323e4567-e89b-42d3-a456-426614174002", "stage": "pilot"},
+    ]
+    db.rows["lead_customer_lifecycle_events"] = []
+    db.rows["tasks"].append({
+        "id": "task-no-response",
+        "lead_id": "423e4567-e89b-42d3-a456-426614174003",
+        "title": "Outcome measurement",
+        "status": "done",
+        "completed_at": "2026-11-15T10:00:00Z",
+        "notes": "[JARVIS_STAGE:outcome_measurement] Eredmény: nincs válasz: nem érkezett reakció",
+    })
+
+    report = build_daily_briefing(db, today=date(2026, 11, 15))
+
+    assert "## CRM outcome visszacsatolás" in report
+    assert "Értékes üzleti előrelépés: 2" in report
+    assert "Negatív üzleti eredmény / elvesztett lead: 1" in report
+    assert "Válasz nélkül: 1 (nem minősítjük automatikusan negatívnak)" in report
+    assert "pozitív arány 67%" in report
+    assert "nem indít kapcsolatfelvételt" in report
+
+
+def test_daily_briefing_does_not_treat_missing_crm_tables_as_zero_outcomes():
+    class MissingCrmDB(FakeDB):
+        def table(self, name):
+            if name in {"lead_customer_lifecycle", "lead_customer_lifecycle_events"}:
+                raise RuntimeError("CRM schema not available")
+            return super().table(name)
+
+    report = build_daily_briefing(MissingCrmDB(), today=date(2026, 11, 15))
+    assert "A CRM outcome-adatok most nem olvashatók" in report
+    assert "Értékes üzleti előrelépés: 0" not in report
+
+
+def test_daily_briefing_includes_read_only_evidence_quality_and_calibration():
+    db = FakeDB()
+    report = build_daily_briefing(db, today=date(2026, 11, 15))
+    assert "## Evidence Quality & Confidence Calibration" in report
+    assert "Még nincs indexelt, strukturált forrásbizonyíték" in report
+    assert "nem módosít forrásreputációt, confidence-ot vagy leadpontszámot" in report
+
+
+def test_daily_briefing_includes_opportunity_evidence_chain_and_gaps_read_only():
+    db = FakeDB()
+    db.rows.update({
+        "saas_opportunities": [{
+            "id": "opp-1", "market_pattern_id": "pattern-1",
+            "name": "Ajánlatkezelési automatizálás", "summary": "Ajánlatkezelés",
+            "status": "shortlisted", "score_evidence": {},
+        }],
+        "market_problem_patterns": [{
+            "id": "pattern-1", "title": "Lassú ajánlatkezelés",
+            "status": "validated", "confidence": 0.8,
+        }],
+        "market_pattern_pains": [
+            {"market_pattern_id": "pattern-1", "company_pain_id": "pain-1"},
+            {"market_pattern_id": "pattern-1", "company_pain_id": "pain-2"},
+        ],
+        "business_pain_hypotheses": [
+            {"id": "pain-1", "lead_id": "company-1", "statement": "Kézi ajánlatkészítés",
+             "status": "supported", "evidence": [{
+                 "source_url": "https://one.example/case", "excerpt": "A cég manuálisan készít ajánlatokat.",
+                 "observed_at": "2026-11-20T00:00:00Z", "evidence_type": "supporting",
+             }]},
+            {"id": "pain-2", "lead_id": "company-2", "statement": "Hosszú átfutási idő",
+             "status": "supported", "evidence": [{
+                 "source_url": "https://two.example/report", "excerpt": "Az ajánlatok több napot vesznek igénybe.",
+                 "observed_at": "2026-11-21T00:00:00Z", "evidence_type": "supporting",
+             }]},
+        ],
+        "opportunity_assessments": [],
+    })
+    report = build_daily_briefing(db, today=date(2026, 11, 15))
+    assert "## Evidence Quality & Confidence Calibration" in report
+    assert "## Opportunity Evidence Audit – teljes bizonyítéklánc" in report
+    assert "Ajánlatkezelési automatizálás" in report
+    assert "Lassú ajánlatkezelés" in report
+    assert "Kézi ajánlatkészítés" in report
+    assert "https://one.example/case" in report
+    assert "HIÁNYZÓ INFORMÁCIÓ" in report
+    assert "Fizetési hajlandóság" in report
+    assert "nem módosít opportunity-t vagy pontszámot" in report
+
+
+def test_daily_briefing_integrates_human_decision_benchmark_without_score_snapshot_leakage():
+    db = FakeDB()
+    db.rows["lead_review_events"] = [
+        {"id": "review-1", "lead_id": db.rows["leads"][0]["id"],
+         "event_type": "approved", "created_at": "2026-11-20T10:00:00Z",
+         "note": "Megfelelő üzleti illeszkedés"}
+    ]
+    db.rows["market_pattern_review_events"] = [
+        {"id": "pattern-review-1", "market_pattern_id": "pattern-1",
+         "decision": "validated", "reviewed_at": "2026-11-21T10:00:00Z",
+         "note": "Két vállalatból származó bizonyíték"}
+    ]
+    db.rows["saas_opportunity_review_events"] = [
+        {"id": "opportunity-review-1", "opportunity_id": "opportunity-1",
+         "decision": "rejected", "reviewed_at": "2026-11-22T10:00:00Z",
+         "note": "Nem igazolt fizetési hajlandóság"}
+    ]
+    report = build_daily_briefing(db, today=date(2026, 11, 23))
+    assert "## Human Decision Benchmark – emberi döntések és későbbi eredmények" in report
+    assert "Rögzített emberi review esemény: 3" in report
+    assert "előzetes, időbélyegzett score-pillanatképpel értékelhető: 0" in report
+    assert "Még nincs emberi döntéshez kapcsolható, időbélyegzett score-pillanatkép" in report
+    assert "nem tanít modellt" in report
+    # The previously implemented intelligence reports remain in the same briefing.
+    assert "## CRM outcome visszacsatolás" in report
+    assert "## Evidence Quality & Confidence Calibration" in report
+    assert "## Opportunity Evidence Audit – teljes bizonyítéklánc" in report

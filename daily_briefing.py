@@ -8,6 +8,13 @@ from zoneinfo import ZoneInfo
 
 from intelligent_lead_scoring import rank_researched_leads
 from lead_workflow import build_lead_workflow_recommendations
+from crm_outcome_learning import build_crm_outcome_learning_report
+from evidence_quality_calibration import build_evidence_quality_report
+from opportunity_evidence_audit import build_opportunity_evidence_audits
+from human_decision_benchmark import (
+    attach_lead_review_predictions_to_outcomes,
+    build_human_decision_benchmark,
+)
 from jarvis_errors import report_error
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
@@ -102,6 +109,105 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         "id,title,notes,status,priority,due_at,completed_at,created_at,lead_id"
     ).limit(1000).execute().data or []
 
+    outcome_learning_available = True
+    outcome_learning_report: dict[str, Any] = {}
+    try:
+        lifecycle_states = db.table("lead_customer_lifecycle").select(
+            "lead_id,stage,updated_at"
+        ).limit(1500).execute().data or []
+        lifecycle_events = db.table("lead_customer_lifecycle_events").select(
+            "id,lead_id,event_type,to_stage,summary,created_at"
+        ).order("created_at", desc=True).limit(3000).execute().data or []
+        outcome_learning_report = build_crm_outcome_learning_report(
+            leads, tasks, lifecycle_states, lifecycle_events, min_cohort_size=3
+        )
+    except Exception as exc:
+        # Keep the briefing useful on older/partially migrated schemas, but do
+        # not silently present missing CRM history as zero outcomes.
+        outcome_learning_available = False
+        report_error(exc, module="daily_briefing", operation="crm_outcome_learning")
+
+    human_benchmark_available = True
+    human_benchmark_report: dict[str, Any] = {}
+    try:
+        review_events = []
+        review_sources = (
+            ("lead_review_events", "lead_review", "created_at"),
+            ("market_pattern_review_events", "market_pattern_review", "reviewed_at"),
+            ("saas_opportunity_review_events", "opportunity_review", "reviewed_at"),
+        )
+        available_review_sources = []
+        for table_name, source_name, timestamp_field in review_sources:
+            try:
+                rows = db.table(table_name).select("*").order(timestamp_field, desc=True).limit(3000).execute().data or []
+                available_review_sources.append(source_name)
+                for event in rows:
+                    review_events.append({
+                        **event,
+                        "source": source_name,
+                        "entity_id": event.get("id"),
+                        "reviewed_at": event.get(timestamp_field),
+                    })
+            except Exception as exc:
+                report_error(exc, module="daily_briefing", operation=f"human_decision_benchmark:{table_name}")
+        if not available_review_sources:
+            raise RuntimeError("no_human_review_event_sources_available")
+        outcome_rows = outcome_learning_report.get("leads", []) if outcome_learning_available else []
+        outcome_rows = attach_lead_review_predictions_to_outcomes(outcome_rows, review_events)
+        human_benchmark_report = build_human_decision_benchmark(
+            review_events,
+            outcome_rows,
+            min_sample_size=10,
+        )
+        human_benchmark_report["available_review_sources"] = available_review_sources
+    except Exception as exc:
+        human_benchmark_available = False
+        report_error(exc, module="daily_briefing", operation="human_decision_benchmark")
+
+    evidence_quality_available = True
+    evidence_quality_report: dict[str, Any] = {}
+    try:
+        evidence_rows = db.table("intelligence_evidence").select(
+            "evidence_id,source_url,source_kind,entity_type,entity_id,lead_id,snapshot_id,excerpt,evidence_type,observed_at,captured_at"
+        ).order("created_at", desc=True).limit(5000).execute().data or []
+        evidence_quality_report = build_evidence_quality_report(
+            evidence_rows, outcome_learning_report if outcome_learning_available else None,
+            min_decision_samples=3,
+        )
+    except Exception as exc:
+        evidence_quality_available = False
+        report_error(exc, module="daily_briefing", operation="evidence_quality_calibration")
+
+    opportunity_audit_available = True
+    opportunity_audits: list[dict[str, Any]] = []
+    try:
+        opportunities = db.table("saas_opportunities").select(
+            "id,market_pattern_id,name,summary,status,scoring_status,score_evidence,weighted_score"
+        ).order("created_at", desc=True).limit(250).execute().data or []
+        if opportunities:
+            patterns = db.table("market_problem_patterns").select(
+                "id,title,description,status,confidence"
+            ).limit(500).execute().data or []
+            pattern_links = db.table("market_pattern_pains").select(
+                "market_pattern_id,company_pain_id"
+            ).limit(2000).execute().data or []
+            pains = db.table("business_pain_hypotheses").select(
+                "id,lead_id,snapshot_id,statement,status,confidence,evidence"
+            ).limit(2000).execute().data or []
+            assessments = db.table("opportunity_assessments").select(
+                "id,opportunity_id,market_pattern_id,approval_status,score_evidence,approved_at,created_at"
+            ).order("approved_at", desc=True).limit(1000).execute().data or []
+            snapshots = db.table("company_research_snapshots").select(
+                "snapshot_id,lead_id,created_at"
+            ).limit(2000).execute().data or []
+            opportunity_audits = build_opportunity_evidence_audits(
+                opportunities, patterns, pattern_links, pains, assessments,
+                companies=leads, snapshots=snapshots,
+            )
+    except Exception as exc:
+        opportunity_audit_available = False
+        report_error(exc, module="daily_briefing", operation="opportunity_evidence_audit")
+
     research_leads = []
     for row in leads:
         source = str(row.get("source") or "")
@@ -191,6 +297,162 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
             )
     else:
         lines.append("- Nincs olyan strukturált kutatási lead, amelyhez még ne tartozna feladat.")
+
+    lines += ["", "## CRM outcome visszacsatolás"]
+    if not outcome_learning_available:
+        lines.append("- A CRM outcome-adatok most nem olvashatók; a hiányzó adatot nem tekintjük nulla eredménynek.")
+    elif not outcome_learning_report.get("total_leads"):
+        lines.append("- Nincs vizsgálható lead az outcome-elemzéshez.")
+    else:
+        counts = outcome_learning_report["counts"]
+        lines += [
+            f"- Értékes üzleti előrelépés: {counts['positive']}",
+            f"- Negatív üzleti eredmény / elvesztett lead: {counts['negative']}",
+            f"- Válasz / érdeklődés (még nem konverzió): {counts['engagement']}",
+            f"- Válasz nélkül: {counts['no_response']} (nem minősítjük automatikusan negatívnak)",
+            f"- Ellentmondó CRM/task jelzés: {counts['conflict']} (kizárva a tanulásból)",
+            f"- Még nem besorolható: {counts['unknown']}",
+        ]
+        eligible_segments = [
+            item for item in outcome_learning_report["segments"]
+            if item["eligible_for_learning"]
+        ]
+        if eligible_segments:
+            for item in sorted(
+                eligible_segments,
+                key=lambda row: (row["positive_rate"] if row["positive_rate"] is not None else -1,
+                                 row["decision_sample_count"]),
+                reverse=True,
+            )[:5]:
+                lines.append(
+                    f"- Tanulási minta – {item['dimension']}={item['value']}: "
+                    f"{item['decision_sample_count']} döntési eset, "
+                    f"pozitív arány {item['positive_rate']:.0%} "
+                    f"({item['positive_count']} pozitív / {item['negative_count']} negatív)."
+                )
+        else:
+            lines.append("- Még nincs legalább 3 pozitív/negatív döntési esetet tartalmazó összehasonlítható csoport; a rendszer nem tanul kis mintából.")
+        lines.append("- Az elemzés read-only; nem írja át a leadpontszámokat és nem indít kapcsolatfelvételt.")
+
+    lines += ["", "## Human Decision Benchmark – emberi döntések és későbbi eredmények"]
+    if not human_benchmark_available:
+        lines.append("- A benchmark review-adatok most nem olvashatók; a hiányzó adatot nem tekintjük nulla döntésnek.")
+    else:
+        hb = human_benchmark_report
+        decision_metrics = hb["human_decision"]
+        outcome_metrics = hb["later_business_outcome"]
+        lines += [
+            f"- Elérhető review adatforrások: {', '.join(hb.get('available_review_sources', []))}.",
+            f"- Rögzített emberi review esemény: {hb['review_event_count']}; "
+            f"előzetes, időbélyegzett score-pillanatképpel értékelhető: {hb['scorable_review_count']}.",
+            f"- Későbbi CRM kimeneti jelöltek: {hb['outcome_candidate_count']}; "
+            f"korábbi lead-score pillanatképpel értékelhető: {hb['scorable_outcome_count']}.",
+        ]
+        for source, metrics in hb["human_decision_by_source"].items():
+            lines.append(
+                f"- Emberi döntés – {source}: n={metrics['sample_count']}; "
+                f"ROC AUC={metrics['roc_auc']}; average precision={metrics['average_precision']}; "
+                f"pozitív átlagpont={metrics['mean_positive_score']}; "
+                f"negatív átlagpont={metrics['mean_negative_score']}."
+            )
+            if metrics["probability_sample_count"]:
+                lines.append(
+                    f"  Kalibrált valószínűség alminta: n={metrics['probability_sample_count']}; "
+                    f"Brier={metrics['brier_score']}; ECE={metrics['expected_calibration_error']}."
+                )
+            if not metrics["ranking_eligible_for_interpretation"]:
+                lines.append("  A minimum 10 minta és mindkét osztály feltétele még nem teljesül.")
+        if not hb["human_decision_by_source"]:
+            lines.append("- Még nincs emberi döntéshez kapcsolható, időbélyegzett score-pillanatkép.")
+        if outcome_metrics["sample_count"]:
+            lines.append(
+                f"- Későbbi üzleti eredmény (lead research score): n={outcome_metrics['sample_count']}; "
+                f"ROC AUC={outcome_metrics['roc_auc']}; average precision={outcome_metrics['average_precision']}; "
+                f"pozitív átlagpont={outcome_metrics['mean_positive_score']}; "
+                f"negatív átlagpont={outcome_metrics['mean_negative_score']}."
+            )
+            if not outcome_metrics["ranking_eligible_for_interpretation"]:
+                lines.append("- A CRM outcome minta még nem éri el a minimum 10 esetet és a két osztályt.")
+        else:
+            lines.append("- A CRM outcome-okhoz még nincs az eredmény előtt rögzített lead-score pillanatkép.")
+        lines.append(
+            f"- Kizárások: hiányzó score-pillanatkép={hb['excluded']['missing_prediction_snapshot']}; "
+            f"érvénytelen score={hb['excluded']['invalid_prediction_score']}; "
+            f"nem döntés előtti időbélyeg={hb['excluded']['prediction_not_predecision']}; "
+            f"ellentmondó outcome={hb['excluded']['conflicting_outcome']}; "
+            f"válasz nélkül={hb['excluded']['no_response']}."
+        )
+        lines.append("- Csak offline, read-only értékelés; nem tanít modellt, nem módosít pontszámot és nem automatizál emberi döntést.")
+
+    lines += ["", "## Evidence Quality & Confidence Calibration"]
+    if not evidence_quality_available:
+        lines.append("- A bizonyítékminőségi adatok most nem olvashatók; a hiányzó adatot nem tekintjük nulla bizonyítéknak.")
+    else:
+        eq = evidence_quality_report
+        if not eq.get("evidence_count"):
+            lines.append("- Még nincs indexelt, strukturált forrásbizonyíték a minőség és frissesség értékeléséhez.")
+        else:
+            avg = eq.get("average_metadata_quality_score")
+            lines += [
+                f"- Vizsgált forrásbizonyítékok: {eq['evidence_count']}; forrástartományok: {eq['domain_count']}.",
+                f"- Átlagos metaadat-minőség: {avg}/100 (frissesség, eredet/proveniencia és kivonat teljessége; nem igazságérték).",
+                f"- Dátum nélküli vagy nem értékelhető korú bizonyíték: {eq['undated_count']}.",
+            ]
+            eligible_sources = [item for item in eq["source_outcomes"] if item["eligible_for_outcome_analysis"]]
+            if eligible_sources:
+                for item in sorted(eligible_sources, key=lambda row: row["positive_rate"] or 0, reverse=True)[:5]:
+                    lines.append(
+                        f"- Megfigyelt CRM-kimenet – {item['domain']}: {item['decision_sample_count']} döntés, "
+                        f"{item['positive_rate']:.0%} pozitív; ez kapcsolt lead-eredmény, nem forrásigazság."
+                    )
+            else:
+                lines.append("- Nincs olyan forrástartomány, amelyhez legalább 3 pozitív/negatív CRM-döntés kapcsolható.")
+        eligible_buckets = [item for item in eq.get("confidence_calibration", []) if item["eligible_for_calibration"]]
+        if eligible_buckets:
+            for item in eligible_buckets:
+                lines.append(
+                    f"- Confidence={item['confidence_bucket']}: {item['decision_sample_count']} döntés, "
+                    f"megfigyelt pozitív arány {item['observed_positive_rate']:.0%}."
+                )
+        else:
+            lines.append("- A high/medium/low bizonyossági kategóriák kalibrálásához még nincs elegendő pozitív/negatív CRM-minta.")
+        lines.append("- Csak read-only elemzés; nem módosít forrásreputációt, confidence-ot vagy leadpontszámot.")
+
+    lines += ["", "## Opportunity Evidence Audit – teljes bizonyítéklánc"]
+    if not opportunity_audit_available:
+        lines.append("- Az opportunity audit táblái vagy adatai most nem olvashatók; a lánc állapotát nem tekintjük üresnek.")
+    elif not opportunity_audits:
+        lines.append("- Nincs jelenleg rögzített SaaS üzleti lehetőség.")
+    else:
+        for audit in opportunity_audits:
+            lines.append(
+                f"- **{audit['opportunity_name']}** – állapot: {audit['opportunity_status']}; "
+                f"vállalatok: {audit['company_count']}; bizonyítékok: {audit['evidence_count']} "
+                f"(támogató {audit['supporting_count']}, ellen {audit['contradicting_count']}, "
+                f"kontekstus {audit['context_count']})."
+            )
+            for stage in audit["chain"]:
+                label = stage.get("label") or stage.get("id") or "Ismeretlen"
+                status = stage.get("status") or "nincs státusz"
+                lines.append(f"  - Láncszem [{stage['stage']}]: {label} – {status}.")
+            for item in audit["evidence"]:
+                lines.append(
+                    f"  - Bizonyíték [{item['evidence_type']}]: {item['source_url'] or 'forrás URL hiányzik'}; "
+                    f"dátum: {item['observed_at']}; {item['excerpt'][:240]}"
+                )
+            for item in audit["contradictions"]:
+                lines.append(
+                    f"  - **ELLENTMONDÁS / ellenbizonyíték:** {item.get('detail') or item.get('excerpt') or item.get('type')}; "
+                    f"forrás: {item.get('source_url') or 'nincs megadva'}."
+                )
+            for item in audit["missing_information"]:
+                lines.append(f"  - **HIÁNYZÓ INFORMÁCIÓ:** {item}")
+            lines.append(
+                "  - Pontozási lefedettség: " + ", ".join(
+                    f"{key}={value}" for key, value in audit["score_dimension_coverage"].items()
+                ) + "."
+            )
+        lines.append("- Az audit csak explicit módon rögzített bizonyítékot és ellentmondást mutat; nem állítja, hogy a fel nem jegyzett ellentmondás nem létezik. Csak olvas, nem módosít opportunity-t vagy pontszámot.")
 
     lines += ["", "## Kiemelt nyitott feladatok"]
     lines += [f"- {x.get('title') or 'Névtelen feladat'} (prioritás: {x.get('priority')})" for x in priority_tasks[:10]]

@@ -68,6 +68,21 @@ def _dossier_value(value: Any) -> dict[str, Any]:
     return value
 
 
+def _has_completed_deep_research(dossier: dict[str, Any]) -> bool:
+    """Recognize a completed deep-research assessment, including an explicit insufficient-evidence result.
+
+    Global discovery snapshots contain grounded starter facts but no versioned
+    lead-fit assessment. They must not be mistaken for a completed dossier just
+    because their timestamp is fresh.
+    """
+    assessment = dossier.get("lead_fit_assessment")
+    return (
+        isinstance(assessment, dict)
+        and assessment.get("assessment_version") == "1.0"
+        and assessment.get("status") in {"assessed", "insufficient_evidence"}
+    )
+
+
 def _is_uncontacted(lead: dict[str, Any]) -> bool:
     status = str(lead.get("status") or "").strip().casefold()
     if status in _OUTREACH_STATUSES or lead.get("reply_category") or lead.get("last_inbound_message_id"):
@@ -138,12 +153,19 @@ def plan_company_research_refresh_candidates(
         if not decision["eligible"]:
             continue
         dossier = _dossier_value(latest_dossiers.get(lead_id))
-        if not is_company_dossier_stale(dossier, max_age_days=max_age_days, now=reference_time):
+        deep_research_required = bool(dossier) and not _has_completed_deep_research(dossier)
+        stale = is_company_dossier_stale(dossier, max_age_days=max_age_days, now=reference_time)
+        if not deep_research_required and not stale:
             continue
 
         uncontacted = _is_uncontacted(lead)
         age = _age_seconds(dossier, reference_time)
-        reason = "missing_dossier" if not dossier else "dossier_stale"
+        if not dossier:
+            reason = "missing_dossier"
+        elif deep_research_required:
+            reason = "deep_research_required"
+        else:
+            reason = "dossier_stale"
         candidate = {
             "lead_id": lead_id,
             "company_name": str(lead.get("company_name") or "").strip(),

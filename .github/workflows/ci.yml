@@ -70,7 +70,20 @@ jobs:
         run: |
           set -euo pipefail
           sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          key_file=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          # Retry peer resets/timeouts from the external PGDG key endpoint; fail closed if no key arrives.
+          for attempt in 1 2 3 4 5; do
+            if sudo curl --http1.1 --fail --silent --show-error --location --retry 3 --retry-all-errors --retry-connrefused --retry-delay 3 --connect-timeout 30 --max-time 180 https://www.postgresql.org/media/keys/ACCC4CF8.asc --output "$key_file"; then
+              break
+            fi
+            sudo rm -f "$key_file"
+            if [ "$attempt" -eq 5 ]; then
+              echo "Unable to download the PostgreSQL PGDG signing key after retries." >&2
+              exit 1
+            fi
+            sleep $((attempt * 5))
+          done
+          test -s "$key_file"
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update
           sudo apt-get install --yes postgresql-client-17
@@ -171,7 +184,7 @@ jobs:
             echo "pgTAP reported failed company research worker operations assertions."
             exit 1
           fi
-          grep -q '1..15' <<< "$worker_ops_output"
+          grep -q '1..17' <<< "$worker_ops_output"
           PGPASSWORD=postgres psql "$db_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127220000_company_research_worker_ops.sql
 
   backup-restore-integration:
@@ -776,7 +789,16 @@ jobs:
           fi
           grep -q '1..8' <<< "$saas_review_output"
           # Replay the review migration to verify idempotence and preserve review history.
-          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128110000_saas_opportunity_review_workflow.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201010000_capture_human_decision_prediction_snapshots.sql
+          prediction_snapshot_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/human_decision_prediction_snapshots.test.sql)"
+          printf '%s\n' "$prediction_snapshot_output"
+          if grep -q '^not ok ' <<< "$prediction_snapshot_output"; then
+            echo "pgTAP reported failed human decision prediction snapshot assertions."
+            exit 1
+          fi
+          grep -q '1..10' <<< "$prediction_snapshot_output"
+          # Replaying the additive snapshot migration must preserve its triggers and columns.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201010000_capture_human_decision_prediction_snapshots.sql
           # Verify the full cross-company pattern -> SaaS shortlist -> assessment path.
           opportunity_e2e_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/opportunity_discovery_e2e.test.sql)"
           printf '%s\n' "$opportunity_e2e_output"
@@ -787,6 +809,10 @@ jobs:
           grep -q '1..18' <<< "$opportunity_e2e_output"
           # Persist canonical source evidence across Lead, dossier and Opportunity domains.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127140000_intelligence_evidence_store.sql
+          # The lead lockdown grants UPDATE on operational columns that exist
+          # at application time. Reapply it after research_evidence is added so
+          # the new structured evidence column is included in that allowlist.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
           intelligence_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/intelligence_evidence_store.test.sql)"
           printf '%s\n' "$intelligence_output"
           if grep -q '^not ok ' <<< "$intelligence_output"; then
@@ -826,7 +852,7 @@ jobs:
           test "$remaining" = "2"
           index_count="$(PGPASSWORD=postgres psql "$preflight_url" --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='leads' AND indexname='leads_email_normalized_uidx'")"
           test "$index_count" = "0"
-      - name: Replay remaining production-ledger migrations and verify all 41 files
+      - name: Replay remaining production-ledger migrations and verify all 43 files
         shell: bash
         run: |
           set -euo pipefail
@@ -843,6 +869,17 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205134_index_company_research_jobs_lead_id.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205410_make_backend_only_rls_denials_explicit.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201000524_fix_worker_control_auth_and_market_pattern_index.sql
+          worker_forward_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_research_worker_ops.test.sql)"
+          printf '%s\\n' "$worker_forward_output"
+          if grep -q '^not ok ' <<< "$worker_forward_output"; then
+            echo "pgTAP reported failed forward worker-control authentication assertions."
+            exit 1
+          fi
+          grep -q '1..17' <<< "$worker_forward_output"
+          # RLS optimization rebuilds command-specific policies, including lead INSERT/DELETE.
+          # Reapply the final lead lockdown after all policy-rebuilding migrations.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 <<'SQL'
           DO $complete_migration_replay$
           DECLARE
@@ -897,8 +934,8 @@ jobs:
             echo "pgTAP reported failed SECURITY DEFINER authorization assertions."
             exit 1
           fi
-          grep -q '1..42' <<< "$security_definer_output"
-      - name: Verify service-role lead ACLs and audit/RBAC catalog postconditions
+          grep -q '1..44' <<< "$security_definer_output"
+      - name: Verify authenticated and service-role lead ACLs and audit/RBAC catalog postconditions
         shell: bash
         run: |
           set -euo pipefail
@@ -907,10 +944,10 @@ jobs:
           service_role_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/service_role_lead_privileges.test.sql)"
           printf '%s\\n' "$service_role_output"
           if grep -q '^not ok ' <<< "$service_role_output"; then
-            echo "pgTAP reported failed service-role lead privilege assertions."
+            echo "pgTAP reported failed authenticated/service-role lead privilege assertions."
             exit 1
           fi
-          grep -q '1..5' <<< "$service_role_output"
+          grep -q '1..10' <<< "$service_role_output"
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
       - name: Run real encrypted backup and restore roundtrip

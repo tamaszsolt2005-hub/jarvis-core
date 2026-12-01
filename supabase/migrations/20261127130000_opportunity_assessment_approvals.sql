@@ -56,6 +56,8 @@ CREATE INDEX IF NOT EXISTS opportunity_assessments_created_idx
   ON public.opportunity_assessments (approved_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS opportunity_assessments_opportunity_idx
   ON public.opportunity_assessments (opportunity_id, approved_at DESC);
+CREATE INDEX IF NOT EXISTS opportunity_assessments_market_pattern_idx
+  ON public.opportunity_assessments (market_pattern_id);
 
 CREATE OR REPLACE FUNCTION public.guard_opportunity_assessment_insert()
 RETURNS trigger LANGUAGE plpgsql SET search_path = ''

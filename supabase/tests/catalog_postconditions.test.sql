@@ -13,6 +13,10 @@ DECLARE
     'lead_company_aliases', 'lead_contact_candidates'
   ];
 BEGIN
+  IF to_regclass('public.opportunity_assessments_market_pattern_idx') IS NULL THEN
+    RAISE EXCEPTION 'missing market_pattern_id foreign-key covering index on opportunity_assessments';
+  END IF;
+
   -- All expected application relations exist, are owned by the fixture owner,
   -- and have RLS enabled.
   SELECT count(*) INTO object_count
@@ -135,9 +139,7 @@ BEGIN
        'jarvis_memory_admin_operator_insert',
        'jarvis_memory_admin_operator_update',
        'jarvis_memory_admin_operator_delete',
-       'leads_admin_operator_insert',
        'leads_admin_operator_update',
-       'leads_admin_operator_delete',
        'posts_admin_operator_insert',
        'posts_admin_operator_update',
        'posts_admin_operator_delete',
@@ -149,8 +151,8 @@ BEGIN
        'settings_admin_update',
        'settings_admin_delete'
      ]);
-  IF object_count <> 19 THEN
-    RAISE EXCEPTION 'expected 19 command-specific RLS policies after optimization, found %', object_count;
+  IF object_count <> 17 THEN
+    RAISE EXCEPTION 'expected 17 command-specific RLS policies after lead-write lockdown, found %', object_count;
   END IF;
 
   IF NOT EXISTS (
@@ -194,6 +196,67 @@ BEGIN
      OR has_table_privilege('service_role', 'public.tasks', 'UPDATE')
      OR has_table_privilege('service_role', 'public.tasks', 'DELETE') THEN
     RAISE EXCEPTION 'task table grants bypass atomic approval RPC';
+  END IF;
+
+  -- Lead identity/consent writes are RPC-only for both authenticated and service roles.
+  IF has_table_privilege('authenticated', 'public.leads', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.leads', 'UPDATE')
+     OR has_table_privilege('authenticated', 'public.leads', 'DELETE')
+     OR has_table_privilege('authenticated', 'public.leads', 'TRUNCATE')
+     OR has_table_privilege('service_role', 'public.leads', 'INSERT')
+     OR has_table_privilege('service_role', 'public.leads', 'UPDATE')
+     OR has_table_privilege('service_role', 'public.leads', 'DELETE')
+     OR has_table_privilege('service_role', 'public.leads', 'TRUNCATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'company_name', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'website', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'email', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'consent_basis', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'approved_to_contact', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'consent_confirmed_at', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.leads', 'created_at', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'company_name', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'website', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'email', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'consent_basis', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'approved_to_contact', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'consent_confirmed_at', 'UPDATE')
+     OR has_column_privilege('service_role', 'public.leads', 'created_at', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.leads', 'research_evidence', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.leads', 'status', 'UPDATE')
+     OR NOT has_column_privilege('service_role', 'public.leads', 'research_evidence', 'UPDATE')
+     OR NOT has_column_privilege('service_role', 'public.leads', 'status', 'UPDATE')
+     OR has_function_privilege('authenticated',
+        'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role',
+        'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE') THEN
+    RAISE EXCEPTION
+       'lead ACL mismatch (auth_table_iud=%, auth_status_update=%, auth_research_update=%, auth_identity_update=%, auth_rpc_exec=%, service_table_iud=%, service_status_update=%, service_research_update=%, service_identity_update=%, service_rpc_exec=%, aliases_select=%, candidates_select=%)',
+       has_table_privilege('authenticated', 'public.leads', 'INSERT')
+         OR has_table_privilege('authenticated', 'public.leads', 'UPDATE')
+         OR has_table_privilege('authenticated', 'public.leads', 'DELETE')
+         OR has_table_privilege('authenticated', 'public.leads', 'TRUNCATE'),
+       has_column_privilege('authenticated', 'public.leads', 'status', 'UPDATE'),
+       has_column_privilege('authenticated', 'public.leads', 'research_evidence', 'UPDATE'),
+       has_column_privilege('authenticated', 'public.leads', 'company_name', 'UPDATE'),
+       has_function_privilege('authenticated', 'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE'),
+       has_table_privilege('service_role', 'public.leads', 'INSERT')
+         OR has_table_privilege('service_role', 'public.leads', 'UPDATE')
+         OR has_table_privilege('service_role', 'public.leads', 'DELETE')
+         OR has_table_privilege('service_role', 'public.leads', 'TRUNCATE'),
+       has_column_privilege('service_role', 'public.leads', 'status', 'UPDATE'),
+       has_column_privilege('service_role', 'public.leads', 'research_evidence', 'UPDATE'),
+       has_column_privilege('service_role', 'public.leads', 'company_name', 'UPDATE'),
+       has_function_privilege('service_role', 'public.upsert_company_lead(text,text,text,text,text,text,boolean,timestamptz)', 'EXECUTE'),
+       has_table_privilege('service_role', 'public.lead_company_aliases', 'SELECT'),
+       has_table_privilege('service_role', 'public.lead_contact_candidates', 'SELECT');
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'leads'
+      AND policyname IN ('leads_admin_operator_insert', 'leads_admin_operator_delete')
+  ) THEN
+    RAISE EXCEPTION 'obsolete direct lead INSERT/DELETE policies remain';
   END IF;
 
   IF NOT has_table_privilege('authenticated', 'public.logs', 'SELECT')
@@ -520,6 +583,43 @@ BEGIN
     RAISE EXCEPTION 'lead email history/contact-control RPC EXECUTE matrix is incorrect';
   END IF;
 
-  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15+ baseline and 19 command-specific policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
+  -- Forward-only hardening: worker-control RPCs must bind to a real Auth UID,
+  -- and the opportunity assessment FK must have its supporting index.
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'company_research_worker_control_state'
+       AND p.prosrc ILIKE '%auth.uid() IS NULL%'
+  ) THEN
+    RAISE EXCEPTION 'worker-control read RPC does not reject a missing auth.uid()';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname = 'company_research_worker_set_paused'
+       AND p.prosrc ILIKE '%v_actor uuid := auth.uid()%'
+       AND p.prosrc NOT ILIKE '%->> ''sub''%'
+  ) THEN
+    RAISE EXCEPTION 'worker-control write RPC does not derive its actor from auth.uid()';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_index i
+      JOIN pg_class idx ON idx.oid = i.indexrelid
+     WHERE i.indrelid = 'public.opportunity_assessments'::regclass
+       AND idx.relname = 'opportunity_assessments_market_pattern_idx'
+       AND i.indisvalid
+       AND i.indisready
+  ) THEN
+    RAISE EXCEPTION 'opportunity_assessments.market_pattern_id index is missing or invalid';
+  END IF;
+
+  RAISE NOTICE 'Catalog postconditions passed: ownership, RLS, task read policy, 15+ baseline and 17 command-specific policies, API grants, audit triggers and private atomic-approval RPC ACLs.';
 END
 $catalog_postconditions$;

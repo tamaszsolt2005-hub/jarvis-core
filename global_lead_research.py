@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from google.genai import types
 
-from jarvis_common import get_gemini_client, get_model_name, log_event, audit_event, get_enforced_user_supabase
+from jarvis_common import get_gemini_client, get_model_name, log_event, audit_event, get_enforced_user_supabase, get_service_supabase
 from jarvis_errors import report_error
 from lead_identity import upsert_company_lead
 from company_dossier import build_company_dossier, render_company_dossier, stamp_company_dossier
@@ -19,6 +19,7 @@ from company_research_store import save_company_research_snapshot
 
 
 MAX_RESULTS = 15
+MAX_RESEARCH_OUTPUT_TOKENS = 8192
 RESEARCH_API_MAX_ATTEMPTS = 3
 EXISTING_LEAD_PAGE_SIZE = 1000
 DEFAULT_MARKET = "Hungary"
@@ -135,11 +136,24 @@ def _is_retryable_research_error(exc: Exception) -> bool:
         status = int(status)
     except (TypeError, ValueError):
         status = None
-    if status in {408, 425, 429, 500, 502, 503, 504}:
+    # A hard project/model quota exhaustion is not fixed by replaying the
+    # same request; retrying it only multiplies consumption. Inspect the text
+    # even when an SDK exception does not expose its HTTP status separately.
+    message = str(exc).casefold()
+    hard_quota_markers = (
+        "exceeded your current quota", "quota exceeded",
+        "generate_content_free_tier_requests", "limit: 0",
+        "check your plan and billing details",
+    )
+    if any(marker in message for marker in hard_quota_markers):
+        return False
+    # Capacity/rate limiting 429s without a hard-quota message remain transient.
+    if status == 429:
+        return True
+    if status in {408, 425, 500, 502, 503, 504}:
         return True
     if status is not None:
         return False
-    message = str(exc).casefold()
     return any(token in message for token in (
         "timeout", "timed out", "temporarily unavailable",
         "connection reset", "connection aborted", "rate limit",
@@ -265,8 +279,13 @@ def research_global_companies(
     enforced = get_enforced_user_supabase(
         auth_session, "leads.write", allowed_roles={"admin", "operator"}
     )
+    identity_db = db
     if enforced is not None:
         db, _ = enforced
+        # The identity RPC is intentionally service_role-only. Keep all reads,
+        # audit writes and research-evidence updates on the verified user client;
+        # use the privileged client only for this single RPC after RBAC succeeds.
+        identity_db = get_service_supabase()
 
     market_country = get_research_market(db) if market_country is None else market_country
     if not isinstance(market_country, str) or market_country not in set(MARKET_ALIASES.values()):
@@ -302,6 +321,9 @@ def research_global_companies(
     )
     config = types.GenerateContentConfig(
         tools=[types.Tool(google_search=types.GoogleSearch())],
+        # Bound generated output to keep each scheduled research call's token
+        # consumption predictable; the workflow runs at most once per day.
+        max_output_tokens=MAX_RESEARCH_OUTPUT_TOKENS,
     )
     response = _generate_research_with_retry(
         client, model=get_model_name(), prompt=prompt, config=config
@@ -370,7 +392,7 @@ def research_global_companies(
             raise RuntimeError("A kutatási lead mentése leállítva: a pending auditbejegyzés nem menthető.")
         try:
             identity_result = upsert_company_lead(
-                db,
+                identity_db,
                 company_name=name,
                 website=website,
                 notes=notes,

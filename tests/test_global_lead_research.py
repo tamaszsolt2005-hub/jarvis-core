@@ -218,6 +218,61 @@ def test_global_research_stores_company_only_without_contact_permission(monkeypa
     assert len(snapshot_manifest["content_sha256"]) == 64
 
 
+
+def test_enforced_global_research_uses_service_client_only_for_identity_rpc(monkeypatch):
+    company = {
+        "company_name": "Acme Systems",
+        "website": "https://acme.example",
+        "source_url": "https://acme.example/about",
+        "company_facts": [{
+            "category": "products_services",
+            "fact": "Manufactures industrial control systems.",
+            "source_url": "https://acme.example/products",
+        }],
+    }
+    response = {
+        "text": json.dumps({"companies": [company]}),
+        "candidates": [{
+            "grounding_metadata": {
+                "grounding_chunks": [
+                    {"web": {"uri": "https://acme.example/about"}},
+                    {"web": {"uri": "https://acme.example/products"}},
+                ]
+            }
+        }],
+    }
+    monkeypatch.setattr(research.types, "GenerateContentConfig", lambda **kwargs: kwargs)
+    monkeypatch.setattr(research.types, "Tool", lambda **kwargs: kwargs)
+    monkeypatch.setattr(research.types, "GoogleSearch", lambda: {})
+    monkeypatch.setattr(research, "get_model_name", lambda: "test-model")
+    monkeypatch.setattr(research, "log_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(research, "audit_event", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(
+        research, "get_enforced_user_supabase",
+        lambda *_args, **_kwargs: (user_db, {"role": "operator"}),
+    )
+    user_db = FakeDB()
+    service_db = FakeDB()
+    monkeypatch.setattr(research, "get_service_supabase", lambda: service_db)
+    monkeypatch.setattr(
+        research, "save_company_research_snapshot",
+        lambda _db, **kwargs: {"snapshot_id": kwargs["dossier"]["snapshot_id"]},
+    )
+
+    result = research.research_global_companies(
+        user_db, "globális cégek", FakeClient(response),
+        auth_session={"access_token": "verified-user-token"},
+    )
+
+    assert result["saved_count"] == 1
+    assert len(service_db.inserted) == 1
+    assert service_db.inserted[0]["company_name"] == "Acme Systems"
+    assert user_db.inserted == []
+    assert len(user_db.updated) == 1
+    assert user_db.updated[0]["payload"]["research_evidence"][0]["source_url"] == "https://acme.example/products"
+
+
+
 def test_global_research_deduplicates_existing_company(monkeypatch):
     company = {
         "company_name": "Acme Systems",
@@ -421,6 +476,7 @@ def test_global_research_uses_default_market_when_market_is_omitted(monkeypatch)
 
     result = research.research_global_companies(FakeDB(), "test", FakeClient(response))
     assert result["market_country"] == "Hungary"
+    assert captured["max_output_tokens"] == research.MAX_RESEARCH_OUTPUT_TOKENS
 
 
 def test_global_research_marks_insert_without_database_confirmation_unknown(monkeypatch):
@@ -493,3 +549,32 @@ def test_global_research_deduplicates_company_beyond_first_database_page(monkeyp
     assert result["saved_count"] == 0
     assert result["skipped_count"] == 1
     assert db.inserted == []
+
+
+def test_gemini_quota_429_is_not_retried():
+    class QuotaExceeded(Exception):
+        status_code = 429
+
+    error = QuotaExceeded("429 RESOURCE_EXHAUSTED: project quota exceeded")
+    assert research._is_retryable_research_error(error) is False
+
+
+def test_transient_server_error_remains_retryable():
+    class TemporaryServerError(Exception):
+        status_code = 503
+
+    assert research._is_retryable_research_error(TemporaryServerError("unavailable")) is True
+
+
+def test_transient_gemini_429_remains_retryable():
+    class CapacityLimited(Exception):
+        status_code = 429
+
+    assert research._is_retryable_research_error(
+        CapacityLimited("RESOURCE_EXHAUSTED: temporary capacity contention")
+    ) is True
+
+
+def test_gemini_quota_message_is_not_retried_without_status_metadata():
+    error = RuntimeError("RESOURCE_EXHAUSTED: You exceeded your current quota")
+    assert research._is_retryable_research_error(error) is False

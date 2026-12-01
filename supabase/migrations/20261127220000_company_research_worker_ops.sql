@@ -42,7 +42,7 @@ DECLARE
   v_events jsonb;
   v_job_events jsonb;
 BEGIN
-  IF COALESCE(v_role, '') NOT IN ('admin', 'operator', 'reader') THEN
+  IF auth.uid() IS NULL OR COALESCE(v_role, '') NOT IN ('admin', 'operator', 'reader') THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'research_control_read_forbidden';
   END IF;
   SELECT * INTO v_state
@@ -129,9 +129,9 @@ SET search_path = ''
 AS $worker_ops$
 DECLARE
   v_role text := auth.jwt() -> 'app_metadata' ->> 'role';
-  v_actor uuid := NULLIF(auth.jwt() ->> 'sub', '')::uuid;
+  v_actor uuid := auth.uid();
 BEGIN
-  IF COALESCE(v_role, '') NOT IN ('admin', 'operator') THEN
+  IF v_actor IS NULL OR COALESCE(v_role, '') NOT IN ('admin', 'operator') THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'research_control_write_forbidden';
   END IF;
   IF p_paused IS NULL OR p_note IS NULL

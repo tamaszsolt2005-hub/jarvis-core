@@ -257,6 +257,39 @@ def test_gemini_adapter_retries_only_transient_errors():
     assert result["research"] == response.text
 
 
+@pytest.mark.parametrize("status,message", [
+    (429, "RESOURCE_EXHAUSTED: You exceeded your current quota. Check your plan and billing details."),
+    (429, "Quota exceeded for metric: generate_content_free_tier_requests, limit: 0"),
+    (None, "RESOURCE_EXHAUSTED: quota exceeded; limit: 0"),
+])
+def test_gemini_adapter_does_not_retry_hard_quota_exhaustion(status, message):
+    from types import SimpleNamespace
+
+    class QuotaError(RuntimeError):
+        pass
+
+    if status is not None:
+        QuotaError.status_code = status
+
+    class FakeModels:
+        calls = 0
+
+        def generate_content(self, **kwargs):
+            self.calls += 1
+            raise QuotaError(message)
+
+    models = FakeModels()
+    provider = GeminiGoogleSearchCompanyResearchProvider(
+        client=SimpleNamespace(models=models),
+        model="gemini-test",
+        max_attempts=3,
+        sleep=lambda _delay: None,
+    )
+    with pytest.raises(QuotaError):
+        provider.research_company(prompt="research", heartbeat=None)
+    assert models.calls == 1
+
+
 def test_gemini_adapter_does_not_retry_non_transient_errors():
     from types import SimpleNamespace
 
