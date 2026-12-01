@@ -16,6 +16,7 @@ def _event(event_id, decision, score, *, captured="2026-11-01T10:00:00Z", review
         "prediction_snapshot": {
             "score": score * 100,
             "score_scale": "0_to_100",
+            "score_kind": "business_fit_score",
             "probability": score,
             "captured_at": captured,
         },
@@ -30,7 +31,7 @@ def test_human_decision_metrics_confusion_and_calibration():
         _event("4", "rejected", 0.1),
     ]
     report = build_human_decision_benchmark(events, min_sample_size=4)
-    metrics = report["human_decision_by_source"]["lead_review"]
+    metrics = report["human_decision_by_source"]["lead_review:business_fit_score"]
     assert metrics["sample_count"] == 4
     assert metrics["roc_auc"] == 1.0
     assert metrics["confusion_matrix"] == {"tp": 2, "fp": 0, "tn": 2, "fn": 0}
@@ -99,8 +100,8 @@ def test_small_or_single_class_samples_are_not_eligible_for_interpretation():
     events = [_event("1", "approved", 0.9), _event("2", "approved", 0.8)]
     report = build_human_decision_benchmark(events, min_sample_size=2)
     assert report["human_decision"]["sample_count"] == 2
-    assert report["human_decision_by_source"]["lead_review"]["ranking_eligible_for_interpretation"] is False
-    assert report["human_decision_by_source"]["lead_review"]["limitations"]
+    assert report["human_decision_by_source"]["lead_review:business_fit_score"]["ranking_eligible_for_interpretation"] is False
+    assert report["human_decision_by_source"]["lead_review:business_fit_score"]["limitations"]
 
 
 def test_report_is_read_only_and_validates_parameters():
@@ -120,14 +121,14 @@ def test_report_is_read_only_and_validates_parameters():
 def test_uncalibrated_model_score_is_ranking_only_not_probability():
     events = [
         {"id": "prob", "event_type": "approved", "reviewed_at": "2026-11-02T10:00:00Z",
-         "prediction_snapshot": {"score": 80, "score_scale": "0_to_100",
+         "prediction_snapshot": {"score": 80, "score_scale": "0_to_100", "score_kind": "business_fit_score",
                                  "probability": 0.8, "captured_at": "2026-11-01T10:00:00Z"}},
         {"id": "score", "event_type": "rejected", "reviewed_at": "2026-11-02T10:00:00Z",
          "prediction_snapshot": {"score": 20, "score_scale": "0_to_100",
-                                 "score_kind": "research_priority", "captured_at": "2026-11-01T10:00:00Z"}},
+                                 "score_kind": "business_fit_score", "captured_at": "2026-11-01T10:00:00Z"}},
     ]
     report = build_human_decision_benchmark(events)
-    metrics = report["human_decision_by_source"]["lead_review"]
+    metrics = report["human_decision_by_source"]["lead_review:business_fit_score"]
     assert metrics["sample_count"] == 2
     assert metrics["roc_auc"] == 1.0
     assert metrics["probability_sample_count"] == 1
@@ -175,8 +176,8 @@ def test_later_crm_outcome_never_uses_snapshot_captured_after_outcome():
 def test_different_review_score_families_are_not_pooled():
     events = [
         _event("lead", "approved", 0.9),
-        {**_event("pattern", "validated", 0.1), "source": "market_pattern_review"},
+        {**_event("pattern", "validated", 0.1), "source": "market_pattern_review", "prediction_snapshot": {**_event("pattern", "validated", 0.1)["prediction_snapshot"], "score_kind": "pattern_confidence"}},
     ]
     report = build_human_decision_benchmark(events)
     assert report["human_decision"]["metrics_pooled"] is False
-    assert set(report["human_decision_by_source"]) == {"lead_review", "market_pattern_review"}
+    assert set(report["human_decision_by_source"]) == {"lead_review:business_fit_score", "market_pattern_review:business_fit_score"}
