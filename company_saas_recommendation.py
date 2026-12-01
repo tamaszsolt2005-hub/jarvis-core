@@ -219,6 +219,7 @@ def find_similar_company_precedents(
             "recommended_saas": _text(case.get("recommended_saas"), 240),
             "decision": _text(case.get("decision") or "unknown", 40),
             "observed_outcome": _text(case.get("observed_outcome") or "unknown", 40),
+            "company_lifecycle_stage": _text(case.get("company_lifecycle_stage") or "unknown", 40),
             "evidence_strength": _text(case.get("evidence_strength") or "unknown", 40),
             "price_signal": _text(case.get("price_signal") or "unverified", 40),
         })
@@ -290,9 +291,11 @@ def build_company_saas_recommendation_prompt(
         "similar_company_precedents:[case_id],pain_hypothesis_ids:[pain_id],confidence,unknowns,public_pricing_context}], winner_id, winner_rationale,"
         "purchase_hypothesis, validation_plan, no_recommendation_reason}. "
         "kind must be existing_saas, internal_candidate, custom_build, or no_change. Scores are "
-        "0..100. willingness_to_pay is a hypothesis unless supported by explicit customer pricing "
-        "or transaction evidence. Use price_signal unverified/weak/moderate/strong/paid. Public "
-        "pricing is not proof this company will pay. No made-up source URLs, prices, customers, "
+        "0..100. The current workflow has no company-specific pricing-validation event, so set "
+        "price_signal to unverified and do not claim willingness-to-pay. Put public vendor pricing "
+        "only in public_pricing_context. Similar-company lifecycle stages are not proof that the "
+        "recommended SaaS was bought. Public pricing is not proof this company will pay. "
+        "No made-up source URLs, prices, customers, "
         "or commercial outcomes. Every factual claim needs evidence; identify missing evidence. "
         "If evidence is insufficient, set winner_id null and explain why. "
         "Return 3-8 materially different alternatives when evidence allows. "
