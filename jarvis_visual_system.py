@@ -269,6 +269,11 @@ def inject_jarvis_visual_system() -> None:
           letter-spacing:.14em !important;
           text-transform:uppercase;
         }
+        /* Keep the established login tagline comfortably readable on small screens. */
+        .jarvis-eyebrow {
+          font-size:.875rem !important;
+          letter-spacing:.075em !important;
+        }
         .jarvis-page-subtitle {
           color:#a8bad0 !important;
           font-size:.94rem !important;
