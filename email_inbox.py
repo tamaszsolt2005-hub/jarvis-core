@@ -9,7 +9,7 @@ from email import message_from_bytes
 from email.header import decode_header
 from email.utils import parseaddr
 
-from jarvis_common import env_bool, get_secret, get_service_supabase, log_event, required_secret, audit_event
+from jarvis_common import get_secret, get_service_supabase, log_event, required_secret, audit_event
 from reply_analyzer import classify_reply
 
 OPTOUT_TERMS = (
@@ -75,8 +75,11 @@ def _save_checkpoint(db, uidvalidity: str, last_uid: int) -> None:
     }).execute()
 
 def _run() -> int:
-    if not env_bool("EMAIL_INBOX_MONITOR_ENABLED", False):
-        print("Inbox-ellenőrzés kihagyva: EMAIL_INBOX_MONITOR_ENABLED nincs engedélyezve.")
+    from automation_control import is_automation_enabled
+
+    db = get_service_supabase()
+    if not is_automation_enabled(db, "email_inbox_monitor"):
+        print("Inbox-ellenőrzés kihagyva: az adatbázis-kapcsoló ki van kapcsolva.")
         return 0
     host = get_secret("IMAP_HOST", "imap.gmail.com") or "imap.gmail.com"
     port = int(get_secret("IMAP_PORT", "993") or "993")
@@ -84,7 +87,6 @@ def _run() -> int:
         raise ValueError("IMAP_PORT must be between 1 and 65535.")
     username = required_secret("EMAIL_USER")
     password = required_secret("EMAIL_PASSWORD")
-    db = get_service_supabase()
     processed = 0
 
     with imaplib.IMAP4_SSL(host, port) as mailbox:
