@@ -289,3 +289,24 @@ def test_similar_company_paid_pilot_does_not_transfer_wtp_to_target_company():
     )
     assert result["alternatives"][0]["price_signal"] == "unverified"
     assert result["alternatives"][0]["scores"]["willingness_to_pay"] is None
+
+
+
+def test_vendor_evidence_excerpt_must_be_supported_by_grounding_snippet():
+    pain = {"id": "pain-1", "evidence": [
+        {"source_url": "https://example.com/pain", "excerpt": "Manual inventory reconciliation is documented by the company."}
+    ]}
+    mismatch = validate_company_saas_recommendation(
+        _recommendation(),
+        company_pains=[pain],
+        grounded_source_urls={"https://vendor.example/features"},
+        grounded_source_snippets={"https://vendor.example/features": "A cloud CRM for customer support tickets."},
+    )
+    assert mismatch["winner_id"] is None
+    match = validate_company_saas_recommendation(
+        _recommendation(),
+        company_pains=[pain],
+        grounded_source_urls={"https://vendor.example/features"},
+        grounded_source_snippets={"https://vendor.example/features": "The platform supports inventory reconciliation workflows."},
+    )
+    assert match["winner_id"] == "vendor-1"
