@@ -1,3 +1,5 @@
+> **Központi, aktuális funkcióleltár – 2026-12-01:** a JARVIS valamennyi fő alrendszerének készültségi állapota, a PR #48 aktuális CI-bizonyítékai, a production korlátok és az új intelligencia-fejlesztési javaslatok a [Teljes funkcióleltár és Intelligence roadmap](JARVIS_COMPLETE_FEATURE_INVENTORY_AND_INTELLIGENCE_ROADMAP.md) dokumentumban találhatók. Ez a központi leltár az adott dokumentum korábbi dátumozott státuszait felülírja; az alábbi részletes leírások továbbra is az adott alrendszer specifikációi és történeti naplói.
+
 ## Aktuális irányadó állapot – 2026-11-28 (frissítve)
 
 A pillanatfelvétel alapja a PR #35 feature/opportunity-center-readonly ág ca6ba3919df766e4bc5bf6cf5a53e793e428f643 HEAD-je. PR #35 nyitott és draft; merge, production migráció és deploy nincs igazolva.
