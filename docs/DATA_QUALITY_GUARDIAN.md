@@ -10,14 +10,14 @@ A Guardian nem minősít üzleti állítást igaznak vagy hamisnak. A forrásbó
 
 - Kapcsolatok: árva Lead-, dossier snapshot-, pain-, piaci mintázat-, SaaS opportunity-, assessment-, CRM- és Intelligence Graph-kapcsolatok.
 - Duplikációk: normalizált cégnév, webdomain, e-mail, piaci mintázat-cím, valamint szemantikailag azonos evidence-rekordok.
-- Státuszok: engedélyezett pain/SaaS/CRM státuszok, CRM stage transition és a jelenlegi CRM állapot, illetve a legutóbbi stage-change esemény összhangja.
+- Státuszok: engedélyezett pain/SaaS/CRM státuszértékek, a CRM eseménylánc folytonossága és a jelenlegi CRM állapot egyezése.
 - Kutatási minőség: 90 napnál régebbi utolsó snapshot, hibás dossier/evidence-lista.
 - Ellentmondások: ugyanahhoz az entitáshoz és forrás-URL-hez egyszerre supporting és contradicting jelölés.
 - Pontozás: scored SaaS opportunity csak teljes score-dimenziókkal és confidence értékkel fogadható el.
 
 ## Működés
 
-- Python API: `run_data_quality_guardian(db)` — legfeljebb 5000 sort olvas táblánként, kifejezetten kiválasztott oszlopokkal.
+- Python API: `run_data_quality_guardian(db)` — legfeljebb 5000 sort olvas táblánként, 1000 soros oldalakon, kifejezetten kiválasztott oszlopokkal.
 - Tiszta elemző: `analyze_data_quality(tables, table_status, now=...)` — adatbázis- és hálózatfüggetlen, determinisztikus tesztelésre.
 - Dashboard: **Adatminőség-figyelő** oldal, belépéskor vizsgálatot futtat, nyitott oldal mellett 15 percenként automatikusan frissít, kézzel is újrafuttatható, megmutatja a jelzéseket és a táblánkénti lefedettséget.
 - A hiányzó tábla/oszlop külön schema/coverage jelzés; az adott ellenőrzés kimarad, nem számít tiszta eredménynek.
