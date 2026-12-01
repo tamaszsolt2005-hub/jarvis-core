@@ -1706,7 +1706,7 @@ def render_company_research_page(db: Any) -> None:
         '<div class="jarvis-page-eyebrow">COMPANY INTELLIGENCE / RESEARCH</div>',
         unsafe_allow_html=True,
     )
-    st.title("Cégkutatás és vállalati dossziék")
+    st.title("Cégkutatási előzmények")
     st.caption(
         "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és "
         "bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást "
