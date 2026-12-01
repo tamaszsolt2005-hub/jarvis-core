@@ -107,6 +107,7 @@ DECLARE
   v_actor uuid := auth.uid();
   v_item record;
   v_enabled boolean;
+  v_control_count integer;
 BEGIN
   IF v_actor IS NULL OR COALESCE(v_role, '') NOT IN ('admin', 'operator') THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'automation_control_write_forbidden';
@@ -114,9 +115,11 @@ BEGIN
   IF p_note IS NULL OR length(btrim(p_note)) NOT BETWEEN 5 AND 500 THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'automation_control_note_required';
   END IF;
-  IF p_controls IS NULL OR jsonb_typeof(p_controls) <> 'object'
-     OR p_controls = '{}'::jsonb
-     OR (SELECT count(*) FROM jsonb_object_keys(p_controls)) > 5 THEN
+  IF p_controls IS NULL OR jsonb_typeof(p_controls) <> 'object' THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'automation_control_payload_invalid';
+  END IF;
+  SELECT count(*) INTO v_control_count FROM jsonb_object_keys(p_controls);
+  IF v_control_count = 0 OR v_control_count > 5 THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'automation_control_payload_invalid';
   END IF;
 
