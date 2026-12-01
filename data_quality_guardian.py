@@ -224,6 +224,42 @@ def analyze_data_quality(
                 "Árva probléma-kapcsolat", "A kapcsolat nem létező problémahipotézisre mutat.",
                 "market_pattern_pains", row.get("market_pattern_id", "")))
 
+    evidence_groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    for evidence in tables.get("intelligence_evidence", []):
+        raw_url = str(evidence.get("source_url") or "").strip()
+        try:
+            parsed_url = urlsplit(raw_url if "://" in raw_url else f"https://{raw_url}")
+            canonical_url = (
+                f"{(parsed_url.hostname or '').casefold().removeprefix('www.')}"
+                f"{parsed_url.path.rstrip('/')}"
+            )
+        except ValueError:
+            canonical_url = raw_url.casefold().rstrip("/")
+        excerpt = re.sub(r"\\s+", " ", str(evidence.get("excerpt") or "").strip().casefold())
+        key = (
+            str(evidence.get("source_domain") or ""),
+            str(evidence.get("entity_id") or ""),
+            canonical_url,
+            excerpt,
+        )
+        if canonical_url and excerpt:
+            evidence_groups[key].append(evidence)
+    for key, grouped in evidence_groups.items():
+        if len(grouped) > 1:
+            findings.append(_finding(
+                "duplicate_evidence", "medium", "duplicates",
+                "Duplikált bizonyíték", f"{len(grouped)} bizonyíték azonos forrásra és tartalomra mutat.",
+                "intelligence_evidence", ", ".join(str(item.get("evidence_id") or "") for item in grouped[:5]),
+            ))
+        evidence_types = {str(item.get("evidence_type") or "").casefold() for item in grouped}
+        if len(evidence_types - {""}) > 1:
+            findings.append(_finding(
+                "contradictory_evidence", "high", "evidence",
+                "Ellentmondó bizonyítékjelölések",
+                "Azonos forrás és tartalom egyszerre támogató és cáfoló bizonyítékként szerepel.",
+                "intelligence_evidence", ", ".join(str(item.get("evidence_id") or "") for item in grouped[:5]),
+            ))
+
     for row in tables.get("intelligence_evidence", []):
         lead_id = str(row.get("lead_id") or "")
         if leads_available and lead_id and lead_id not in lead_ids:
