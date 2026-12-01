@@ -45,10 +45,17 @@ def test_planner_includes_uncontacted_leads_without_any_dossier():
     assert rows[0]["reason"] == "missing_dossier"
 
 
-def test_planner_excludes_fresh_dossiers():
+def test_planner_excludes_fresh_completed_deep_research_dossiers():
     item = lead()
+    completed = {
+        **dossier(NOW - timedelta(days=10)),
+        "lead_fit_assessment": {
+            "assessment_version": "1.0",
+            "status": "assessed",
+        },
+    }
     rows = plan_company_research_refresh_candidates(
-        [item], {item["id"]: dossier(NOW - timedelta(days=10))}, now=NOW
+        [item], {item["id"]: completed}, now=NOW
     )
     assert rows == []
 
