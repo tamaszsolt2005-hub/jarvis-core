@@ -225,11 +225,21 @@ def render_email_center(
     try:
         leads = _rows(db, "leads", "id,company_name,website,notes", 1500)
         states = _rows(db, "lead_review_states", "lead_id,review_status", 1500)
-        drafts = _rows(
-            db, "lead_email_drafts",
-            "id,lead_id,subject,body,recipient_email,recipient_source_url,status,generated_at,updated_at,approved_at",
-            2000,
-        )
+        try:
+            drafts = _rows(
+                db, "lead_email_drafts",
+                "id,lead_id,subject,body,recipient_email,recipient_source_url,status,generated_at,updated_at,approved_at,company_saas_recommendation_id",
+                2000,
+            )
+        except Exception:
+            # Backward-compatible read path until the additive linkage migration is applied.
+            drafts = _rows(
+                db, "lead_email_drafts",
+                "id,lead_id,subject,body,recipient_email,recipient_source_url,status,generated_at,updated_at,approved_at",
+                2000,
+            )
+            for draft in drafts:
+                draft["company_saas_recommendation_id"] = None
         prefs_rows = _rows(db, "email_style_preferences", "scope,formality,concision,personalization,assertiveness,updated_at", 10)
         snapshots = _rows(db, "company_research_snapshots", "lead_id,researched_at,dossier", 1500)
         revisions = _rows(db, "lead_email_draft_revisions", "id,draft_id,subject,body,created_at", 4000)
@@ -257,6 +267,20 @@ def render_email_center(
         str(row.get("lead_id")) for row in states
         if row.get("lead_id") and row.get("review_status") == "approved"
     }
+    try:
+        saas_recommendations = _rows(
+            db, "company_saas_recommendations",
+            "id,lead_id,recommendation,status,created_at", 3000,
+        )
+        saas_reviews = _rows(
+            db, "company_saas_recommendation_reviews",
+            "id,recommendation_id,decision,pricing_signal,evidence_summary,price_amount,price_currency,price_period,created_at",
+            5000,
+        )
+        saas_history_available = True
+    except Exception:
+        saas_recommendations, saas_reviews = [], []
+        saas_history_available = False
     lead_by_id = {str(row.get("id")): row for row in leads if row.get("id")}
     draft_by_lead = {str(row.get("lead_id")): row for row in drafts if row.get("lead_id")}
     snapshot_by_lead: dict[str, dict[str, Any]] = {}
@@ -264,7 +288,22 @@ def render_email_center(
         lead_id = str(item.get("lead_id") or "")
         if lead_id and lead_id not in snapshot_by_lead:
             snapshot_by_lead[lead_id] = item
-    missing = [lead_id for lead_id in approved_ids if lead_id in lead_by_id and lead_id not in draft_by_lead]
+    accepted_saas_by_lead = {
+        lead_id: accepted
+        for lead_id in approved_ids
+        if (accepted := _accepted_saas_recommendation_for_lead(
+            lead_id, saas_recommendations, saas_reviews
+        )) is not None
+    }
+    missing_approved = [
+        lead_id for lead_id in approved_ids
+        if lead_id in lead_by_id and lead_id not in draft_by_lead
+    ]
+    missing = [lead_id for lead_id in missing_approved if lead_id in accepted_saas_by_lead]
+    needs_saas_recommendation = [lead_id for lead_id in missing_approved if lead_id not in accepted_saas_by_lead]
+    recommendation_by_id = {
+        str(item.get("id")): item for item in saas_recommendations if item.get("id")
+    }
     waiting = [row for row in drafts if row.get("status") == "draft"]
     approved_drafts = [row for row in drafts if row.get("status") == "approved"]
     rejected_drafts = [row for row in drafts if row.get("status") == "rejected"]
@@ -276,7 +315,7 @@ def render_email_center(
 
     metrics = st.columns(4)
     metrics[0].metric("Jóváhagyott lead", len(approved_ids))
-    metrics[1].metric("Hiányzó piszkozat", len(missing))
+    metrics[1].metric("Elfogadott SaaS-ra váró piszkozat", len(missing))
     metrics[2].metric("Ellenőrzésre vár", len(waiting))
     metrics[3].metric("Jóváhagyott e-mail", len(approved_drafts))
 
