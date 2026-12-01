@@ -11,6 +11,7 @@ from typing import Any
 import streamlit as st
 
 from jarvis_auth import has_permission
+from automation_control import load_automation_controls_state, set_automation_controls
 from company_research_ops_dashboard import (
     _nonnegative_int,
     load_worker_control_state,
@@ -57,45 +58,92 @@ def render_system_control_page(
         st.error("A Rendszervezérlő használatához adminisztrátori vagy operátori jogosultság szükséges.")
         return
 
-    st.markdown("### Automatizmusok állapota")
+    st.markdown("### Ütemezett automatizmusok")
+    automation_specs = (
+        ("company_research_schedule", "Automatikus cégkutatás",
+         "Új kutatási feladatokat keres és a meglévő dossziékat frissíti. A szerveroldali költségkeret és worker-pause kapu ettől függetlenül érvényes."),
+        ("email_inbox_monitor", "Bejövő e-mail figyelése",
+         "Csak a bejövő válaszokat és leiratkozási kérelmeket dolgozza fel. Automatikus válasz vagy kimenő levél nem engedélyezett."),
+        ("daily_briefing", "Napi vezetői briefing",
+         "Olvasási célú, napi összefoglalót készít a meglévő JARVIS-adatokból."),
+        ("proactive_monitor", "Proaktív monitorozás",
+         "Olvasási célú napi monitorjelentést készít; nem küld üzenetet és nem indít külső megkeresést."),
+        ("global_lead_research", "Globális cégkutatás",
+         "Nyilvános céges információkat kutat; nem ad kapcsolatfelvételi engedélyt és nem küld e-mailt."),
+    )
+    try:
+        automation_state = load_automation_controls_state(db)
+    except Exception as exc:
+        st.error("Az automatizmusok adatbázis-állapota nem olvasható; a kapcsolókat biztonsági okból letiltottuk.")
+        st.caption(type(exc).__name__)
+        return
+
+    with st.form("jarvis_automation_controls_form"):
+        selected_controls: dict[str, bool] = {}
+        control_columns = st.columns(2)
+        for index, (key, title, detail) in enumerate(automation_specs):
+            item = automation_state.get(key)
+            if not isinstance(item, dict) or not isinstance(item.get("enabled"), bool):
+                st.error(f"Hiányos adatbázis-állapot: {title}. A módosítás le van tiltva.")
+                return
+            with control_columns[index % 2]:
+                selected_controls[key] = st.toggle(
+                    title,
+                    value=item["enabled"],
+                    key=f"jarvis_automation_toggle_{key}",
+                    help=detail,
+                )
+                st.caption(detail)
+                st.caption(
+                    f"Állapot: {'Bekapcsolva' if item['enabled'] else 'Kikapcsolva'} · "
+                    f"utolsó módosítás: {item.get('updated_at') or 'nincs adat'}"
+                )
+        change_note = st.text_input(
+            "Módosítás indoka (kötelező, legalább 5 karakter)",
+            max_chars=500,
+            placeholder="Pl. napi működés engedélyezése / karbantartás",
+        )
+        save_controls = st.form_submit_button(
+            "Automatizmusok mentése",
+            type="primary",
+            use_container_width=True,
+        )
+    if save_controls:
+        changed = {
+            key: enabled
+            for key, enabled in selected_controls.items()
+            if automation_state[key]["enabled"] is not enabled
+        }
+        if not changed:
+            st.info("Nem történt változás.")
+        elif len(change_note.strip()) < 5:
+            st.error("Adj meg legalább 5 karakteres indoklást.")
+        else:
+            try:
+                set_automation_controls(db, changed, note=change_note.strip())
+            except Exception as exc:
+                st.error("Az automatizmusok módosítása nem sikerült. Ellenőrizd az adatbázis-kapcsolatot és töltsd újra az oldalt.")
+                st.caption(type(exc).__name__)
+                return
+            st.success("Az automatizmusok adatbázisban rögzített állapota frissült.")
+            st.rerun()
+
+    st.markdown("### Kimenő e-mail és automatikus válasz")
     col1, col2 = st.columns(2)
     with col1:
         _render_automation_card(
-            "Automatikus cégkutatás",
-            "Külső konfiguráció",
-            "A GitHub Actions repository variable kapcsolja. Ennek tényleges értékét az alkalmazás nem olvassa ki, ezért itt nem jelzünk félrevezető Aktív/Kikapcsolt állapotot.",
-            tone="warning",
-        )
-        _render_automation_card(
-            "Bejövő e-mail figyelése",
-            "Külső konfiguráció",
-            "A GitHub Actions secret kapcsolja. Csak bejövő levelek és leiratkozási kérelmek feldolgozása; kimenő levelet nem küld.",
-            tone="warning",
-        )
-        _render_automation_card(
-            "Napi vezetői briefing",
-            "Ütemezett workflow",
-            "A GitHub Actions naponta készít olvasási célú jelentést; futása a GitHub Actions konfigurációjától és a szükséges titkoktól függ.",
-        )
-    with col2:
-        _render_automation_card(
             "Kimenő e-mailküldés",
             "Kódszinten tiltva",
-            "A felületi kapcsoló, környezeti változó vagy felhasználói jóváhagyás sem tudja feloldani. Külön kód- és biztonsági felülvizsgálat szükséges.",
+            "Ezt a vezérlőoldal nem tudja feloldani. Külön kód- és biztonsági felülvizsgálat szükséges.",
             tone="error",
         )
-        _render_automation_card(
-            "Proaktív monitorozás",
-            "Ütemezett workflow",
-            "A napi monitor csak jelentést készít. A futás a GitHub Actions konfigurációjától és a szükséges titkoktól függ.",
-        )
+    with col2:
         _render_automation_card(
             "Automatikus válasz e-mailre",
             "Tiltva",
             "A bejövő postafiók figyelése nem jogosít fel automatikus válaszküldésre.",
             tone="warning",
         )
-    st.divider()
     st.markdown("### Cégkutatási worker")
     st.caption("Ez az automatizmus közvetlenül, hitelesített adatbázis-művelettel vezérelhető.")
     try:
@@ -166,5 +214,6 @@ def render_system_control_page(
         "- Kimenő e-mailküldés: kódszinten tiltott; ezt ez az oldal nem írhatja felül.\n"
         "- Worker vezérlés: hitelesített admin/operator RPC, kötelező indoklással és naplózással.\n"
         "- Kutatási költségek: a szerveroldali napi keret és kvótakapu marad érvényben.\n"
-        "- Ütemezett workflow-k: a GitHub Actions beállításai kezelik; itt csak a ténylegesen ellenőrizhető állapot jelenik meg."
+        "- Ütemezett automatizmusok: adatbázis-kapcsolók vezérlik; hiányzó adat vagy DB-hiba esetén a futás tiltott.\n"
+        "- Minden módosítás admin/operator jogosultságot és kötelező indoklást igényel, auditnaplóba kerül."
     )
