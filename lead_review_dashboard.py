@@ -846,6 +846,15 @@ def render_lead_review_page(
                                 current_pains=company_pains,
                                 saas_universe=universe,
                             )
+                            try:
+                                jarvis_memory_rows = _load_rows(
+                                    db, "jarvis_memory", "category,content,source", 5,
+                                )
+                                jarvis_business_memory = [
+                                    item for item in jarvis_memory_rows if item.get("content")
+                                ]
+                            except Exception:
+                                jarvis_business_memory = []
                             prompt = build_company_saas_recommendation_prompt(
                                 company={**lead, **company_profile},
                                 dossier=dossier,
@@ -853,6 +862,7 @@ def render_lead_review_page(
                                 saas_universe=ranked_universe,
                                 similar_company_memory=memory,
                                 company_pricing_validation=company_pricing_validation,
+                                jarvis_business_memory=jarvis_business_memory,
                             )
                             if len(prompt) > 12000:
                                 raise ValueError("A cégkutatási és SaaS-katalógus bemenet túl nagy a biztonságos keresési kéréshez.")
