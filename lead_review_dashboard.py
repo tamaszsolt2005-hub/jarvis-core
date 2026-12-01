@@ -827,6 +827,25 @@ def render_lead_review_page(
                             st.error("A SaaS-összehasonlítás nem készült el vagy nem menthető.")
                             st.caption(f"Hibatípus: {type(exc).__name__}")
                     current = st.session_state.get(f"lead_company_saas_recommendation_{lead_id}")
+                    if current is None:
+                        try:
+                            saved_rows = _load_rows(
+                                db, "company_saas_recommendations",
+                                "id,lead_id,recommendation,status,created_at", 1000,
+                            )
+                            latest_saved = next(
+                                (item for item in saved_rows if str(item.get("lead_id")) == lead_id),
+                                None,
+                            )
+                            if latest_saved and isinstance(latest_saved.get("recommendation"), dict):
+                                current = {
+                                    "id": latest_saved.get("id"),
+                                    "recommendation": latest_saved["recommendation"],
+                                }
+                                st.session_state[f"lead_company_saas_recommendation_{lead_id}"] = current
+                        except Exception:
+                            # Migration not applied yet; never mistake an unavailable table for no history.
+                            st.caption("A tartós ajánlási előzmények táblája még nincs telepítve ezen a környezeten.")
                     if current and isinstance(current.get("recommendation"), dict):
                         recommendation = current["recommendation"]
                         if recommendation.get("winner_id"):
