@@ -208,12 +208,7 @@ def render_dashboard_home(
             if row.get("lead_id")
         }
         dossier_value = len(dossier_ids) if snapshots is not None else "—"
-        if evidence is not None:
-            evidence_value = len(evidence)
-        else:
-            evidence_value = _snapshot_evidence_count(snapshots)
-            if evidence_value is None:
-                evidence_value = "—"
+        evidence_value = len(evidence) if evidence is not None else "—"
         recommendation_value = len(recommendations) if recommendations is not None else "—"
 
     metrics = st.columns(4, gap="medium")
