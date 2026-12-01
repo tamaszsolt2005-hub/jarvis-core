@@ -667,6 +667,11 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/lead_company_identity_concurrency_verify.sql
           # Finalize the rolling deployment only after the RPC path is present.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201020000_company_saas_recommendations.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201021000_company_saas_recommendation_reviews.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201022000_link_email_drafts_to_saas_recommendations.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201022000_link_email_drafts_to_saas_recommendations.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201021000_company_saas_recommendation_reviews.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
           # Install and verify append-only, service-role-only company dossier history.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126140000_company_research_snapshot_history.sql
@@ -852,7 +857,7 @@ jobs:
           test "$remaining" = "2"
           index_count="$(PGPASSWORD=postgres psql "$preflight_url" --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='leads' AND indexname='leads_email_normalized_uidx'")"
           test "$index_count" = "0"
-      - name: Replay remaining production-ledger migrations and verify all 43 files
+      - name: Replay remaining production-ledger migrations and verify all 46 files
         shell: bash
         run: |
           set -euo pipefail
@@ -950,6 +955,41 @@ jobs:
           grep -q '1..10' <<< "$service_role_output"
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
+          recommendation_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendations.test.sql)"
+          printf '%s\\n' "$recommendation_output"
+          if grep -q '^not ok ' <<< "$recommendation_output"; then
+            echo "pgTAP reported failed company SaaS recommendation assertions."
+            exit 1
+          fi
+          grep -q '1..10' <<< "$recommendation_output"
+          recommendation_review_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendation_reviews.test.sql)"
+          printf '%s\\n' "$recommendation_review_output"
+          if grep -q '^not ok ' <<< "$recommendation_review_output"; then
+            echo "pgTAP reported failed company SaaS recommendation review assertions."
+            exit 1
+          fi
+          grep -q '1..10' <<< "$recommendation_review_output"
+          recommendation_review_history_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendation_reviews.test.sql)"
+          printf '%s\\n' "$recommendation_review_history_output"
+          if grep -q '^not ok ' <<< "$recommendation_review_history_output"; then
+            echo "pgTAP reported failed company SaaS recommendation review-history assertions."
+            exit 1
+          fi
+          grep -q '1..10' <<< "$recommendation_review_history_output"
+          email_saas_link_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/email_saas_recommendation_link.test.sql)"
+          printf '%s\\n' "$email_saas_link_output"
+          if grep -q '^not ok ' <<< "$email_saas_link_output"; then
+            echo "pgTAP reported failed Email-to-SaaS recommendation linkage assertions."
+            exit 1
+          fi
+          grep -q '1..3' <<< "$email_saas_link_output"
+          email_saas_link_history_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/email_saas_recommendation_link.test.sql)"
+          printf '%s\\n' "$email_saas_link_history_output"
+          if grep -q '^not ok ' <<< "$email_saas_link_history_output"; then
+            echo "pgTAP reported failed Email-to-SaaS linkage postconditions."
+            exit 1
+          fi
+          grep -q '1..3' <<< "$email_saas_link_history_output"
       - name: Run real encrypted backup and restore roundtrip
         run: python -m pytest -q tests/test_backup_restore_integration.py
       - name: Remove test age identity

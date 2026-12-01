@@ -73,6 +73,7 @@ from safe_http import safe_get, close_response
 from decision_support import decision_support_instructions
 from health_check import run_self_diagnostics
 from company_research_store import get_company_research_history
+from company_research_execution import GeminiGoogleSearchCompanyResearchProvider
 from opportunity_evaluator import evaluate_opportunity_candidate
 from intelligence_graph import build_graph_snapshot, to_graphviz_dot
 from lead_review_dashboard import render_lead_review_page
@@ -2858,6 +2859,15 @@ if st.session_state.get("jarvis_page") == "leads":
         if _auth_login_enabled() and not has_permission(lead_role, "leads.read"):
             st.error("A leadek megtekintéséhez nincs megfelelő jogosultság.")
         else:
+            def _research_company_saas_market(prompt: str) -> dict[str, Any]:
+                provider = GeminiGoogleSearchCompanyResearchProvider(
+                    client=jarvis_common.get_gemini_client(),
+                    model=get_model_name(),
+                    max_attempts=1,
+                    max_output_tokens=4096,
+                )
+                return provider.research_company(prompt=prompt, heartbeat=None)
+
             render_lead_review_page(
                 lead_db,
                 auth_enabled=_auth_login_enabled(),
@@ -2865,6 +2875,7 @@ if st.session_state.get("jarvis_page") == "leads":
                 generate_text_fn=generate_text,
                 model_name_fn=get_model_name,
                 research_fn=_enqueue_lead_research,
+                research_saas_fn=_research_company_saas_market,
             )
     except Exception as exc:
         report_error(exc, module="dashboard", operation="render_lead_review_page", severity="error", db=lead_db if "lead_db" in locals() else None)

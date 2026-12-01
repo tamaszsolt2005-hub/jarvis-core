@@ -127,6 +127,8 @@ class GeminiGoogleSearchCompanyResearchProvider:
         if lease_lost.is_set():
             raise CompanyResearchLeaseLost("Research job lease was lost during provider execution.")
         grounded_sources: list[dict[str, str]] = []
+        grounded_search_queries: list[str] = []
+        search_suggestions_html: list[str] = []
         search_query_count = 0
         search_query_metadata_seen = False
         for candidate in getattr(response, "candidates", None) or []:
@@ -135,6 +137,13 @@ class GeminiGoogleSearchCompanyResearchProvider:
             if isinstance(search_queries, list):
                 search_query_count += len(search_queries)
                 search_query_metadata_seen = True
+                grounded_search_queries.extend(
+                    query for query in search_queries if isinstance(query, str) and query.strip()
+                )
+            search_entry_point = getattr(metadata, "search_entry_point", None)
+            rendered_suggestions = getattr(search_entry_point, "rendered_content", None)
+            if isinstance(rendered_suggestions, str) and rendered_suggestions.strip():
+                search_suggestions_html.append(rendered_suggestions[:20000])
             for chunk in getattr(metadata, "grounding_chunks", None) or []:
                 web_source = getattr(chunk, "web", None)
                 uri = getattr(web_source, "uri", None)
@@ -149,7 +158,13 @@ class GeminiGoogleSearchCompanyResearchProvider:
                 usage[target_name] = value
         if search_query_metadata_seen:
             usage["search_queries"] = search_query_count
-        return {"research": getattr(response, "text", None), "grounded_sources": grounded_sources, "provider_usage": usage}
+        return {
+            "research": getattr(response, "text", None),
+            "grounded_sources": grounded_sources,
+            "grounded_search_queries": grounded_search_queries[:20],
+            "search_suggestions_html": search_suggestions_html[:3],
+            "provider_usage": usage,
+        }
 
 
 class CompanyResearchExecutionError(ValueError):

@@ -1,7 +1,9 @@
 """Lead review workspace with evidence-aware ranking and human-only decisions."""
 from __future__ import annotations
 
+import hashlib
 import ipaddress
+import json
 import math
 import re
 from typing import Any
@@ -9,6 +11,15 @@ from urllib.parse import urlparse
 
 import pandas as pd
 import streamlit as st
+
+from company_saas_recommendation import (
+    build_company_saas_recommendation_prompt,
+    collect_saas_universe,
+    extract_company_saas_validation_signals,
+    find_similar_company_precedents,
+    rank_saas_universe_for_company,
+    validate_company_saas_recommendation,
+)
 
 
 
@@ -71,6 +82,29 @@ def _load_rows(db: Any, table: str, columns: str, limit: int = 1000) -> list[dic
     response = db.table(table).select(columns).limit(limit).execute()
     rows = getattr(response, "data", None) or []
     return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def _load_all_rows(
+    db: Any, table: str, columns: str, *, page_size: int = 500, max_rows: int = 10000
+) -> list[dict[str, Any]]:
+    """Read a complete bounded catalogue using stable PostgREST range pagination."""
+    if not 1 <= page_size <= 1000 or not 1 <= max_rows <= 10000:
+        raise ValueError("Invalid catalogue pagination bounds.")
+    result: list[dict[str, Any]] = []
+    for offset in range(0, max_rows, page_size):
+        response = (
+            db.table(table).select(columns)
+            .order("id")
+            .range(offset, min(offset + page_size - 1, max_rows - 1))
+            .execute()
+        )
+        rows = getattr(response, "data", None) or []
+        if not isinstance(rows, list):
+            raise RuntimeError(f"Invalid {table} catalogue response.")
+        result.extend(row for row in rows if isinstance(row, dict))
+        if len(rows) < page_size:
+            break
+    return result[:max_rows]
 
 
 def _score_snapshot_assessment(dossier: dict[str, Any]) -> dict[str, Any]:
@@ -208,6 +242,7 @@ def render_lead_review_page(
     generate_text_fn: Any,
     model_name_fn: Any,
     research_fn: Any = None,
+    research_saas_fn: Any = None,
 ) -> None:
     """Render the ranked lead queue; outbound email is deliberately out of scope."""
     # Page-local styling. The JARVIS sidebar and global application shell are untouched.
@@ -693,24 +728,382 @@ def render_lead_review_page(
                             st.error(f"A jóváhagyás visszavonása nem sikerült ({type(exc).__name__}).")
 
                 if can_decide:
-                    st.markdown("**AI SaaS-termékjavaslat**")
-                    if st.button("Javaslat generálása", key=f"lead_saas_suggest_{lead_id}"):
-                        prompt = (
-                            "Készíts egyetlen konkrét, újraértékesíthető B2B SaaS termékjavaslatot a cég számára. "
-                            "Csak a megadott forrásolt tényekből indulj ki; a következtetéseket hipotézisként jelöld. "
-                            "Add meg a problémát, célfelhasználót, MVP 3 fő funkcióját, üzleti értéket, "
-                            "és azt, miért lehet más cégeknek is eladható. Ne írj kapcsolatfelvételi e-mailt.\n\n"
-                            + _company_context(lead, dossier)
-                        )
+                    st.markdown("**JARVIS – vállalatspecifikus SaaS-ajánló**")
+                    st.caption(
+                        "A JARVIS a teljes belső SaaS-katalógust rangsorolja, Google Search groundinggal külső alternatívákat keres, "
+                        "és korábbi hasonló vállalatok előzményeit is figyelembe veszi. A webes árak nem bizonyítják a cég fizetési hajlandóságát. "
+                        "A pontszám rangsorolási segéd, nem vásárlási valószínűség vagy garancia."
+                    )
+                    if st.button("Teljes SaaS-összehasonlítás futtatása", key=f"lead_saas_suggest_{lead_id}"):
                         try:
-                            with st.spinner("SaaS-javaslat készül…"):
-                                suggestion = str(generate_text_fn(prompt, max_output_tokens=1200)).strip()
-                            st.session_state[f"lead_saas_suggestion_{lead_id}"] = suggestion[:7000]
+                            saas_rows = _load_all_rows(
+                                db, "saas_opportunities",
+                                "id,market_pattern_id,name,summary,status,discovery_fingerprint",
+                                page_size=500, max_rows=10000,
+                            )
+                            pattern_rows = _load_rows(
+                                db, "market_problem_patterns",
+                                "id,title,description,status,confidence", 1000,
+                            )
+                            pain_response = (
+                                db.table("business_pain_hypotheses")
+                                .select("id,lead_id,statement,category,confidence,status,evidence,created_at")
+                                .eq("lead_id", lead_id)
+                                .order("created_at", desc=True)
+                                .limit(100)
+                                .execute()
+                            )
+                            pain_rows = getattr(pain_response, "data", None) or []
+                            company_pains = [item for item in pain_rows if isinstance(item, dict)]
+                            universe = collect_saas_universe(
+                                saas_opportunities=saas_rows, market_patterns=pattern_rows, limit=10000,
+                            )
+                            prior_cases = []
+                            prior_rows = []
+                            review_rows = []
+                            try:
+                                prior_response = (
+                                    db.table("company_saas_recommendations")
+                                    .select("id,lead_id,recommendation,status,created_at")
+                                    .order("created_at", desc=True)
+                                    .limit(1000)
+                                    .execute()
+                                )
+                                prior_rows = getattr(prior_response, "data", None) or []
+                                lifecycle_rows = _load_rows(
+                                    db, "lead_customer_lifecycle", "lead_id,stage,updated_at", 2000,
+                                )
+                                review_rows = _load_rows(
+                                    db, "company_saas_recommendation_reviews",
+                                    "id,recommendation_id,decision,pricing_signal,evidence_summary,created_at", 5000,
+                                )
+                                latest_review_by_recommendation: dict[str, dict[str, Any]] = {}
+                                for review in sorted(review_rows, key=lambda item: str(item.get("created_at") or "")):
+                                    if review.get("recommendation_id"):
+                                        latest_review_by_recommendation[str(review["recommendation_id"])] = review
+                                lifecycle_by_lead = {
+                                    str(item.get("lead_id")): str(item.get("stage") or "unknown")
+                                    for item in lifecycle_rows if item.get("lead_id")
+                                }
+                                for prior in prior_rows:
+                                    saved = prior.get("recommendation") if isinstance(prior.get("recommendation"), dict) else {}
+                                    winner = next(
+                                        (item for item in saved.get("alternatives", [])
+                                         if isinstance(item, dict) and item.get("id") == saved.get("winner_id")),
+                                        {},
+                                    )
+                                    profile = saved.get("company_profile") if isinstance(saved.get("company_profile"), dict) else {}
+                                    if prior.get("lead_id") == lead_id:
+                                        continue
+                                    review = latest_review_by_recommendation.get(str(prior.get("id") or ""), {})
+                                    prior_cases.append({
+                                        "case_id": str(prior.get("id") or ""),
+                                        "industry": profile.get("industry", ""),
+                                        "company_size": profile.get("company_size", ""),
+                                        "business_model": profile.get("business_model", ""),
+                                        "pain_summary": saved.get("company_problem_summary", ""),
+                                        "recommended_saas": winner.get("name", ""),
+                                        "decision": review.get("decision") or prior.get("status", "provisional"),
+                                        "is_rejected": review.get("decision") == "rejected",
+                                        "observed_outcome": "unknown",
+                                        "company_lifecycle_stage": lifecycle_by_lead.get(str(prior.get("lead_id")), "unknown"),
+                                        "price_signal": review.get("pricing_signal") or "unverified",
+                                        "evidence_strength": "human_validated" if review.get("evidence_summary") else (
+                                            "source_backed" if winner.get("evidence") else "unknown"
+                                        ),
+                                    })
+                            except Exception:
+                                # Older installations may not yet have the append-only recommendation table.
+                                prior_cases = []
+                            company_profile = {
+                                "industry": str(
+                                    dossier.get("industry")
+                                    or _note_value(re.compile(r"iparág\s*:\s*(.*?)(?:;|$)", re.I), str(lead.get("notes") or ""))
+                                ),
+                                "company_size": str(dossier.get("company_size") or ""),
+                                "business_model": str(dossier.get("business_model") or ""),
+                            }
+                            memory = find_similar_company_precedents(
+                                current_company=company_profile,
+                                current_pains=company_pains,
+                                prior_cases=prior_cases,
+                            )
+                            target_recommendations = [
+                                item for item in prior_rows if str(item.get("lead_id")) == lead_id
+                            ]
+                            target_recommendation_ids = {
+                                str(item.get("id")) for item in target_recommendations if item.get("id")
+                            }
+                            target_reviews = [
+                                item for item in review_rows
+                                if str(item.get("recommendation_id") or "") in target_recommendation_ids
+                            ]
+                            company_pricing_validation = extract_company_saas_validation_signals(
+                                recommendations=target_recommendations,
+                                reviews=target_reviews,
+                            )
+                            ranked_universe = rank_saas_universe_for_company(
+                                current_company=company_profile,
+                                current_pains=company_pains,
+                                saas_universe=universe,
+                            )
+                            try:
+                                memory_response = (
+                                    db.table("jarvis_memory")
+                                    .select("category,content,source")
+                                    .eq("active", True)
+                                    .order("created_at", desc=True)
+                                    .limit(3)
+                                    .execute()
+                                )
+                                jarvis_memory_rows = getattr(memory_response, "data", None) or []
+                                jarvis_business_memory = [
+                                    item for item in jarvis_memory_rows if item.get("content")
+                                ]
+                            except Exception:
+                                jarvis_business_memory = []
+                            prompt = build_company_saas_recommendation_prompt(
+                                company={**lead, **company_profile},
+                                dossier=dossier,
+                                pains=company_pains,
+                                saas_universe=ranked_universe,
+                                similar_company_memory=memory,
+                                company_pricing_validation=company_pricing_validation,
+                                jarvis_business_memory=jarvis_business_memory,
+                            )
+                            if len(prompt) > 12000:
+                                raise ValueError("A cégkutatási és SaaS-katalógus bemenet túl nagy a biztonságos keresési kéréshez.")
+                            if not callable(research_saas_fn):
+                                raise RuntimeError("Grounded SaaS market research provider is unavailable.")
+                            with st.spinner("A JARVIS összehasonlítja a belső katalógust és a Google Search által talált SaaS-alternatívákat…"):
+                                grounded_result = research_saas_fn(prompt)
+                            if isinstance(grounded_result, dict):
+                                for suggestions_html in grounded_result.get("search_suggestions_html", [])[:3]:
+                                    if isinstance(suggestions_html, str) and suggestions_html.strip():
+                                        st.html(suggestions_html)
+                            if not isinstance(grounded_result, dict) or not isinstance(grounded_result.get("research"), str):
+                                raise RuntimeError("Grounded SaaS research returned an invalid response.")
+                            raw_response = grounded_result["research"].strip()
+                            raw_response = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw_response, flags=re.I)
+                            parsed = json.loads(raw_response)
+                            grounded_sources = [
+                                item for item in grounded_result.get("grounded_sources", [])
+                                if isinstance(item, dict)
+                            ]
+                            grounded_urls = {
+                                str(item.get("source_url") or item.get("uri") or "")
+                                for item in grounded_sources
+                            }
+                            grounded_snippets = {
+                                str(item.get("source_url") or item.get("uri") or ""):
+                                " ".join((str(item.get("title") or ""), str(item.get("snippet") or "")))
+                                for item in grounded_sources
+                            }
+                            recommendation = validate_company_saas_recommendation(
+                                parsed,
+                                company_pains=company_pains,
+                                allowed_precedent_ids={item["case_id"] for item in memory},
+                                grounded_source_urls=grounded_urls,
+                                grounded_source_snippets=grounded_snippets,
+                                company_pricing_validation=company_pricing_validation,
+                            )
+                            recommendation["company_profile"] = company_profile
+                            fingerprint = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+                            saved = db.rpc("record_company_saas_recommendation", {
+                                "p_lead_id": lead_id,
+                                "p_recommendation": recommendation,
+                                "p_input_fingerprint": fingerprint,
+                            }).execute()
+                            response_rows = getattr(saved, "data", None)
+                            recommendation_id = (
+                                response_rows[0] if isinstance(response_rows, list) and response_rows
+                                else response_rows
+                            )
+                            st.session_state[f"lead_company_saas_recommendation_{lead_id}"] = {
+                                "id": recommendation_id, "recommendation": recommendation,
+                            }
+                            st.success("A vállalatspecifikus összehasonlítás append-only előzményként elmentve.")
                         except Exception as exc:
-                            st.error(f"A SaaS-javaslat nem készült el ({type(exc).__name__}).")
-                        suggestion = st.session_state.get(f"lead_saas_suggestion_{lead_id}")
-                        if suggestion:
-                            st.write(suggestion)
+                            st.error("A SaaS-összehasonlítás nem készült el vagy nem menthető.")
+                            st.caption(f"Hibatípus: {type(exc).__name__}")
+                    current = st.session_state.get(f"lead_company_saas_recommendation_{lead_id}")
+                    if current is None:
+                        try:
+                            saved_response = (
+                                db.table("company_saas_recommendations")
+                                .select("id,lead_id,recommendation,status,created_at")
+                                .eq("lead_id", lead_id)
+                                .order("created_at", desc=True)
+                                .order("id", desc=True)
+                                .limit(1)
+                                .execute()
+                            )
+                            saved_rows = getattr(saved_response, "data", None) or []
+                            latest_saved = saved_rows[0] if isinstance(saved_rows, list) and saved_rows else None
+                            if latest_saved and isinstance(latest_saved.get("recommendation"), dict):
+                                current = {
+                                    "id": latest_saved.get("id"),
+                                    "recommendation": latest_saved["recommendation"],
+                                }
+                                st.session_state[f"lead_company_saas_recommendation_{lead_id}"] = current
+                        except Exception:
+                            # Migration not applied yet; never mistake an unavailable table for no history.
+                            st.caption("A tartós ajánlási előzmények táblája még nincs telepítve ezen a környezeten.")
+                    if current and isinstance(current.get("recommendation"), dict):
+                        recommendation = current["recommendation"]
+                        if recommendation.get("winner_id"):
+                            st.success("Előzetes legjobb illeszkedés – emberi validáció szükséges.")
+                        else:
+                            st.warning("Nincs megbízható győztes: a bizonyíték vagy fizetési jel még elégtelen.")
+                        st.write(recommendation.get("company_problem_summary") or "Nincs összefoglaló.")
+                        for option in recommendation.get("alternatives", []):
+                            with st.expander(
+                                f"{option.get('name')} · {option.get('weighted_score') if option.get('weighted_score') is not None else 'nem pontozható'}"
+                            ):
+                                st.write(option.get("why_fit") or "")
+                                st.caption(f"Mi szól ellene: {option.get('why_not') or 'Nincs megadva'}")
+                                price_signal = str(option.get("price_signal") or "unverified")
+                                st.caption(
+                                    f"Ügyféloldali fizetési jel: {price_signal} · "
+                                    f"modellbecslés bizonyossága: {option.get('confidence')}"
+                                )
+                                if option.get("validated_price_amount") is not None:
+                                    st.caption(
+                                        f"Rögzített árjel: {option.get('validated_price_amount')} "
+                                        f"{option.get('validated_price_currency') or ''} / "
+                                        f"{option.get('validated_price_period') or 'időszak nélkül'}"
+                                    )
+                                if option.get("pricing_evidence_summary"):
+                                    st.write(f"Fizetési bizonyíték: {option['pricing_evidence_summary']}")
+                                if option.get("public_pricing_context"):
+                                    st.caption(f"Nyilvános árazási információ: {option['public_pricing_context']}")
+                                if option.get("similar_company_precedents"):
+                                    st.caption(
+                                        f"Hasonló korábbi JARVIS-esetek: {len(option['similar_company_precedents'])} "
+                                        "(előzmény, nem vásárlási bizonyíték)"
+                                    )
+                                if option.get("expected_roi"):
+                                    st.write(f"Várható üzleti érték: {option['expected_roi']}")
+                                if option.get("features"):
+                                    st.write("Funkciók: " + " · ".join(option["features"]))
+                                for evidence in option.get("evidence", []):
+                                    st.markdown(f"[Forrás]({evidence['source_url']})")
+                                for evidence in option.get("counter_evidence", []):
+                                    st.markdown(f"[Ellenbizonyíték]({evidence['source_url']})")
+                        if recommendation.get("validation_plan"):
+                            st.markdown("**Fizetési hajlandóság és vásárlási validáció következő lépései**")
+                            for step in recommendation["validation_plan"]:
+                                st.write(f"- {step}")
+
+                        recommendation_id = current.get("id")
+                        if recommendation_id and recommendation.get("winner_id") and can_decide:
+                            st.divider()
+                            st.markdown("**Emberi ajánlás- és fizetési validáció**")
+                            st.caption(
+                                "Csak tényleges ügyfél-visszajelzést, költségkeret-megerősítést, elfogadott árat vagy fizetést rögzíts. "
+                                "A nyilvános árlista nem ügyféloldali fizetési bizonyíték. Személyes adatot vagy nyers beszélgetést ne tárolj; csak redaktált összefoglalót."
+                            )
+                            with st.form(f"company_saas_review_form_{lead_id}"):
+                                review_decision = st.selectbox(
+                                    "A SaaS-ajánlás értékelése",
+                                    options=["needs_research", "accepted", "rejected", "alternative"],
+                                    format_func=lambda value: {
+                                        "needs_research": "További kutatás szükséges",
+                                        "accepted": "Az ajánlás megfelelő",
+                                        "rejected": "Az ajánlás elutasítva",
+                                        "alternative": "Másik alternatíva szükséges",
+                                    }[value],
+                                    key=f"company_saas_decision_{lead_id}",
+                                )
+                                pricing_signal = st.selectbox(
+                                    "Valós ügyféloldali fizetési jel",
+                                    options=["unverified", "verbal_interest", "budget_confirmed", "price_accepted", "paid_pilot", "paid_customer", "price_rejected"],
+                                    format_func=lambda value: {
+                                        "unverified": "Nincs igazolt jel",
+                                        "verbal_interest": "Szóbeli érdeklődés",
+                                        "budget_confirmed": "Költségkeret megerősítve",
+                                        "price_accepted": "Konkrét ár elfogadva",
+                                        "paid_pilot": "Fizetett pilot",
+                                        "paid_customer": "Fizető ügyfél",
+                                        "price_rejected": "Konkrét ár elutasítva",
+                                    }[value],
+                                    key=f"company_saas_pricing_signal_{lead_id}",
+                                )
+                                review_note = st.text_area(
+                                    "Döntési megjegyzés",
+                                    max_chars=2000,
+                                    key=f"company_saas_review_note_{lead_id}",
+                                )
+                                pricing_evidence = st.text_area(
+                                    "A fizetési jel konkrét bizonyítéka (kötelező, ha nem ismeretlen)",
+                                    max_chars=2000,
+                                    key=f"company_saas_pricing_evidence_{lead_id}",
+                                )
+                                pricing_source = st.text_input(
+                                    "Bizonyíték forrása (URL, ha van)",
+                                    key=f"company_saas_pricing_source_{lead_id}",
+                                )
+                                price_amount = st.number_input(
+                                    "Elfogadott / kifizetett összeg",
+                                    min_value=0.0,
+                                    value=0.0,
+                                    step=1.0,
+                                    key=f"company_saas_price_amount_{lead_id}",
+                                )
+                                price_currency = st.text_input(
+                                    "Pénznem (ISO, pl. EUR)",
+                                    max_chars=3,
+                                    key=f"company_saas_price_currency_{lead_id}",
+                                )
+                                price_period = st.selectbox(
+                                    "Árazási időszak",
+                                    options=["monthly", "annual", "one_time", "per_seat_month", "unknown"],
+                                    key=f"company_saas_price_period_{lead_id}",
+                                )
+                                review_submitted = st.form_submit_button("Ajánlás és fizetési jel mentése")
+                            if review_submitted:
+                                requires_amount = pricing_signal in {"price_accepted", "paid_pilot", "paid_customer"}
+                                if pricing_signal != "unverified" and len(pricing_evidence.strip()) < 5:
+                                    st.warning("A fizetési jelhez legalább 5 karakteres konkrét bizonyíték szükséges.")
+                                elif requires_amount and (
+                                    price_amount <= 0 or not re.fullmatch(r"[A-Z]{3}", price_currency.strip().upper())
+                                ):
+                                    st.warning("Elfogadott ár vagy fizetés rögzítéséhez összeg és hárombetűs pénznem szükséges.")
+                                else:
+                                    try:
+                                        db.rpc("record_company_saas_recommendation_review", {
+                                            "p_recommendation_id": recommendation_id,
+                                            "p_decision": review_decision,
+                                            "p_decision_note": review_note.strip() or None,
+                                            "p_pricing_signal": pricing_signal,
+                                            "p_evidence_summary": pricing_evidence.strip() or None,
+                                            "p_evidence_source_url": pricing_source.strip() or None,
+                                            "p_price_amount": price_amount if requires_amount else None,
+                                            "p_price_currency": price_currency.strip().upper() if requires_amount else None,
+                                            "p_price_period": price_period if requires_amount else None,
+                                        }).execute()
+                                        st.success("A döntés és a fizetési jel append-only előzményként elmentve.")
+                                        st.rerun()
+                                    except Exception as exc:
+                                        st.error("A validációs eseményt nem sikerült menteni.")
+                                        st.caption(f"Hibatípus: {type(exc).__name__}")
+                            try:
+                                review_history = _load_rows(
+                                    db, "company_saas_recommendation_reviews",
+                                    "recommendation_id,decision,pricing_signal,evidence_summary,created_at",
+                                    5000,
+                                )
+                                review_history = [
+                                    item for item in review_history
+                                    if str(item.get("recommendation_id") or "") == str(recommendation_id)
+                                ]
+                                for review in sorted(review_history, key=lambda item: str(item.get("created_at") or ""))[-3:]:
+                                    st.caption(
+                                        f"{review.get('created_at')} · {review.get('decision')} · "
+                                        f"{review.get('pricing_signal')}"
+                                    )
+                            except Exception:
+                                st.caption("A korábbi emberi validációs események nem olvashatók.")
 
     with list_col:
         st.markdown("### Leadlista")
