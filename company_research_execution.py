@@ -94,10 +94,29 @@ class GeminiGoogleSearchCompanyResearchProvider:
                         status = int(status)
                     except (TypeError, ValueError):
                         status = None
-                    retryable = status in {408, 425, 429, 500, 502, 503, 504}
-                    if status is None:
-                        message = str(exc).casefold()
-                        retryable = any(token in message for token in ("timeout", "timed out", "temporarily unavailable", "connection reset", "connection aborted", "rate limit", "resource exhausted", "server error"))
+                    message = str(exc).casefold()
+                    hard_quota_markers = (
+                        "exceeded your current quota",
+                        "quota exceeded",
+                        "generate_content_free_tier_requests",
+                        "limit: 0",
+                        "check your plan and billing details",
+                    )
+                    hard_quota_exhausted = any(
+                        marker in message for marker in hard_quota_markers
+                    )
+                    # A hard project/model quota is not a transient capacity
+                    # limit. Retrying it only creates more failed requests.
+                    retryable = (
+                        not hard_quota_exhausted
+                        and status in {408, 425, 429, 500, 502, 503, 504}
+                    )
+                    if status is None and not hard_quota_exhausted:
+                        retryable = any(token in message for token in (
+                            "timeout", "timed out", "temporarily unavailable",
+                            "connection reset", "connection aborted", "rate limit",
+                            "resource exhausted", "server error",
+                        ))
                     if not retryable or attempt >= self._max_attempts:
                         raise
                     self._sleep(min(2 ** (attempt - 1), 4))
