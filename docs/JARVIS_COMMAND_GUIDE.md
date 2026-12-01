@@ -1,3 +1,5 @@
+> **Központi, aktuális funkcióleltár – 2026-12-01:** a JARVIS valamennyi fő alrendszerének készültségi állapota, a PR #48 aktuális CI-bizonyítékai, a production korlátok és az új intelligencia-fejlesztési javaslatok a [Teljes funkcióleltár és Intelligence roadmap](JARVIS_COMPLETE_FEATURE_INVENTORY_AND_INTELLIGENCE_ROADMAP.md) dokumentumban találhatók. Ez a központi leltár az adott dokumentum korábbi dátumozott státuszait felülírja; az alábbi részletes leírások továbbra is az adott alrendszer specifikációi és történeti naplói.
+
 # JARVIS – parancs- és kifejezéskalauz
 
 **Ez a dokumentum azt tanítja meg, mit írj be a JARVIS chatbe, ha konkrét műveletet szeretnél.** A példák a main ágba merge-ölt PR #26–#28 kódjának parser- és routing-szabályaira épülnek. A természetes nyelvű kérdések egy része elemzést indít, de nem minden kifejezés parancs. Ahol külön jóváhagyás szükséges, azt minden esetben feltüntetem.
