@@ -10,6 +10,10 @@ def test_global_research_job_passes_safe_scope_and_prints_structured_result(monk
     captured = {}
     audits = []
 
+    import automation_control
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
+    import automation_control
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(job, "get_service_supabase", lambda: db)
     monkeypatch.setattr(job, "get_research_market", lambda actual_db: "Hungary" if actual_db is db else None)
     monkeypatch.setattr(job, "audit_event", lambda actual_db, **kwargs: audits.append(kwargs) or True)
