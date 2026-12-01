@@ -500,7 +500,7 @@ def test_daily_briefing_integrates_human_decision_benchmark_without_score_snapsh
     report = build_daily_briefing(db, today=date(2026, 11, 23))
     assert "## Human Decision Benchmark – emberi döntések és későbbi eredmények" in report
     assert "Rögzített emberi review esemény: 3" in report
-    assert "előzetes, időbélyegzett modellpillanatképpel értékelhető: 0" in report
+    assert "előzetes, időbélyegzett score-pillanatképpel értékelhető: 0" in report
     assert "Még nincs emberi döntéshez kapcsolható, időbélyegzett score-pillanatkép" in report
     assert "nem tanít modellt" in report
     # The previously implemented intelligence reports remain in the same briefing.
