@@ -133,20 +133,28 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
             ("market_pattern_review_events", "market_pattern_review", "reviewed_at"),
             ("saas_opportunity_review_events", "opportunity_review", "reviewed_at"),
         )
+        available_review_sources = []
         for table_name, source_name, timestamp_field in review_sources:
-            rows = db.table(table_name).select("*").order(timestamp_field, desc=True).limit(3000).execute().data or []
-            for event in rows:
-                review_events.append({
-                    **event,
-                    "source": source_name,
-                    "entity_id": event.get("id"),
-                    "reviewed_at": event.get(timestamp_field),
-                })
+            try:
+                rows = db.table(table_name).select("*").order(timestamp_field, desc=True).limit(3000).execute().data or []
+                available_review_sources.append(source_name)
+                for event in rows:
+                    review_events.append({
+                        **event,
+                        "source": source_name,
+                        "entity_id": event.get("id"),
+                        "reviewed_at": event.get(timestamp_field),
+                    })
+            except Exception as exc:
+                report_error(exc, module="daily_briefing", operation=f"human_decision_benchmark:{table_name}")
+        if not available_review_sources:
+            raise RuntimeError("no_human_review_event_sources_available")
         human_benchmark_report = build_human_decision_benchmark(
             review_events,
             outcome_learning_report.get("leads", []) if outcome_learning_available else [],
             min_sample_size=10,
         )
+        human_benchmark_report["available_review_sources"] = available_review_sources
     except Exception as exc:
         human_benchmark_available = False
         report_error(exc, module="daily_briefing", operation="human_decision_benchmark")
@@ -329,6 +337,7 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         decision_metrics = hb["human_decision"]
         outcome_metrics = hb["later_business_outcome"]
         lines += [
+            f"- Elérhető review adatforrások: {', '.join(hb.get('available_review_sources', []))}.",
             f"- Rögzített emberi review esemény: {hb['review_event_count']}; "
             f"előzetes, időbélyegzett modellpillanatképpel értékelhető: {hb['scorable_review_count']}.",
             f"- Későbbi CRM kimeneti jelöltek: {hb['outcome_candidate_count']}; "
