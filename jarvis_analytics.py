@@ -444,10 +444,9 @@ def render_analytics(db: Any) -> None:
     st.markdown(
         '<div class="jarvis-analytics-head">'
         '<div class="jarvis-analytics-title"><span class="glyph">▥</span><div>'
-        '<h1>Analitika</h1><p>Részletes betekintés a JARVIS használatába</p></div></div>'
-        '<div class="jarvis-analytics-status"><span><i class="live-dot"></i>Aktív</span>'
-        f'<span class="separator"></span><span>◷ &nbsp; {header_time}</span>'
-        '<span class="profile">T</span></div></div>',
+        '<div class="jarvis-page-eyebrow">BUSINESS INTELLIGENCE / ANALYTICS</div>'
+        '<h1>Analitika</h1><p>Részletes betekintés a JARVIS működésébe és naplózott aktivitásába</p></div></div>'
+        f'<div class="jarvis-analytics-status"><span>◷ &nbsp; Helyi idő · {header_time}</span></div></div>',
         unsafe_allow_html=True,
     )
 
