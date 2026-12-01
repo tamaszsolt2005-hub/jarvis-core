@@ -459,7 +459,7 @@ def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
 @st.fragment(run_every=900)
 def render_data_quality_guardian_page(db: Any) -> None:
     """Render a read-only scan that refreshes every 15 minutes while the page is open."""
-    render_workspace_eyebrow("GOVERNANCE / DATA QUALITY")
+    render_workspace_eyebrow("GOVERNANCE / DATA QUALITY", st)
     st.title("JARVIS Data Quality Guardian")
     st.caption(
         "Read-only adatminőségi ellenőrzés. A Guardian nem javít, nem töröl és nem módosít üzleti rekordot."
