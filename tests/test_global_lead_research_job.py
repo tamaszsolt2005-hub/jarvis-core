@@ -11,7 +11,7 @@ def test_global_research_job_passes_safe_scope_and_prints_structured_result(monk
     audits = []
 
     import automation_control
-    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
+    monkeypatch.setattr(job, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(job, "get_service_supabase", lambda: db)
     monkeypatch.setattr(job, "get_research_market", lambda actual_db: "Hungary" if actual_db is db else None)
     monkeypatch.setattr(job, "audit_event", lambda actual_db, **kwargs: audits.append(kwargs) or True)
@@ -72,7 +72,7 @@ def test_global_research_job_reports_research_failure_with_database_context(monk
     reports = []
     audits = []
     import automation_control
-    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
+    monkeypatch.setattr(job, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(job, "get_service_supabase", lambda: db)
     monkeypatch.setattr(job, "get_research_market", lambda _db: "Hungary")
     monkeypatch.setattr(job, "audit_event", lambda actual_db, **kwargs: audits.append(kwargs) or True)
@@ -100,7 +100,7 @@ def test_global_research_job_does_not_start_research_when_pending_audit_fails(mo
     db = object()
     audits = []
     import automation_control
-    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
+    monkeypatch.setattr(job, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(job, "get_service_supabase", lambda: db)
     monkeypatch.setattr(job, "audit_event", lambda actual_db, **kwargs: audits.append(kwargs) or False)
     monkeypatch.setattr(
