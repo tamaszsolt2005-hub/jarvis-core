@@ -953,6 +953,13 @@ jobs:
             exit 1
           fi
           grep -q '1..10' <<< "$service_role_output"
+          automation_control_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/jarvis_automation_controls.test.sql)"
+          printf '%s\\n' "$automation_control_output"
+          if grep -q '^not ok ' <<< "$automation_control_output"; then
+            echo "pgTAP reported failed JARVIS automation-control security assertions."
+            exit 1
+          fi
+          grep -q '1..26' <<< "$automation_control_output"
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
           recommendation_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendations.test.sql)"
