@@ -108,7 +108,7 @@ def collect_saas_universe(
     remain visible to the engine as historical candidates, with their status preserved.
     """
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
-        raise ValueError("limit must be between 1 and 500")
+        raise ValueError("limit must be between 1 and 10000")
     patterns = {str(p.get("id")): p for p in (market_patterns or []) if isinstance(p, dict) and p.get("id")}
     rows: dict[str, dict[str, Any]] = {}
     for index, raw in enumerate(saas_opportunities or []):
