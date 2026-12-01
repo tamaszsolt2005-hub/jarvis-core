@@ -829,14 +829,17 @@ def render_lead_review_page(
                     current = st.session_state.get(f"lead_company_saas_recommendation_{lead_id}")
                     if current is None:
                         try:
-                            saved_rows = _load_rows(
-                                db, "company_saas_recommendations",
-                                "id,lead_id,recommendation,status,created_at", 1000,
+                            saved_response = (
+                                db.table("company_saas_recommendations")
+                                .select("id,lead_id,recommendation,status,created_at")
+                                .eq("lead_id", lead_id)
+                                .order("created_at", desc=True)
+                                .order("id", desc=True)
+                                .limit(1)
+                                .execute()
                             )
-                            latest_saved = next(
-                                (item for item in saved_rows if str(item.get("lead_id")) == lead_id),
-                                None,
-                            )
+                            saved_rows = getattr(saved_response, "data", None) or []
+                            latest_saved = saved_rows[0] if isinstance(saved_rows, list) and saved_rows else None
                             if latest_saved and isinstance(latest_saved.get("recommendation"), dict):
                                 current = {
                                     "id": latest_saved.get("id"),
