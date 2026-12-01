@@ -68,10 +68,13 @@ def _evidence_items(raw: Any, *, limit: int = MAX_EVIDENCE_PER_OPTION) -> list[d
         if key in seen:
             continue
         seen.add(key)
+        evidence_type = _text(item.get("evidence_type") or "supporting", 30)
+        if evidence_type not in {"supporting", "contradicting", "context"}:
+            continue
         result.append({
             "source_url": url,
             "excerpt": excerpt,
-            "evidence_type": _text(item.get("evidence_type") or "supporting", 30),
+            "evidence_type": evidence_type,
             "observed_at": _text(item.get("observed_at") or "undated", 80),
             "source_kind": _text(item.get("source_kind") or "company_research", 60),
         })
