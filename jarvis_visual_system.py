@@ -451,9 +451,10 @@ def inject_jarvis_visual_system() -> None:
 
 
 
-def render_workspace_eyebrow(label: str) -> None:
-    """Render a restrained, consistent section label above a page title."""
-    st.markdown(
+def render_workspace_eyebrow(label: str, streamlit_api=None) -> None:
+    """Render a restrained section label using the active page's Streamlit interface."""
+    ui = streamlit_api or st
+    ui.markdown(
         f'<div class="jarvis-page-eyebrow">{escape(str(label)[:100])}</div>',
         unsafe_allow_html=True,
     )
