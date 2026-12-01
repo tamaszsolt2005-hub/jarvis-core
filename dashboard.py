@@ -1845,7 +1845,7 @@ def render_company_research_page(db: Any) -> None:
     metrics[3].metric("Egyedi forrás", len(source_urls))
 
     overview_tab, facts_tab, pains_tab, leader_tab, provenance_tab = st.tabs(
-        ["Vezetői áttekintés", "Cégadatok és tények", "Üzleti igények", "Döntéshozó", "Források és verzió"]
+        ["Vezetői áttekintés", "Cégadatok és tények", "Üzleti igények", "Döntéshozó", "Bizonyítékok és verzió"]
     )
     with overview_tab:
         st.markdown("#### A vállalat kutatási képe")
@@ -1950,12 +1950,40 @@ def render_company_research_page(db: Any) -> None:
             st.caption("Kizárólag forrásolt, nyilvános szakmai információ jelenik meg.")
 
     with provenance_tab:
-        st.markdown("#### Forrásjegyzék")
-        if not source_urls:
-            st.info("Ehhez a verzióhoz nem található megnyitható, ellenőrzött forrás-URL.")
+        st.markdown("#### Kutatási bizonyítékok és dokumentumrészletek")
+        st.caption(
+            "A dosszié a groundingból származó forrásrészleteket és azok eredeti URL-jét őrzi meg. "
+            "Az egyes rekordok külön bizonyítékként jelennek meg; az azonos forrás nem jelent automatikusan független megerősítést."
+        )
+        if evidence_records:
+            for evidence_index, evidence in enumerate(evidence_records[:40], start=1):
+                if not isinstance(evidence, dict):
+                    continue
+                evidence_type = str(evidence.get("evidence_type") or "Forrásrészlet").replace("_", " ").title()
+                excerpt = str(evidence.get("excerpt") or evidence.get("claim") or "").strip()
+                source_url = _safe_research_source_url(evidence.get("source_url"))
+                source_kind = str(evidence.get("source_kind") or "Nyilvános webforrás")
+                observed_at = str(evidence.get("observed_at") or "Megfigyelési időpont nem érhető el")
+                with st.container(border=True):
+                    st.markdown(f"**{evidence_index:02d} · {evidence_type}**")
+                    if excerpt:
+                        st.write(excerpt[:1800])
+                    else:
+                        st.caption("Ehhez a bizonyítékrekordhoz nincs mentett szöveges kivonat.")
+                    st.caption(f"{source_kind} · {observed_at}")
+                    if source_url:
+                        st.markdown(f"[Eredeti forrás / dokumentum megnyitása]({source_url})")
+        elif source_urls:
+            st.info("A dosszié forráslinkeket tartalmaz, de külön strukturált kivonatrekordokat nem.")
         else:
+            st.info("Ehhez a verzióhoz nem található megnyitható, ellenőrzött forrás-URL.")
+
+        st.markdown("#### Egyedi források")
+        if source_urls:
             for index, source_url in enumerate(sorted(source_urls), start=1):
                 st.markdown(f"{index}. [Forrás megnyitása]({source_url})")
+        else:
+            st.caption("Nincs megjeleníthető egyedi forrás.")
         st.divider()
         st.markdown("#### Pillanatkép metaadatai")
         snapshot_meta = st.columns(2)
