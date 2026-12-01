@@ -8,7 +8,7 @@
 
 Az új, additív migráció három review eseménytáblához ad nullable `prediction_snapshot` JSONB mezőt. Egy adatbázis-trigger a review RPC tranzakciójában, szerveroldalon állítja elő a pillanatképet; a kliens által küldött JSON-t nem fogadja el.
 
-- **Lead:** legutóbbi kutatási snapshot azonosítója és időpontja, fit score, kutatási bizonyosság, forrásolt bizonyítékok száma, valamint az alkalmazás által használt 0–100 kutatási prioritás.
+- **Lead:** legutóbbi kutatási snapshot azonosítója és időpontja, a pontos 0–100 business-fit score, kutatási bizonyosság és forrásolt bizonyítékok száma.
 - **Market pattern:** confidence, állapot, forrásolt cégek és bizonyítékok száma.
 - **SaaS opportunity:** súlyozott pontszám, mind a hat értékelési dimenzió, assessment confidence, indoklás és score-evidence.
 - A snapshot tartalmazza a sémaverziót, entitástípust és a review esemény időpontját.
