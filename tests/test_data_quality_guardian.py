@@ -174,3 +174,15 @@ def test_guardian_reads_large_tables_in_pages_and_marks_limit_reached():
     report = guardian.run_data_quality_guardian(db, limit=1200)
     assert report["table_status"]["leads"]["rows"] == 1200
     assert report["table_status"]["leads"]["truncated"] is True
+
+
+def test_guardian_does_not_infer_orphans_when_parent_table_is_unavailable():
+    tables = {
+        "business_pain_hypotheses": [{"id": "pain-1", "lead_id": "lead-unknown", "status": "hypothesis"}],
+    }
+    status = {
+        "leads": {"available": False, "rows": 0, "truncated": False, "error": "RuntimeError"},
+        "business_pain_hypotheses": {"available": True, "rows": 1, "truncated": False},
+    }
+    report = guardian.analyze_data_quality(tables, status)
+    assert "orphan_pain_lead" not in {item["code"] for item in report["findings"]}
