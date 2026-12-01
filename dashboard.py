@@ -72,6 +72,7 @@ from lead_workflow import (
 from safe_http import safe_get, close_response
 from decision_support import decision_support_instructions
 from health_check import run_self_diagnostics
+from data_quality_guardian import render_data_quality_guardian_page
 from company_research_store import get_company_research_history
 from opportunity_evaluator import evaluate_opportunity_candidate
 from intelligence_graph import build_graph_snapshot, to_graphviz_dot
@@ -2788,6 +2789,12 @@ with st.sidebar:
         type="primary" if current_page == "opportunities" else "secondary",
         width="stretch",
     )
+    guardian_clicked = st.button(
+        "◈   Adatminőség-figyelő",
+        key="jarvis_nav_data_quality_guardian",
+        type="primary" if current_page == "data_quality_guardian" else "secondary",
+        width="stretch",
+    )
     audit_clicked = st.button(
         "▤   Audit napló",
         key="jarvis_nav_audit",
@@ -2834,6 +2841,9 @@ if research_ops_clicked:
     st.rerun()
 if opportunity_clicked:
     st.session_state["jarvis_page"] = "opportunities"
+    st.rerun()
+if guardian_clicked:
+    st.session_state["jarvis_page"] = "data_quality_guardian"
     st.rerun()
 if audit_clicked:
     st.session_state["jarvis_page"] = "audit"
@@ -2929,6 +2939,24 @@ if st.session_state.get("jarvis_page") == "opportunities":
     except Exception as exc:
         report_error(exc, module="dashboard", operation="render_opportunity_center_page", severity="error", db=opportunity_db if "opportunity_db" in locals() else None)
         st.error("Az Opportunity Center nem tudott betöltődni.")
+        st.caption(user_facing_error(exc))
+    st.stop()
+
+if st.session_state.get("jarvis_page") == "data_quality_guardian":
+    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    guardian_role = st.session_state.get("_jarvis_user_role")
+    if _auth_login_enabled() and not has_permission(guardian_role, "system.diagnostics"):
+        st.error("Az adatminőség-ellenőrzéshez admin jogosultság szükséges.")
+        st.stop()
+    try:
+        guardian_db = st.session_state.get("_jarvis_db")
+        if guardian_db is None:
+            guardian_db = _get_dashboard_supabase()
+            st.session_state["_jarvis_db"] = guardian_db
+        render_data_quality_guardian_page(guardian_db)
+    except Exception as exc:
+        report_error(exc, module="dashboard", operation="render_data_quality_guardian_page", severity="error")
+        st.error("A Data Quality Guardian nem tudott lefutni.")
         st.caption(user_facing_error(exc))
     st.stop()
 
