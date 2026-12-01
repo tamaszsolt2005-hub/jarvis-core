@@ -62,7 +62,7 @@ SELECT is(
 );
 SELECT ok(
   (SELECT prediction_snapshot->>'captured_at' IS NOT NULL
-      AND prediction_snapshot->>'score_kind' = 'research_priority'
+      AND prediction_snapshot->>'score_kind' = 'business_fit_score'
    FROM public.lead_review_events WHERE lead_id=:'prediction_lead_id' AND event_type='approved'),
   'lead snapshot has a capture timestamp and explicit score semantics'
 );
