@@ -331,10 +331,10 @@ def build_company_saas_recommendation_prompt(
         "jarvis_business_memory": [
             {
                 "category": _text(item.get("category"), 80),
-                "content": _text(item.get("content"), 700),
+                "content": _text(item.get("content"), 350),
                 "source": _text(item.get("source"), 80),
             }
-            for item in (jarvis_business_memory or [])[:5] if isinstance(item, dict)
+            for item in (jarvis_business_memory or [])[:3] if isinstance(item, dict)
         ],
     }
     return (
