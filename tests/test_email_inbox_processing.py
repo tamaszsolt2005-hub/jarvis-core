@@ -3,6 +3,7 @@ from email.message import EmailMessage
 import pytest
 
 import email_inbox
+import automation_control
 
 
 class _Result:
@@ -121,7 +122,7 @@ def _message(sender, subject, body, message_id):
 
 
 def _configure(monkeypatch, db, message, *, audit=True):
-    monkeypatch.setattr(email_inbox, "env_bool", lambda _name, default=False: True)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(
         email_inbox, "get_secret",
         lambda name, default=None: {"IMAP_HOST": "imap.example.test", "IMAP_PORT": "993"}.get(name, default),
@@ -226,12 +227,13 @@ def test_inbox_checkpoint_loader_rejects_non_dictionary_value():
 
 
 def test_inbox_disabled_and_invalid_port_fail_before_database_access(monkeypatch, capsys):
-    monkeypatch.setattr(email_inbox, "env_bool", lambda *_args: False)
-    monkeypatch.setattr(email_inbox, "get_service_supabase", lambda: pytest.fail("disabled inbox must not connect"))
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: False)
+    db = _DB(_lead())
+    monkeypatch.setattr(email_inbox, "get_service_supabase", lambda: db)
     assert email_inbox._run() == 0
     assert "kihagyva" in capsys.readouterr().out
 
-    monkeypatch.setattr(email_inbox, "env_bool", lambda *_args: True)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(email_inbox, "get_secret", lambda name, default=None: "70000" if name == "IMAP_PORT" else default)
     with pytest.raises(ValueError, match="IMAP_PORT"):
         email_inbox._run()
