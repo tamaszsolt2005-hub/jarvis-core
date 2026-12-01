@@ -41,16 +41,7 @@ OPTIONAL_COLUMN_QUERIES = {
     ),
 }
 
-VALID_LIFECYCLE_TRANSITIONS = {
-    "approved_lead": {"contacted", "lost"},
-    "contacted": {"responded", "qualified", "lost"},
-    "responded": {"qualified", "proposal", "lost"},
-    "qualified": {"proposal", "pilot", "lost"},
-    "proposal": {"pilot", "customer", "lost"},
-    "pilot": {"customer", "lost"},
-    "customer": {"lost"},
-    "lost": set(),
-}
+VALID_LIFECYCLE_STAGES = {"approved_lead", "contacted", "responded", "qualified", "proposal", "pilot", "customer", "lost"}
 
 
 def _normal_name(value: Any) -> str:
@@ -250,18 +241,23 @@ def analyze_data_quality(
         if event.get("event_type") == "stage_changed":
             events_by_lead[str(event.get("lead_id") or "")].append(event)
             old, new = event.get("from_stage"), event.get("to_stage")
-            if old not in VALID_LIFECYCLE_TRANSITIONS or new not in VALID_LIFECYCLE_TRANSITIONS.get(old, set()):
+            if old not in VALID_LIFECYCLE_STAGES or new not in VALID_LIFECYCLE_STAGES:
                 findings.append(_finding("invalid_lifecycle_transition", "high", "statuses",
                     "Érvénytelen CRM státuszátmenet", "A naplózott státuszváltás nem engedélyezett átmenet.",
                     "lead_customer_lifecycle_events", event.get("id", "")))
     current_lifecycle = {str(row.get("lead_id")): row for row in tables.get("lead_customer_lifecycle", [])}
     for lead_id, lifecycle in current_lifecycle.items():
-        if lifecycle.get("stage") not in VALID_LIFECYCLE_TRANSITIONS:
+        if lifecycle.get("stage") not in VALID_LIFECYCLE_STAGES:
             findings.append(_finding("invalid_current_lifecycle_stage", "high", "statuses",
                 "Ismeretlen aktuális CRM-státusz", "A CRM rekord státusza kívül esik az engedélyezett állapotokon.",
                 "lead_customer_lifecycle", lead_id))
     for lead_id, events in events_by_lead.items():
         ordered = sorted(events, key=lambda item: _parse_time(item.get("created_at")) or datetime.min.replace(tzinfo=timezone.utc))
+        for previous, current in zip(ordered, ordered[1:]):
+            if current.get("from_stage") != previous.get("to_stage"):
+                findings.append(_finding("lifecycle_event_chain_mismatch", "high", "statuses",
+                    "Megszakadt CRM státusztörténet", "Az eseménynapló egyik státuszváltásának kiinduló állapota nem egyezik az előző esemény célállapotával.",
+                    "lead_customer_lifecycle_events", current.get("id", "")))
         if ordered and lead_id in current_lifecycle:
             latest_stage = ordered[-1].get("to_stage")
             current_stage = current_lifecycle[lead_id].get("stage")
