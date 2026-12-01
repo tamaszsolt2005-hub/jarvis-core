@@ -1055,3 +1055,18 @@ def test_streamlit_email_center_navigation_renders_read_only_workspace(monkeypat
     assert app.session_state["jarvis_page"] == "email_center"
     assert any("E-mail központ" in item.value for item in app.title)
     assert len(app.chat_input) == 0
+
+
+def test_streamlit_data_quality_guardian_page_is_read_only(monkeypatch):
+    app, _smtp_calls, _email_switch = _prepare_dashboard(monkeypatch)
+    app.run()
+    app.text_input[0].set_value("app-test-password")
+    app.button[0].click().run()
+
+    app.button(key="jarvis_nav_data_quality_guardian").click().run()
+
+    assert not app.exception
+    assert app.session_state["jarvis_page"] == "data_quality_guardian"
+    assert any("JARVIS Data Quality Guardian" in item.value for item in app.title)
+    assert app.session_state["_jarvis_db"].rpc_calls == []
+    assert len(app.chat_input) == 0
