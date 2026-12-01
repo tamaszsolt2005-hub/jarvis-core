@@ -366,3 +366,65 @@ def test_follow_up_queue_marks_overdue_items_without_contacting_them():
     assert len(queue) == 1
     assert queue[0]["overdue"] is True
     assert queue[0]["lead_id"] == "lead-overdue"
+
+
+def test_daily_briefing_surfaces_crm_outcomes_and_only_learns_from_minimum_sample():
+    db = FakeDB()
+    db.rows["leads"].extend([
+        {
+            "id": "223e4567-e89b-42d3-a456-426614174001",
+            "company_name": "Második Kft.", "source": "manual",
+            "notes": "Leadkutatás; tényleges ország: Hungary; iparág: Manufacturing. "
+                     "AI üzleti illeszkedési becslés: 75/100; bizonyosság: high; "
+                     "alátámasztó jelek: termékoldal; esettanulmány; javasolt kutatási lépés: validálás",
+        },
+        {
+            "id": "323e4567-e89b-42d3-a456-426614174002",
+            "company_name": "Harmadik Kft.", "source": "manual",
+            "notes": "Leadkutatás; tényleges ország: Hungary; iparág: Manufacturing. "
+                     "AI üzleti illeszkedési becslés: 70/100; bizonyosság: medium; "
+                     "alátámasztó jelek: termékoldal; javasolt kutatási lépés: validálás",
+        },
+        {
+            "id": "423e4567-e89b-42d3-a456-426614174003",
+            "company_name": "Negyedik Kft.", "source": "manual",
+            "notes": "Leadkutatás; tényleges ország: Hungary; iparág: Manufacturing. "
+                     "AI üzleti illeszkedési becslés: 65/100; bizonyosság: medium; "
+                     "alátámasztó jelek: termékoldal; javasolt kutatási lépés: validálás",
+        },
+    ])
+    db.rows["lead_customer_lifecycle"] = [
+        {"lead_id": "123e4567-e89b-42d3-a456-426614174000", "stage": "customer"},
+        {"lead_id": "223e4567-e89b-42d3-a456-426614174001", "stage": "lost"},
+        {"lead_id": "323e4567-e89b-42d3-a456-426614174002", "stage": "pilot"},
+    ]
+    db.rows["lead_customer_lifecycle_events"] = []
+    db.rows["tasks"].append({
+        "id": "task-no-response",
+        "lead_id": "423e4567-e89b-42d3-a456-426614174003",
+        "title": "Outcome measurement",
+        "status": "done",
+        "completed_at": "2026-11-15T10:00:00Z",
+        "notes": "[JARVIS_STAGE:outcome_measurement] Eredmény: nincs válasz: nem érkezett reakció",
+    })
+
+    report = build_daily_briefing(db, today=date(2026, 11, 15))
+
+    assert "## CRM outcome visszacsatolás" in report
+    assert "Értékes üzleti előrelépés: 2" in report
+    assert "Negatív üzleti eredmény / elvesztett lead: 1" in report
+    assert "Válasz nélkül: 1 (nem minősítjük automatikusan negatívnak)" in report
+    assert "pozitív arány 67%" in report
+    assert "nem indít kapcsolatfelvételt" in report
+
+
+def test_daily_briefing_does_not_treat_missing_crm_tables_as_zero_outcomes():
+    class MissingCrmDB(FakeDB):
+        def table(self, name):
+            if name in {"lead_customer_lifecycle", "lead_customer_lifecycle_events"}:
+                raise RuntimeError("CRM schema not available")
+            return super().table(name)
+
+    report = build_daily_briefing(MissingCrmDB(), today=date(2026, 11, 15))
+    assert "A CRM outcome-adatok most nem olvashatók" in report
+    assert "Értékes üzleti előrelépés: 0" not in report
