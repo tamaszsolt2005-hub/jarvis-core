@@ -154,3 +154,21 @@ def test_outcome_is_attributed_to_the_upstream_recommendation_not_measurement_ta
     )
     assert report["leads"][0]["learning_label"] == "positive"
     assert report["leads"][0]["recommendation_stage"] == "follow_up_review"
+
+
+@pytest.mark.parametrize(
+    ("task_result", "expected"),
+    [
+        ("pozitív: pilot elfogadva", "positive"),
+        ("negatív: nem megfelelő az illeszkedés", "negative"),
+    ],
+)
+def test_explicit_measurement_refines_earlier_responded_stage(task_result, expected):
+    report = build_crm_outcome_learning_report(
+        [_lead("lead-1")],
+        [_task("lead-1", task_result)],
+        [{"lead_id": "lead-1", "stage": "responded"}],
+        [],
+    )
+    assert report["leads"][0]["learning_label"] == expected
+    assert report["counts"]["engagement"] == 0
