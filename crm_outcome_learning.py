@@ -69,7 +69,10 @@ def _latest_task_signals(lead_id: str, tasks: list[dict[str, Any]]) -> tuple[str
         if marker:
             # Outcome review tasks describe the result, not the upstream
             # recommendation whose value we want to measure.
-            if not marker.group(1).startswith("outcome_"):
+            if (
+                not marker.group(1).startswith("outcome_")
+                and _text(task.get("status"), 30).casefold() == "done"
+            ):
                 staged.append((task, marker.group(1)))
             if marker.group(1) == "outcome_measurement" and _text(task.get("status"), 30).casefold() == "done":
                 outcome = _OUTCOME.search(notes)
