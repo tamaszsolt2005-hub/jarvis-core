@@ -200,6 +200,7 @@ def test_gemini_adapter_uses_google_search_grounding_and_returns_usage():
         candidates=[SimpleNamespace(grounding_metadata=SimpleNamespace(
             grounding_chunks=[SimpleNamespace(web=SimpleNamespace(uri="https://example.com/about"))],
             web_search_queries=["query one", "query two"],
+            search_entry_point=SimpleNamespace(rendered_content="<div>Google Search suggestions</div>"),
         ))],
         usage_metadata=SimpleNamespace(
             prompt_token_count=100, candidates_token_count=50, total_token_count=150
@@ -221,6 +222,8 @@ def test_gemini_adapter_uses_google_search_grounding_and_returns_usage():
     result = provider.research_company(prompt="research", heartbeat=None)
     assert result["research"] == research_json
     assert result["grounded_sources"] == [{"source_url": "https://example.com/about", "title": "", "snippet": ""}]
+    assert result["grounded_search_queries"] == ["query one", "query two"]
+    assert result["search_suggestions_html"] == ["<div>Google Search suggestions</div>"]
     assert result["provider_usage"] == {
         "prompt_tokens": 100, "output_tokens": 50, "total_tokens": 150,
         "search_queries": 2,
