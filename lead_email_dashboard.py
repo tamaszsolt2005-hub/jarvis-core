@@ -257,7 +257,7 @@ def render_email_center(
     model_name_fn: Any,
 ) -> None:
     """Render the email drafting and approval workspace; delivery is never invoked."""
-    render_workspace_eyebrow("CUSTOMER OPERATIONS / COMMUNICATION")
+    render_workspace_eyebrow("CUSTOMER OPERATIONS / COMMUNICATION", st)
     st.title("E-mail központ")
     st.caption(
         "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; "
