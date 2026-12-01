@@ -335,12 +335,11 @@ def validate_company_saas_recommendation(
                 scores[dimension] = None
             else:
                 scores[dimension] = float(value)
-        price_signal = _text(item.get("price_signal") or "unverified", 30)
-        if price_signal not in VALID_WTP:
-            price_signal = "unverified"
-        # WTP score is never inferred from generic market size or public pricing.
-        if price_signal in {"unverified", "weak"}:
-            scores["willingness_to_pay"] = None
+        # No structured, company-specific pricing-validation event exists in the
+        # current input contract. Public pricing and similar-company purchases
+        # cannot establish willingness to pay for the target company.
+        price_signal = "unverified"
+        scores["willingness_to_pay"] = None
         usable = [key for key, value in scores.items() if value is not None]
         available_weight = sum(SCORE_WEIGHTS[key] for key in usable)
         score = None
@@ -365,6 +364,7 @@ def validate_company_saas_recommendation(
             "scores": scores,
             "weighted_score": score,
             "price_signal": price_signal,
+            "public_pricing_context": _text(item.get("public_pricing_context"), 500),
             "expected_roi": _text(item.get("expected_roi"), 500),
             "why_fit": _text(item.get("why_fit"), 1200),
             "why_not": _text(item.get("why_not"), 1200),
