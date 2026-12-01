@@ -996,7 +996,7 @@ def render_lead_review_page(
                             st.markdown("**Emberi ajánlás- és fizetési validáció**")
                             st.caption(
                                 "Csak tényleges ügyfél-visszajelzést, költségkeret-megerősítést, elfogadott árat vagy fizetést rögzíts. "
-                                "A nyilvános árlista nem ügyféloldali fizetési bizonyíték."
+                                "A nyilvános árlista nem ügyféloldali fizetési bizonyíték. Személyes adatot vagy nyers beszélgetést ne tárolj; csak redaktált összefoglalót."
                             )
                             with st.form(f"company_saas_review_form_{lead_id}"):
                                 review_decision = st.selectbox(
