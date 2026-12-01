@@ -134,17 +134,19 @@ def test_recommendation_validates_and_computes_provisional_winner():
     assert result["status"] == "provisional"
     assert result["winner_id"] == "vendor-1"
     assert result["alternatives"][0]["weighted_score"] is not None
+    assert result["alternatives"][0]["price_signal"] == "unverified"
+    assert result["alternatives"][0]["scores"]["willingness_to_pay"] is None
     assert result["memory_precedent_count"] == 1
 
 
-def test_unknown_wtp_is_not_fabricated_and_can_block_winner():
+def test_wtp_is_never_claimed_from_public_research_or_similar_companies():
     result = validate_company_saas_recommendation(
-        _recommendation(willingness_to_pay=95, price_signal="unverified"),
+        _recommendation(willingness_to_pay=95, price_signal="paid"),
         company_pains=[],
     )
     assert result["alternatives"][0]["scores"]["willingness_to_pay"] is None
-    assert result["winner_id"] is None
-    assert result["status"] == "insufficient_evidence"
+    assert result["winner_id"] == "vendor-1"
+    assert result["status"] == "provisional"
 
 
 def test_unsupported_winner_without_source_evidence_is_rejected():
