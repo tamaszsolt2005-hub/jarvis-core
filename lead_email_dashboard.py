@@ -235,8 +235,10 @@ def render_email_center(
                 "id,lead_id,subject,body,recipient_email,recipient_source_url,status,generated_at,updated_at,approved_at,company_saas_recommendation_id",
                 2000,
             )
+            email_saas_link_available = True
         except Exception:
             # Backward-compatible read path until the additive linkage migration is applied.
+            email_saas_link_available = False
             drafts = _rows(
                 db, "lead_email_drafts",
                 "id,lead_id,subject,body,recipient_email,recipient_source_url,status,generated_at,updated_at,approved_at",
@@ -303,8 +305,14 @@ def render_email_center(
         lead_id for lead_id in approved_ids
         if lead_id in lead_by_id and lead_id not in draft_by_lead
     ]
-    missing = [lead_id for lead_id in missing_approved if lead_id in accepted_saas_by_lead]
-    needs_saas_recommendation = [lead_id for lead_id in missing_approved if lead_id not in accepted_saas_by_lead]
+    missing = [
+        lead_id for lead_id in missing_approved
+        if email_saas_link_available and lead_id in accepted_saas_by_lead
+    ]
+    needs_saas_recommendation = [
+        lead_id for lead_id in missing_approved
+        if not email_saas_link_available or lead_id not in accepted_saas_by_lead
+    ]
     recommendation_by_id = {
         str(item.get("id")): item for item in saas_recommendations if item.get("id")
     }
@@ -355,8 +363,8 @@ def render_email_center(
                 f"{len(needs_saas_recommendation)} jóváhagyott leadhez még nincs emberileg elfogadott, "
                 "bizonyítékokkal alátámasztott SaaS-ajánlás. Előbb a Lead Review felületen készítsd el és fogadd el az ajánlást."
             )
-        if not saas_history_available:
-            st.caption("A SaaS-ajánlási előzmények migrációja még nincs telepítve; új Email-to-SaaS piszkozat generálása addig nem engedélyezett.")
+        if not saas_history_available or not email_saas_link_available:
+            st.caption("A SaaS-ajánlási vagy e-mail-kapcsoló migráció még nincs telepítve; új Email-to-SaaS piszkozat generálása addig nem engedélyezett.")
         if missing and can_edit:
             st.warning(f"{len(missing)} jóváhagyott leadhez még nem készült e-mail-piszkozat.")
             if st.button("Hiányzó piszkozatok generálása", type="primary", key="email_generate_missing"):
