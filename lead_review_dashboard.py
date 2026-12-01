@@ -729,8 +729,8 @@ def render_lead_review_page(
                 if can_decide:
                     st.markdown("**JARVIS – vállalatspecifikus SaaS-ajánló**")
                     st.caption(
-                        "A JARVIS összeveti a belső SaaS-ötletkatalógust, a cég bizonyítékait és a korábbi hasonló eseteket. "
-                        "A nyilvános piaci alternatívákat külön forrásolni kell; a fizetési hajlandóságot nem következteti ki pusztán webes jelekből."
+                        "A JARVIS a teljes belső SaaS-katalógust rangsorolja, Google Search groundinggal külső alternatívákat keres, "
+                        "és korábbi hasonló vállalatok előzményeit is figyelembe veszi. A webes árak nem bizonyítják a cég fizetési hajlandóságát."
                     )
                     if st.button("Teljes SaaS-összehasonlítás futtatása", key=f"lead_saas_suggest_{lead_id}"):
                         try:
@@ -824,6 +824,8 @@ def render_lead_review_page(
                                 saas_universe=ranked_universe,
                                 similar_company_memory=memory,
                             )
+                            if len(prompt) > 12000:
+                                raise ValueError("A cégkutatási és SaaS-katalógus bemenet túl nagy a biztonságos keresési kéréshez.")
                             if not callable(research_saas_fn):
                                 raise RuntimeError("Grounded SaaS market research provider is unavailable.")
                             with st.spinner("A JARVIS összehasonlítja a belső katalógust és a Google Search által talált SaaS-alternatívákat…"):
@@ -899,9 +901,17 @@ def render_lead_review_page(
                             ):
                                 st.write(option.get("why_fit") or "")
                                 st.caption(f"Mi szól ellene: {option.get('why_not') or 'Nincs megadva'}")
-                                st.caption(f"Fizetési jel: {option.get('price_signal')} · bizonyosság: {option.get('confidence')}")
+                                st.caption(f"Fizetési hajlandóság: nem igazolt · modellbecslés bizonyossága: {option.get('confidence')}")
+                                if option.get("public_pricing_context"):
+                                    st.caption(f"Nyilvános árazási információ: {option['public_pricing_context']}")
+                                if option.get("expected_roi"):
+                                    st.write(f"Várható üzleti érték: {option['expected_roi']}")
+                                if option.get("features"):
+                                    st.write("Funkciók: " + " · ".join(option["features"]))
                                 for evidence in option.get("evidence", []):
                                     st.markdown(f"[Forrás]({evidence['source_url']})")
+                                for evidence in option.get("counter_evidence", []):
+                                    st.markdown(f"[Ellenbizonyíték]({evidence['source_url']})")
                         if recommendation.get("validation_plan"):
                             st.markdown("**Fizetési hajlandóság és vásárlási validáció következő lépései**")
                             for step in recommendation["validation_plan"]:
