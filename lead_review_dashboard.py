@@ -959,6 +959,11 @@ def render_lead_review_page(
                         else:
                             st.warning("Nincs megbízható győztes: a bizonyíték vagy fizetési jel még elégtelen.")
                         st.write(recommendation.get("company_problem_summary") or "Nincs összefoglaló.")
+                        st.caption(
+                            "A dimenziópontszámok összehasonlító rangsorolási jelek, nem valószínűségek. "
+                            "A fizetési hajlandóság csak ehhez a vállalathoz rögzített, emberi validációból pontozható; "
+                            "az ismeretlen jel nem kap automatikus értéket."
+                        )
                         alternatives = [
                             item for item in recommendation.get("alternatives", [])
                             if isinstance(item, dict)
@@ -968,7 +973,7 @@ def render_lead_review_page(
                             "problem_fit": "Probléma-illeszkedés",
                             "business_value": "Üzleti érték",
                             "urgency": "Sürgősség",
-                            "willingness_to_pay": "Fizetési jel",
+                            "willingness_to_pay": "Rögzített fizetési jel",
                             "feasibility": "Megvalósíthatóság",
                             "implementation_fit": "Bevezetési illeszkedés",
                             "risk": "Kockázat",
