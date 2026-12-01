@@ -15,8 +15,10 @@ repository variables or secrets. The database is the source of truth.
 
 All five rows are created with `enabled = false`. Missing rows, malformed
 responses, and database connection failures never authorize work. GitHub
-Actions reads the allow-listed switch with its server-side Supabase service
-credential; the credential is never exposed to the Streamlit app.
+Actions reads the allow-listed switch with `SUPABASE_SERVICE_ROLE_KEY` only.
+A public/anon `SUPABASE_KEY` is not accepted as a fallback; a missing service
+credential stops the gate before any automation work. The credential is never
+exposed to the Streamlit app.
 
 ## Changing a switch
 
@@ -30,7 +32,10 @@ the guarded RPC.
 
 The GitHub Actions job checks the database switch before running the scheduled
 task. Each Python entry point checks the same switch again immediately before
-its work, so manually invoking a script does not bypass the control. A database
+its work, so manually invoking a script does not bypass the control. The daily
+briefing and proactive monitor are independent scheduled jobs; the briefing
+does not invoke the monitor, preventing duplicate monitor execution when both
+switches are enabled. A database
 read failure stops the job; a disabled switch is a clean skip.
 
 Changing a switch does not immediately dispatch a workflow. It affects the
