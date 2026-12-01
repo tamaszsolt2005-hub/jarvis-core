@@ -539,14 +539,22 @@ def main() -> None:
     from pathlib import Path
     from proactive_monitor import run_proactive_monitor
 
+    from automation_control import is_automation_enabled
+
     db = get_service_supabase()
+    if not is_automation_enabled(db, "daily_briefing"):
+        print("Napi briefing kihagyva: az adatbázis-kapcsoló ki van kapcsolva.")
+        return
     try:
         report = build_daily_briefing(db)
     except Exception as exc:
         report_error(exc, module="daily_briefing", operation="build_report", severity="critical", db=db)
         raise
     try:
-        report += "\n" + run_proactive_monitor(db)
+        if is_automation_enabled(db, "proactive_monitor"):
+            report += "\n" + run_proactive_monitor(db)
+        else:
+            report += "\n## Proaktív változásfigyelés\n- A külön adatbázis-kapcsoló kikapcsolt állapotban van; a monitor nem futott le.\n"
     except Exception as exc:
         # proactive_monitor reports the original failure centrally; keep this caller-level fallback quiet.
         report += (
