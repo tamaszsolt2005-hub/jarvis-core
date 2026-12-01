@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 RECOMMENDATION_VERSION = "1.0"
 MAX_CANDIDATES = 10000
-PROMPT_CANDIDATES = 10
+PROMPT_CANDIDATES = 8
 MAX_EVIDENCE_PER_OPTION = 12
 VALID_WTP = {"unverified", "weak", "moderate", "strong", "paid"}
 VALID_OUTCOMES = {"positive", "mixed", "negative", "unknown"}
@@ -227,7 +227,7 @@ def build_company_saas_recommendation_prompt(
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
-    for pain in pains[:6]:
+    for pain in pains[:4]:
         if isinstance(pain, dict):
             clean_pains.append({
                 "id": _text(pain.get("id"), 80),
@@ -235,7 +235,7 @@ def build_company_saas_recommendation_prompt(
                 "category": _text(pain.get("category"), 80),
                 "confidence": pain.get("confidence"),
                 "status": _text(pain.get("status"), 40),
-                "evidence": [{**proof, "excerpt": proof["excerpt"][:180]} for proof in _evidence_items(pain.get("evidence"), limit=1)],
+                "evidence": [{**proof, "excerpt": proof["excerpt"][:160]} for proof in _evidence_items(pain.get("evidence"), limit=1)],
             })
     facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
     payload = {
@@ -248,11 +248,11 @@ def build_company_saas_recommendation_prompt(
         },
         "company_facts": [
             {
-                "fact": _text(item.get("fact"), 150),
+                "fact": _text(item.get("fact"), 120),
                 "category": _text(item.get("category"), 80),
                 "source_url": _public_url(item.get("source_url")),
             }
-            for item in facts[:6] if isinstance(item, dict)
+            for item in facts[:4] if isinstance(item, dict)
         ],
         "pain_hypotheses": clean_pains,
         "available_saas_universe": [
@@ -266,7 +266,7 @@ def build_company_saas_recommendation_prompt(
             }
             for item in saas_universe[:PROMPT_CANDIDATES]
         ],
-        "similar_company_memory": similar_company_memory[:4],
+        "similar_company_memory": similar_company_memory[:3],
     }
     return (
         "You are JARVIS Company-Specific SaaS Recommendation Engine. Compare ALL supplied SaaS "
@@ -279,7 +279,7 @@ def build_company_saas_recommendation_prompt(
         "{id,name,kind,provider,website,problem_fit,business_value,urgency,willingness_to_pay,"
         "feasibility,implementation_fit,risk,price_signal,expected_roi,why_fit,why_not,features,"
         "evidence:[{source_url,excerpt,evidence_type}],counter_evidence:[{source_url,excerpt}],"
-        "similar_company_precedents:[case_id],confidence,unknowns}], winner_id, winner_rationale,"
+        "similar_company_precedents:[case_id],pain_hypothesis_ids:[pain_id],confidence,unknowns,public_pricing_context}], winner_id, winner_rationale,"
         "purchase_hypothesis, validation_plan, no_recommendation_reason}. "
         "kind must be existing_saas, internal_candidate, custom_build, or no_change. Scores are "
         "0..100. willingness_to_pay is a hypothesis unless supported by explicit customer pricing "
