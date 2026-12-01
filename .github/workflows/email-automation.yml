@@ -26,7 +26,6 @@ jobs:
       EMAIL_PROVIDER: smtp
       IMAP_HOST: ${{ secrets.IMAP_HOST }}
       IMAP_PORT: ${{ secrets.IMAP_PORT }}
-      EMAIL_INBOX_MONITOR_ENABLED: ${{ secrets.EMAIL_INBOX_MONITOR_ENABLED }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -41,14 +40,18 @@ jobs:
         id: config
         shell: bash
         run: |
-          if [[ -n "$SUPABASE_URL" && ( -n "$SUPABASE_SERVICE_ROLE_KEY" || -n "$SUPABASE_KEY" ) && -n "$EMAIL_USER" && -n "$EMAIL_PASSWORD" && "$EMAIL_INBOX_MONITOR_ENABLED" == "true" ]]; then
+          if [[ -n "$SUPABASE_URL" && ( -n "$SUPABASE_SERVICE_ROLE_KEY" || -n "$SUPABASE_KEY" ) && -n "$EMAIL_USER" && -n "$EMAIL_PASSWORD" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Inbound email monitoring skipped: required secrets or explicit monitor switch are not configured."
           fi
-      - name: Check inbound replies and unsubscribe requests
+      - name: Read database automation switch
+        id: automation_gate
         if: steps.config.outputs.ready == 'true'
+        run: python automation_control.py email_inbox_monitor
+      - name: Check inbound replies and unsubscribe requests
+        if: steps.config.outputs.ready == 'true' && steps.automation_gate.outputs.enabled == 'true'
         run: python email_inbox.py
       # Outbound SMTP is disabled in code and this workflow until a separate security review.
       - name: Send consent-approved first contacts and due follow-ups
