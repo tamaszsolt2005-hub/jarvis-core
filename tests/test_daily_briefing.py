@@ -277,7 +277,9 @@ def test_daily_briefing_main_keeps_report_when_monitor_fails(monkeypatch, tmp_pa
     import proactive_monitor
     import daily_briefing
 
+    import automation_control
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, key: key in {"daily_briefing", "proactive_monitor"})
     monkeypatch.setattr(jarvis_common, "get_service_supabase", lambda: FakeDB())
     monkeypatch.setattr(daily_briefing, "build_daily_briefing", lambda _db: "# Daily report")
     monkeypatch.setattr(
@@ -300,7 +302,9 @@ def test_daily_briefing_main_reports_and_reraises_build_failure(monkeypatch, tmp
 
     failure = RuntimeError("mock report build failure")
     reports = []
+    import automation_control
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, key: key in {"daily_briefing", "proactive_monitor"})
     monkeypatch.setattr(jarvis_common, "get_service_supabase", lambda: FakeDB())
     monkeypatch.setattr(
         daily_briefing, "build_daily_briefing",
