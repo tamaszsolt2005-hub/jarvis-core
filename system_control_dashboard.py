@@ -67,7 +67,7 @@ def render_system_control_page(
         ("daily_briefing", "Napi vezetői briefing",
          "Olvasási célú, napi összefoglalót készít a meglévő JARVIS-adatokból."),
         ("proactive_monitor", "Proaktív monitorozás",
-         "Olvasási célú napi monitorjelentést készít; nem küld üzenetet és nem indít külső megkeresést."),
+         "A meglévő adatok változásait figyeli, és egy technikai pillanatképet frissít. Nem módosít leadet vagy feladatot, nem küld üzenetet és nem indít külső megkeresést."),
         ("global_lead_research", "Globális cégkutatás",
          "Nyilvános céges információkat kutat; nem ad kapcsolatfelvételi engedélyt és nem küld e-mailt."),
     )
