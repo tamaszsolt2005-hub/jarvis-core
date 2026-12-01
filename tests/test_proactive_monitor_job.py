@@ -4,8 +4,7 @@ from proactive_monitor_job import main
 def test_job_runs_monitor_and_prints_report(monkeypatch, capsys):
     import proactive_monitor_job
 
-    import automation_control
-
+    
     fake_db = object()
     calls = []
     monkeypatch.setattr(proactive_monitor_job, "is_automation_enabled", lambda _db, _key: True)
