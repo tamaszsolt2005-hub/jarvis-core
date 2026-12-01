@@ -86,18 +86,33 @@ def _finding(code: str, severity: str, category: str, title: str, detail: str,
 
 
 def _fetch_table(db: Any, table: str, columns: str, limit: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Fetch in bounded 1000-row pages; fall back safely for simple test clients."""
+    rows: list[dict[str, Any]] = []
+    offset = 0
+    page_size = min(1000, limit)
     try:
-        response = db.table(table).select(columns).limit(limit).execute()
-        rows = getattr(response, "data", None)
-        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-            raise TypeError("unexpected response shape")
+        while len(rows) < limit:
+            query = db.table(table).select(columns)
+            range_fn = getattr(query, "range", None)
+            if callable(range_fn):
+                response = range_fn(offset, offset + page_size - 1).execute()
+            else:
+                response = query.limit(page_size).execute()
+            page = getattr(response, "data", None)
+            if not isinstance(page, list) or any(not isinstance(row, dict) for row in page):
+                raise TypeError("unexpected response shape")
+            rows.extend(page[: max(0, limit - len(rows))])
+            if len(page) < page_size:
+                break
+            if not callable(range_fn):
+                return rows, {"available": True, "rows": len(rows), "truncated": True}
+            offset += len(page)
         return rows, {"available": True, "rows": len(rows), "truncated": len(rows) >= limit}
     except Exception as exc:
         return [], {
             "available": False, "rows": 0, "truncated": False,
             "error": type(exc).__name__,
         }
-
 
 def _duplicates(rows: list[dict[str, Any]], field: str, normalizer, label: str,
                 findings: list[dict[str, str]]) -> None:
@@ -140,6 +155,12 @@ def analyze_data_quality(
     pattern_ids = {str(row.get("id")) for row in patterns if row.get("id")}
     graph_entities = tables.get("intelligence_entities", [])
     graph_entity_ids = {str(row.get("id")) for row in graph_entities if row.get("id")}
+    leads_available = status.get("leads", {}).get("available", True)
+    snapshots_available = status.get("company_research_snapshots", {}).get("available", True)
+    pains_available = status.get("business_pain_hypotheses", {}).get("available", True)
+    patterns_available = status.get("market_problem_patterns", {}).get("available", True)
+    graph_available = status.get("intelligence_entities", {}).get("available", True)
+    opportunities_available = status.get("saas_opportunities", {}).get("available", True)
 
     _duplicates(leads, "company_name", _normal_name, "cégnév", findings)
     _duplicates(leads, "website", _normal_domain, "webdomain", findings)
@@ -153,7 +174,7 @@ def analyze_data_quality(
 
     for row in graph_entities:
         lead_id = str(row.get("lead_id") or "")
-        if lead_id and lead_id not in lead_ids:
+        if leads_available and lead_id and lead_id not in lead_ids:
             findings.append(_finding("orphan_graph_entity_lead", "high", "relationships",
                 "Árva gráf-entitás", "Az intelligenciagráf entitása nem létező leadre hivatkozik.",
                 "intelligence_entities", row.get("id", "")))
@@ -165,7 +186,7 @@ def analyze_data_quality(
                 "Árva problémahipotézis", "A problémahipotézis nem létező leadre hivatkozik.",
                 "business_pain_hypothesis", row.get("id", "")))
         snapshot_id = str(row.get("snapshot_id") or "")
-        if lead_id and snapshot_id and (lead_id, snapshot_id) not in snapshot_keys:
+        if snapshots_available and lead_id and snapshot_id and (lead_id, snapshot_id) not in snapshot_keys:
             findings.append(_finding("orphan_pain_snapshot", "high", "relationships",
                 "Hiányzó kutatási snapshot", "A problémahipotézishez rendelt cégkutatási snapshot nem található.",
                 "business_pain_hypothesis", row.get("id", "")))
@@ -175,11 +196,11 @@ def analyze_data_quality(
                 "business_pain_hypothesis", row.get("id", "")))
 
     for row in tables.get("market_pattern_pains", []):
-        if str(row.get("market_pattern_id") or "") not in pattern_ids:
+        if patterns_available and str(row.get("market_pattern_id") or "") not in pattern_ids:
             findings.append(_finding("orphan_pattern_link", "critical", "relationships",
                 "Árva piaci mintázat-kapcsolat", "A kapcsolat célja nem létező piaci mintázat.",
                 "market_pattern_pains", row.get("company_pain_id", "")))
-        if str(row.get("company_pain_id") or "") not in pain_ids:
+        if pains_available and str(row.get("company_pain_id") or "") not in pain_ids:
             findings.append(_finding("orphan_pain_link", "critical", "relationships",
                 "Árva probléma-kapcsolat", "A kapcsolat nem létező problémahipotézisre mutat.",
                 "market_pattern_pains", row.get("market_pattern_id", "")))
@@ -192,14 +213,14 @@ def analyze_data_quality(
                 "intelligence_evidence", row.get("evidence_id", "")))
         source_domain = row.get("source_domain")
         entity_id = str(row.get("entity_id") or "")
-        if source_domain == "opportunity" and entity_id and entity_id not in pain_ids:
+        if pains_available and source_domain == "opportunity" and entity_id and entity_id not in pain_ids:
             findings.append(_finding("orphan_evidence_pain", "high", "relationships",
                 "Árva opportunity-bizonyíték", "A bizonyíték nem létező problémahipotézishez kapcsolódik.",
                 "intelligence_evidence", row.get("evidence_id", "")))
 
     for row in tables.get("saas_opportunities", []):
         pattern_id = str(row.get("market_pattern_id") or "")
-        if pattern_id and pattern_id not in pattern_ids:
+        if patterns_available and pattern_id and pattern_id not in pattern_ids:
             findings.append(_finding("orphan_saas_pattern", "critical", "relationships",
                 "Árva SaaS-lehetőség", "A SaaS-lehetőség nem létező piaci mintázatra hivatkozik.",
                 "saas_opportunity", row.get("id", "")))
@@ -210,7 +231,7 @@ def analyze_data_quality(
 
     opportunity_ids = {str(row.get("id")) for row in tables.get("saas_opportunities", []) if row.get("id")}
     for row in tables.get("opportunity_assessments", []):
-        if str(row.get("opportunity_id") or "") not in opportunity_ids:
+        if opportunities_available and str(row.get("opportunity_id") or "") not in opportunity_ids:
             findings.append(_finding("orphan_opportunity_assessment", "critical", "relationships",
                 "Árva Opportunity-értékelés", "Az értékelés nem létező SaaS-lehetőséghez hivatkozik.",
                 "opportunity_assessment", row.get("id", "")))
@@ -222,7 +243,7 @@ def analyze_data_quality(
     for row in tables.get("intelligence_relationships", []):
         source_id = str(row.get("source_entity_id") or "")
         target_id = str(row.get("target_entity_id") or "")
-        if source_id not in graph_entity_ids or target_id not in graph_entity_ids:
+        if graph_available and (source_id not in graph_entity_ids or target_id not in graph_entity_ids):
             findings.append(_finding("orphan_graph_edge", "high", "relationships",
                 "Árva intelligenciagráf-kapcsolat", "A gráfkapcsolat egyik végpontja hiányzik.",
                 "intelligence_relationships", f"{source_id}->{target_id}"))
@@ -366,6 +387,7 @@ def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
         table_status[table] = status
     for key, (table, columns) in OPTIONAL_COLUMN_QUERIES.items():
         score_rows, score_status = _fetch_table(db, table, columns, limit)
+        score_status["rows"] = 0
         table_status[key] = score_status
         if score_status["available"]:
             scores_by_id = {str(row.get("id")): row for row in score_rows if row.get("id")}
