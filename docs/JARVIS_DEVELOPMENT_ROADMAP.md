@@ -417,3 +417,40 @@ A roadmap következő iterációja az üzleti értékhez vezető, ellenőrizhet�
 - A két lockdown migráció korábbi elvi jóváhagyása nem írja felül az app-kompatibilitási és live-smoke STOP gate-eket. A forward worker/index migráció külön jóváhagyást igényel.
 - Következő munka: dokumentációs PR HEAD CI ellenőrzése, majd a nyitott teszt- és release-gate-ek rendezése. Merge vagy production változtatás csak új, kifejezett jóváhagyással.
 
+
+
+---
+
+## 2026-12-01 – Funkciónkénti CI-elfogadás és későbbi éles tesztelés
+
+**Elfogadott fejlesztési szabály:** jelenlegi szakaszban minden új funkciót a forráskód, az automatizált tesztek és a GitHub Actions CI alapján ellenőrzünk. Ha az adott funkcióhoz tartozó tesztek és a teljes kötelező CI zöld, az eredményt és a korlátokat dokumentáljuk, majd továbblépünk a következő funkcióra. Nem követelmény, hogy minden funkciót most éles adatokkal teszteljünk.
+
+**Későbbi éles tesztelési szakasz:** csak akkor indul, amikor a tervezett funkciók elkészültek és kód szerint elfogadottak. Akkor külön rollout-terv, migrációs és jogosultsági ellenőrzés, kontrollált valós adatokon végzett smoke/E2E és eredménydokumentáció szükséges. A CI-fixture vagy izolált PostgreSQL sikerét soha nem nevezzük production E2E-nek.
+
+### CI-ellenőrzött állapot – PR #48
+- PR: https://github.com/tamaszsolt2005-hub/jarvis-core/pull/48 – **OPEN, NOT MERGED**.
+- Ellenőrzött HEAD: `22bf20f4ab3871b9d9287299e275234ee622d981`.
+- JARVIS CI run: https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/46624510575 – **SUCCESS**.
+- Kötelező jobok: `test`, `company-research-postgres-integration`, `backup-restore-integration` – mindhárom sikeres.
+- Ugyanezen HEAD CodeQL és dependency vulnerability audit – mindkettő sikeres.
+- Ez kód/CI elfogadás az izolált tesztkörnyezetben; nem éles adatú E2E, nem deploy és nem migrációs engedély.
+
+### A három intelligenciafunkció elfogadási státusza
+
+1. **CRM Outcome Learning** – determinisztikus, read-only CRM/outcome elemzés; a pozitív, negatív, válaszolt és nem reagált esetek elkülönítése, ellentmondások kizárása, minimális kohorszméret alkalmazása. Kód- és CI-tesztekkel elfogadott. Éles üzleti eredményeken történő validáció későbbi szakaszra marad; a jelenleg ellenőrzött production CRM/task táblák üresek.
+2. **Evidence Quality & Confidence Calibration** – a források frissességének, provenance- és excerpt-teljességének, valamint a rendelkezésre álló emberi döntési/outcome adatoknak a riportolása. A metadata-minőségi mutató nem igazságérték. Kód- és CI-tesztekkel elfogadott; éles evidence adatok hiányában production kalibráció még nincs igazolva.
+3. **Opportunity Evidence Audit** – opportunity → pattern → company/pain → evidence → assessment lánc, explicit ellentmondások és hiányzó információk feltárása. Determinisztikus, read-only audit; nem állítja, hogy a rögzített adatok szemantikailag igazak. Kód- és CI-tesztekkel elfogadott; éles opportunity rekordok hiányában production adatú validáció későbbre marad.
+
+### Előrejelzési pillanatképek és benchmark
+- A review eseményekhez készített point-in-time prediction snapshot migráció és tesztjei a repository CI migrációs láncában szerepelnek. A snapshotok jövőbeli review döntések mérését támogatják; a benchmark csak megfelelő későbbi outcome-ok és elegendő mintanagyság mellett ad értelmezhető eredményt.
+- A snapshot migráció production alkalmazása külön rollout-lépés, nem következik a CI zöld eredményéből.
+
+### Munkafolyamat minden következő funkcióhoz
+1. Kód és célzott regressziós tesztek elkészítése.
+2. Teljes GitHub Actions CI, PostgreSQL-integráció, backup/restore és releváns biztonsági ellenőrzések futtatása.
+3. Sikertelenség esetén javítás; dokumentációs „kész” státusz csak zöld, azonos commit HEAD-re vonatkozó CI után.
+4. Zöld eredménynél dokumentálni: commit, workflow-run, tesztelt viselkedés, korlátok, production státusz.
+5. A következő funkció fejlesztése ugyanezzel a ciklussal.
+6. Az összes funkció elkészülte után külön éles tesztelési/rollout terv és jóváhagyás.
+
+**Változtatási korlátok:** PR #48 nem merge-elhető automatikusan; production migráció, deploy, Auth felhasználó létrehozása, worker/scheduler aktiválása, e-mailküldés és hosting változtatás továbbra sem része ennek a CI-elfogadási szakasznak. Ezek külön, kifejezett jóváhagyást igényelnek.
