@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import system_control_dashboard as page
+from automation_control import AUTOMATION_KEYS
 
 
 class _Context:
@@ -65,7 +66,7 @@ class FakeStreamlit:
 def _automation_state():
     return {
         key: {"enabled": False, "updated_at": "2026-12-01T10:00:00Z"}
-        for key in page.load_automation_controls_state.__globals__["AUTOMATION_KEYS"]
+        for key in AUTOMATION_KEYS
     } | {
         "recent_events": [
             {
