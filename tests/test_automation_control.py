@@ -87,6 +87,17 @@ def test_workflow_switch_rejects_unknown_key():
 def test_cli_writes_github_output_and_skips_disabled(monkeypatch, tmp_path):
     output = tmp_path / "github-output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key")
     monkeypatch.setattr(control, "get_service_supabase", lambda: FakeTableDB([]))
     assert control.main(["daily_briefing"]) == 0
     assert output.read_text(encoding="utf-8") == "enabled=false\n"
+
+
+def test_cli_refuses_public_key_fallback(monkeypatch):
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    monkeypatch.setattr(
+        control, "get_service_supabase",
+        lambda: (_ for _ in ()).throw(AssertionError("must not create a public-key client")),
+    )
+    with pytest.raises(RuntimeError, match="SUPABASE_SERVICE_ROLE_KEY is required"):
+        control.main(["daily_briefing"])
