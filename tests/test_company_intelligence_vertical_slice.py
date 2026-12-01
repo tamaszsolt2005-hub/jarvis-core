@@ -176,7 +176,7 @@ def test_initial_discovery_snapshot_is_deep_researched_and_pain_evidence_persist
     db.tables["business_pain_hypotheses"] = [{
         "id": "existing-company-pain",
         "lead_id": str(uuid4()),
-        "statement": "Manual invoice reconciliation requires several days",
+        "statement": "Manual invoice reconciliation may delay month-end closing",
         "category": "finance",
         "confidence": 0.58,
         "status": "hypothesis",
