@@ -377,19 +377,17 @@ def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
     )
 
 
+@st.fragment(run_every=900)
 def render_data_quality_guardian_page(db: Any) -> None:
-    """Render a read-only dashboard view of the latest on-demand integrity scan."""
+    """Render a read-only scan that refreshes every 15 minutes while the page is open."""
     st.title("JARVIS Data Quality Guardian")
     st.caption(
         "Read-only adatminőségi ellenőrzés. A Guardian nem javít, nem töröl és nem módosít üzleti rekordot."
     )
-    if st.button("Ellenőrzés futtatása", key="data_quality_guardian_run"):
-        st.session_state.pop("_jarvis_data_quality_report", None)
-    report = st.session_state.get("_jarvis_data_quality_report")
-    if report is None:
-        with st.spinner("Üzleti adatok konzisztenciájának ellenőrzése…"):
-            report = run_data_quality_guardian(db)
-        st.session_state["_jarvis_data_quality_report"] = report
+    st.button("Ellenőrzés futtatása", key="data_quality_guardian_run")
+    with st.spinner("Üzleti adatok konzisztenciájának ellenőrzése…"):
+        report = run_data_quality_guardian(db)
+    st.session_state["_jarvis_data_quality_report"] = report
 
     counts = report["counts"]
     cols = st.columns(4)
