@@ -99,7 +99,7 @@ def _classify(stage: str | None, task_outcome: str | None) -> tuple[str, bool]:
     elif stage in _STAGE_ENGAGEMENT:
         crm_signal = "engagement"
 
-    if crm_signal and task_outcome in {"positive", "negative"} and crm_signal != task_outcome:
+    if crm_signal in {"positive", "negative"} and task_outcome in {"positive", "negative"} and crm_signal != task_outcome:
         return "conflict", True
     if crm_signal == "positive":
         return "positive", False
