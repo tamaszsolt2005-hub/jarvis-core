@@ -11,18 +11,12 @@ from typing import Any
 import streamlit as st
 
 from jarvis_auth import has_permission
-from jarvis_common import env_bool
-from email_utils import EMAIL_DELIVERY_ENABLED
 from company_research_ops_dashboard import (
     _nonnegative_int,
     load_worker_control_state,
     set_worker_paused,
 )
 from jarvis_visual_system import render_workspace_eyebrow
-
-
-def _status_label(active: bool) -> str:
-    return "Aktív" if active else "Kikapcsolva"
 
 
 def _render_automation_card(
@@ -68,20 +62,20 @@ def render_system_control_page(
     with col1:
         _render_automation_card(
             "Automatikus cégkutatás",
-            _status_label(env_bool("JARVIS_COMPANY_RESEARCH_SCHEDULE_ENABLED", False)),
-            "A GitHub Actions ütemezett kutatási workflow-ja ezt a szerveroldali kapcsolót ellenőrzi.",
-            tone="success" if env_bool("JARVIS_COMPANY_RESEARCH_SCHEDULE_ENABLED", False) else "warning",
+            "Külső konfiguráció",
+            "A GitHub Actions repository variable kapcsolja. Ennek tényleges értékét az alkalmazás nem olvassa ki, ezért itt nem jelzünk félrevezető Aktív/Kikapcsolt állapotot.",
+            tone="warning",
         )
         _render_automation_card(
             "Bejövő e-mail figyelése",
-            _status_label(env_bool("EMAIL_INBOX_MONITOR_ENABLED", False)),
-            "Csak a bejövő levelek és leiratkozási kérelmek feldolgozása. Kimenő levelet nem küld.",
-            tone="success" if env_bool("EMAIL_INBOX_MONITOR_ENABLED", False) else "warning",
+            "Külső konfiguráció",
+            "A GitHub Actions secret kapcsolja. Csak bejövő levelek és leiratkozási kérelmek feldolgozása; kimenő levelet nem küld.",
+            tone="warning",
         )
         _render_automation_card(
             "Napi vezetői briefing",
             "Ütemezett workflow",
-            "A GitHub Actions naponta készít olvasási célú jelentést; futása a GitHub Actions konfigurációjától függ.",
+            "A GitHub Actions naponta készít olvasási célú jelentést; futása a GitHub Actions konfigurációjától és a szükséges titkoktól függ.",
         )
     with col2:
         _render_automation_card(
@@ -93,7 +87,7 @@ def render_system_control_page(
         _render_automation_card(
             "Proaktív monitorozás",
             "Ütemezett workflow",
-            "A napi monitor csak jelentést készít. A futás a GitHub Actions konfigurációjától függ.",
+            "A napi monitor csak jelentést készít. A futás a GitHub Actions konfigurációjától és a szükséges titkoktól függ.",
         )
         _render_automation_card(
             "Automatikus válasz e-mailre",
@@ -101,7 +95,6 @@ def render_system_control_page(
             "A bejövő postafiók figyelése nem jogosít fel automatikus válaszküldésre.",
             tone="warning",
         )
-
     st.divider()
     st.markdown("### Cégkutatási worker")
     st.caption("Ez az automatizmus közvetlenül, hitelesített adatbázis-művelettel vezérelhető.")
@@ -147,11 +140,6 @@ def render_system_control_page(
             "Indoklás (kötelező)",
             placeholder="Pl. költségellenőrzés / karbantartás",
             max_chars=500,
-        )
-        action = st.radio(
-            "Worker művelet",
-            ("Szüneteltetés" if not paused else "Folytatás",),
-            horizontal=True,
         )
         submitted = st.form_submit_button(
             "Worker szüneteltetése" if not paused else "Worker folytatása",
