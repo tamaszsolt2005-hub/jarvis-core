@@ -120,3 +120,24 @@ def test_guardian_rejects_unbounded_or_invalid_scan_limit():
         guardian.run_data_quality_guardian(db, limit=guardian.MAX_ROWS + 1)
     with pytest.raises(ValueError):
         guardian.run_data_quality_guardian(db, limit=0)
+
+
+def test_guardian_detects_duplicate_and_contradictory_evidence():
+    tables = {
+        "leads": [{"id": "lead-1", "company_name": "Example"}],
+        "intelligence_evidence": [
+            {"evidence_id": "evidence-1", "source_domain": "lead", "entity_id": "lead-1",
+             "source_url": "https://example.com/report", "excerpt": "Revenue increased",
+             "evidence_type": "supporting", "lead_id": "lead-1"},
+            {"evidence_id": "evidence-2", "source_domain": "lead", "entity_id": "lead-1",
+             "source_url": "https://example.com/report/", "excerpt": "Revenue increased",
+             "evidence_type": "contradicting", "lead_id": "lead-1"},
+            {"evidence_id": "evidence-3", "source_domain": "lead", "entity_id": "lead-1",
+             "source_url": "https://example.com/report", "excerpt": "Revenue increased",
+             "evidence_type": "supporting", "lead_id": "lead-1"},
+        ],
+    }
+    report = guardian.analyze_data_quality(tables)
+    codes = {item["code"] for item in report["findings"]}
+    assert "duplicate_evidence" in codes
+    assert "contradictory_evidence" in codes
