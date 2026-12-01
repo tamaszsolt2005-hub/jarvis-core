@@ -548,3 +548,18 @@ def test_global_research_deduplicates_company_beyond_first_database_page(monkeyp
     assert result["saved_count"] == 0
     assert result["skipped_count"] == 1
     assert db.inserted == []
+
+
+def test_gemini_quota_429_is_not_retried():
+    class QuotaExceeded(Exception):
+        status_code = 429
+
+    error = QuotaExceeded("429 RESOURCE_EXHAUSTED: project quota exceeded")
+    assert research._is_retryable_research_error(error) is False
+
+
+def test_transient_server_error_remains_retryable():
+    class TemporaryServerError(Exception):
+        status_code = 503
+
+    assert research._is_retryable_research_error(TemporaryServerError("unavailable")) is True
