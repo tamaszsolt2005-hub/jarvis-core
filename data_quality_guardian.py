@@ -28,12 +28,27 @@ TABLE_COLUMNS = {
     "market_pattern_pains": "market_pattern_id,company_pain_id,created_at",
     "intelligence_evidence": "evidence_id,source_domain,entity_type,entity_id,lead_id,snapshot_id,source_url,excerpt,evidence_type,observed_at,captured_at,created_at",
     "intelligence_entities": "id,entity_type,source_id,lead_id,status,label,created_at",
-    "intelligence_relationships": "source_entity_id,target_entity_id,relationship_type,created_at",
+    "intelligence_relationships": "id,source_entity_id,target_entity_id,relationship_type,created_at",
     "lead_customer_lifecycle": "lead_id,stage,updated_at",
     "lead_customer_lifecycle_events": "id,lead_id,event_type,from_stage,to_stage,created_at",
     "saas_opportunities": "id,market_pattern_id,name,status,created_at,updated_at",
     "opportunity_assessments": "id,opportunity_id,market_pattern_id,approval_status,created_at",
 }
+TABLE_ORDER = {
+    "leads": ("id",),
+    "company_research_snapshots": ("snapshot_id",),
+    "business_pain_hypotheses": ("id",),
+    "market_problem_patterns": ("id",),
+    "market_pattern_pains": ("market_pattern_id", "company_pain_id"),
+    "intelligence_evidence": ("evidence_id",),
+    "intelligence_entities": ("id",),
+    "intelligence_relationships": ("id",),
+    "lead_customer_lifecycle": ("lead_id",),
+    "lead_customer_lifecycle_events": ("id",),
+    "saas_opportunities": ("id",),
+    "opportunity_assessments": ("id",),
+}
+
 OPTIONAL_COLUMN_QUERIES = {
     "saas_opportunity_scores": (
         "saas_opportunities",
@@ -85,7 +100,7 @@ def _finding(code: str, severity: str, category: str, title: str, detail: str,
     }
 
 
-def _fetch_table(db: Any, table: str, columns: str, limit: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _fetch_table(db: Any, table: str, columns: str, limit: int, order_by: tuple[str, ...] = ()) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Fetch in bounded 1000-row pages; fall back safely for simple test clients."""
     rows: list[dict[str, Any]] = []
     offset = 0
@@ -93,6 +108,10 @@ def _fetch_table(db: Any, table: str, columns: str, limit: int) -> tuple[list[di
     try:
         while len(rows) < limit:
             query = db.table(table).select(columns)
+            order_fn = getattr(query, "order", None)
+            if callable(order_fn):
+                for column in order_by:
+                    query = query.order(column)
             range_fn = getattr(query, "range", None)
             if callable(range_fn):
                 response = range_fn(offset, offset + page_size - 1).execute()
@@ -382,11 +401,11 @@ def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
     tables: dict[str, list[dict[str, Any]]] = {}
     table_status: dict[str, dict[str, Any]] = {}
     for table, columns in TABLE_COLUMNS.items():
-        rows, status = _fetch_table(db, table, columns, limit)
+        rows, status = _fetch_table(db, table, columns, limit, TABLE_ORDER.get(table, ()))
         tables[table] = rows
         table_status[table] = status
     for key, (table, columns) in OPTIONAL_COLUMN_QUERIES.items():
-        score_rows, score_status = _fetch_table(db, table, columns, limit)
+        score_rows, score_status = _fetch_table(db, table, columns, limit, ("id",))
         score_status["rows"] = 0
         table_status[key] = score_status
         if score_status["available"]:
