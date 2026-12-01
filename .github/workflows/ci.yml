@@ -783,7 +783,7 @@ jobs:
             echo "pgTAP reported failed human decision prediction snapshot assertions."
             exit 1
           fi
-          grep -q '1..9' <<< "$prediction_snapshot_output"
+          grep -q '1..10' <<< "$prediction_snapshot_output"
           # Replaying the additive snapshot migration must preserve its triggers and columns.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201010000_capture_human_decision_prediction_snapshots.sql
           # Verify the full cross-company pattern -> SaaS shortlist -> assessment path.
