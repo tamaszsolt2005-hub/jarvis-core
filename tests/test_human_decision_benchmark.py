@@ -2,8 +2,10 @@ from copy import deepcopy
 
 import pytest
 
-from human_decision_benchmark import (\n    attach_lead_review_predictions_to_outcomes,\n    build_human_decision_benchmark,\n)
-
+from human_decision_benchmark import (
+    attach_lead_review_predictions_to_outcomes,
+    build_human_decision_benchmark,
+)
 
 def _event(event_id, decision, score, *, captured="2026-11-01T10:00:00Z", reviewed="2026-11-02T10:00:00Z"):
     return {
