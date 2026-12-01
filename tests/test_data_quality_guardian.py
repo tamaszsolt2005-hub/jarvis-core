@@ -11,6 +11,8 @@ class Query:
         self.rows = rows
         self.columns = None
         self.row_limit = None
+        self.row_start = 0
+        self.row_end = None
 
     def select(self, columns):
         self.columns = columns
@@ -20,7 +22,14 @@ class Query:
         self.row_limit = value
         return self
 
+    def range(self, start, end):
+        self.row_start = start
+        self.row_end = end
+        return self
+
     def execute(self):
+        if self.row_end is not None:
+            return SimpleNamespace(data=self.rows[self.row_start:self.row_end + 1])
         return SimpleNamespace(data=self.rows[:self.row_limit])
 
 
@@ -157,3 +166,11 @@ def test_guardian_detects_snapshot_fingerprint_mismatch_and_orphan_graph_entity(
     codes = {item["code"] for item in report["findings"]}
     assert "snapshot_fingerprint_mismatch" in codes
     assert "orphan_graph_entity_lead" in codes
+
+
+def test_guardian_reads_large_tables_in_pages_and_marks_limit_reached():
+    rows = [{"id": f"lead-{index}", "company_name": f"Company {index}"} for index in range(1200)]
+    db = ReadOnlyDB({"leads": rows})
+    report = guardian.run_data_quality_guardian(db, limit=1200)
+    assert report["table_status"]["leads"]["rows"] == 1200
+    assert report["table_status"]["leads"]["truncated"] is True
