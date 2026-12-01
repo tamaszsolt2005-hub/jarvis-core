@@ -1,7 +1,9 @@
 """Lead review workspace with evidence-aware ranking and human-only decisions."""
 from __future__ import annotations
 
+import hashlib
 import ipaddress
+import json
 import math
 import re
 from typing import Any
@@ -9,6 +11,13 @@ from urllib.parse import urlparse
 
 import pandas as pd
 import streamlit as st
+
+from company_saas_recommendation import (
+    build_company_saas_recommendation_prompt,
+    collect_saas_universe,
+    find_similar_company_precedents,
+    validate_company_saas_recommendation,
+)
 
 
 
@@ -693,24 +702,133 @@ def render_lead_review_page(
                             st.error(f"A jóváhagyás visszavonása nem sikerült ({type(exc).__name__}).")
 
                 if can_decide:
-                    st.markdown("**AI SaaS-termékjavaslat**")
-                    if st.button("Javaslat generálása", key=f"lead_saas_suggest_{lead_id}"):
-                        prompt = (
-                            "Készíts egyetlen konkrét, újraértékesíthető B2B SaaS termékjavaslatot a cég számára. "
-                            "Csak a megadott forrásolt tényekből indulj ki; a következtetéseket hipotézisként jelöld. "
-                            "Add meg a problémát, célfelhasználót, MVP 3 fő funkcióját, üzleti értéket, "
-                            "és azt, miért lehet más cégeknek is eladható. Ne írj kapcsolatfelvételi e-mailt.\n\n"
-                            + _company_context(lead, dossier)
-                        )
+                    st.markdown("**JARVIS – vállalatspecifikus SaaS-ajánló**")
+                    st.caption(
+                        "A JARVIS összeveti a belső SaaS-ötletkatalógust, a cég bizonyítékait és a korábbi hasonló eseteket. "
+                        "A nyilvános piaci alternatívákat külön forrásolni kell; a fizetési hajlandóságot nem következteti ki pusztán webes jelekből."
+                    )
+                    if st.button("Teljes SaaS-összehasonlítás futtatása", key=f"lead_saas_suggest_{lead_id}"):
                         try:
-                            with st.spinner("SaaS-javaslat készül…"):
-                                suggestion = str(generate_text_fn(prompt, max_output_tokens=1200)).strip()
-                            st.session_state[f"lead_saas_suggestion_{lead_id}"] = suggestion[:7000]
+                            saas_rows = _load_rows(
+                                db, "saas_opportunities",
+                                "id,market_pattern_id,name,summary,status,discovery_fingerprint", 500,
+                            )
+                            pattern_rows = _load_rows(
+                                db, "market_problem_patterns",
+                                "id,title,description,status,confidence", 1000,
+                            )
+                            pain_rows = _load_rows(
+                                db, "business_pain_hypotheses",
+                                "id,lead_id,statement,category,confidence,status,evidence,created_at", 5000,
+                            )
+                            company_pains = [item for item in pain_rows if str(item.get("lead_id")) == lead_id]
+                            universe = collect_saas_universe(
+                                saas_opportunities=saas_rows, market_patterns=pattern_rows, limit=500,
+                            )
+                            prior_cases = []
+                            try:
+                                prior_rows = _load_rows(
+                                    db, "company_saas_recommendations",
+                                    "id,lead_id,recommendation,status,created_at", 1000,
+                                )
+                                lifecycle_rows = _load_rows(
+                                    db, "lead_customer_lifecycle", "lead_id,stage,updated_at", 2000,
+                                )
+                                lifecycle_by_lead = {
+                                    str(item.get("lead_id")): str(item.get("stage") or "unknown")
+                                    for item in lifecycle_rows if item.get("lead_id")
+                                }
+                                for prior in prior_rows:
+                                    saved = prior.get("recommendation") if isinstance(prior.get("recommendation"), dict) else {}
+                                    winner = next(
+                                        (item for item in saved.get("alternatives", [])
+                                         if isinstance(item, dict) and item.get("id") == saved.get("winner_id")),
+                                        {},
+                                    )
+                                    profile = saved.get("company_profile") if isinstance(saved.get("company_profile"), dict) else {}
+                                    if prior.get("lead_id") == lead_id:
+                                        continue
+                                    prior_cases.append({
+                                        "case_id": str(prior.get("id") or ""),
+                                        "industry": profile.get("industry", ""),
+                                        "company_size": profile.get("company_size", ""),
+                                        "business_model": profile.get("business_model", ""),
+                                        "pain_summary": saved.get("company_problem_summary", ""),
+                                        "recommended_saas": winner.get("name", ""),
+                                        "decision": prior.get("status", "unknown"),
+                                        "observed_outcome": lifecycle_by_lead.get(str(prior.get("lead_id")), "unknown"),
+                                        "price_signal": winner.get("price_signal", "unverified"),
+                                        "evidence_strength": "source_backed" if winner.get("evidence") else "unknown",
+                                    })
+                            except Exception:
+                                # Older installations may not yet have the append-only recommendation table.
+                                prior_cases = []
+                            company_profile = {
+                                "industry": str(dossier.get("industry") or ""),
+                                "company_size": str(dossier.get("company_size") or ""),
+                                "business_model": str(dossier.get("business_model") or ""),
+                            }
+                            memory = find_similar_company_precedents(
+                                current_company=company_profile,
+                                current_pains=company_pains,
+                                prior_cases=prior_cases,
+                            )
+                            prompt = build_company_saas_recommendation_prompt(
+                                company={**lead, **company_profile},
+                                dossier=dossier,
+                                pains=company_pains,
+                                saas_universe=universe,
+                                similar_company_memory=memory,
+                            )
+                            with st.spinner("A JARVIS összehasonlítja az elérhető SaaS-jelölteket…"):
+                                raw_response = str(generate_text_fn(prompt, max_output_tokens=4096)).strip()
+                            raw_response = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw_response, flags=re.I)
+                            parsed = json.loads(raw_response)
+                            recommendation = validate_company_saas_recommendation(
+                                parsed,
+                                company_pains=company_pains,
+                                allowed_precedent_ids={item["case_id"] for item in memory},
+                            )
+                            recommendation["company_profile"] = company_profile
+                            fingerprint = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+                            saved = db.rpc("record_company_saas_recommendation", {
+                                "p_lead_id": lead_id,
+                                "p_recommendation": recommendation,
+                                "p_input_fingerprint": fingerprint,
+                            }).execute()
+                            response_rows = getattr(saved, "data", None)
+                            recommendation_id = (
+                                response_rows[0] if isinstance(response_rows, list) and response_rows
+                                else response_rows
+                            )
+                            st.session_state[f"lead_company_saas_recommendation_{lead_id}"] = {
+                                "id": recommendation_id, "recommendation": recommendation,
+                            }
+                            st.success("A vállalatspecifikus összehasonlítás append-only előzményként elmentve.")
                         except Exception as exc:
-                            st.error(f"A SaaS-javaslat nem készült el ({type(exc).__name__}).")
-                        suggestion = st.session_state.get(f"lead_saas_suggestion_{lead_id}")
-                        if suggestion:
-                            st.write(suggestion)
+                            st.error("A SaaS-összehasonlítás nem készült el vagy nem menthető.")
+                            st.caption(f"Hibatípus: {type(exc).__name__}")
+                    current = st.session_state.get(f"lead_company_saas_recommendation_{lead_id}")
+                    if current and isinstance(current.get("recommendation"), dict):
+                        recommendation = current["recommendation"]
+                        if recommendation.get("winner_id"):
+                            st.success("Előzetes legjobb illeszkedés – emberi validáció szükséges.")
+                        else:
+                            st.warning("Nincs megbízható győztes: a bizonyíték vagy fizetési jel még elégtelen.")
+                        st.write(recommendation.get("company_problem_summary") or "Nincs összefoglaló.")
+                        for option in recommendation.get("alternatives", []):
+                            with st.expander(
+                                f"{option.get('name')} · {option.get('weighted_score') if option.get('weighted_score') is not None else 'nem pontozható'}"
+                            ):
+                                st.write(option.get("why_fit") or "")
+                                st.caption(f"Mi szól ellene: {option.get('why_not') or 'Nincs megadva'}")
+                                st.caption(f"Fizetési jel: {option.get('price_signal')} · bizonyosság: {option.get('confidence')}")
+                                for evidence in option.get("evidence", []):
+                                    st.markdown(f"[Forrás]({evidence['source_url']})")
+                        if recommendation.get("validation_plan"):
+                            st.markdown("**Fizetési hajlandóság és vásárlási validáció következő lépései**")
+                            for step in recommendation["validation_plan"]:
+                                st.write(f"- {step}")
 
     with list_col:
         st.markdown("### Leadlista")
