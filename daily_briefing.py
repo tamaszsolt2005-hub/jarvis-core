@@ -11,7 +11,10 @@ from lead_workflow import build_lead_workflow_recommendations
 from crm_outcome_learning import build_crm_outcome_learning_report
 from evidence_quality_calibration import build_evidence_quality_report
 from opportunity_evidence_audit import build_opportunity_evidence_audits
-from human_decision_benchmark import (\n    attach_lead_review_predictions_to_outcomes,\n    build_human_decision_benchmark,\n)
+from human_decision_benchmark import (
+    attach_lead_review_predictions_to_outcomes,
+    build_human_decision_benchmark,
+)
 from jarvis_errors import report_error
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
