@@ -180,4 +180,4 @@ def test_different_review_score_families_are_not_pooled():
     ]
     report = build_human_decision_benchmark(events)
     assert report["human_decision"]["metrics_pooled"] is False
-    assert set(report["human_decision_by_source"]) == {"lead_review:business_fit_score", "market_pattern_review:business_fit_score"}
+    assert set(report["human_decision_by_source"]) == {"lead_review:business_fit_score", "market_pattern_review:pattern_confidence"}
