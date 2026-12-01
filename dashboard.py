@@ -82,6 +82,7 @@ from lead_review_dashboard import render_lead_review_page
 from lead_customer_dashboard import render_lead_customer_page
 from lead_email_dashboard import render_email_center
 from company_research_ops_dashboard import render_company_research_ops_page
+from system_control_dashboard import render_system_control_page
 from lead_research_actions import enqueue_single_lead_research
 from jarvis_home_dashboard import render_dashboard_home
 from jarvis_visual_system import inject_jarvis_visual_system, render_workspace_eyebrow
@@ -3140,6 +3141,14 @@ with st.sidebar:
             type="primary" if current_page == "research_ops" else "secondary",
             width="stretch",
         )
+    system_control_clicked = False
+    if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.manage"):
+        system_control_clicked = st.button(
+            "⛭   Rendszervezérlő",
+            key="jarvis_nav_system_control",
+            type="primary" if current_page == "system_control" else "secondary",
+            width="stretch",
+        )
     opportunity_clicked = st.button(
         "✧   Opportunity Center",
         key="jarvis_nav_opportunities",
@@ -3189,6 +3198,9 @@ if research_clicked:
     st.rerun()
 if research_ops_clicked:
     st.session_state["jarvis_page"] = "research_ops"
+    st.rerun()
+if system_control_clicked:
+    st.session_state["jarvis_page"] = "system_control"
     st.rerun()
 if opportunity_clicked:
     st.session_state["jarvis_page"] = "opportunities"
@@ -3342,6 +3354,23 @@ if st.session_state.get("jarvis_page") == "analytics":
         report_error(exc, module="dashboard", operation="render_analytics", severity="error", db=analytics_db if "analytics_db" in locals() else None)
         st.error("Az Analitika oldal nem tudott betöltődni.")
         st.caption(f"Hibatípus: {type(exc).__name__}. A Chat működését ez nem érinti.")
+    st.stop()
+
+if st.session_state.get("jarvis_page") == "system_control":
+    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    system_role = st.session_state.get("_jarvis_user_role")
+    try:
+        system_db = st.session_state.get("_jarvis_db")
+        if system_db is None:
+            system_db = _get_dashboard_supabase()
+            st.session_state["_jarvis_db"] = system_db
+        render_system_control_page(
+            system_db, auth_enabled=_auth_login_enabled(), role=system_role
+        )
+    except Exception as exc:
+        report_error(exc, module="dashboard", operation="render_system_control_page", severity="error")
+        st.error("A Rendszervezérlő oldal nem tudott betöltődni.")
+        st.caption(user_facing_error(exc))
     st.stop()
 
 if st.session_state.get("jarvis_page") == "research_ops":
