@@ -29,11 +29,10 @@ def test_lead_csv_import_stops_before_database_writes_when_pending_audit_fails(t
 
 def test_global_research_automation_stops_when_pending_audit_fails(monkeypatch):
     import global_lead_research_job as job
-    import automation_control
 
     events = []
     monkeypatch.setattr(job, "get_service_supabase", lambda: object())
-    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
+    monkeypatch.setattr(job, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(job, "audit_event", lambda _db, **kwargs: events.append(kwargs) or False)
     monkeypatch.setattr(job, "research_global_companies", lambda *_args, **_kwargs: pytest.fail("research must not start"))
     monkeypatch.setattr(job, "report_error", lambda *_args, **_kwargs: None)
