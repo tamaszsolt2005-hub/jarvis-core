@@ -769,6 +769,14 @@ def render_lead_review_page(
                                 lifecycle_rows = _load_rows(
                                     db, "lead_customer_lifecycle", "lead_id,stage,updated_at", 2000,
                                 )
+                                review_rows = _load_rows(
+                                    db, "company_saas_recommendation_reviews",
+                                    "id,recommendation_id,decision,pricing_signal,evidence_summary,created_at", 5000,
+                                )
+                                latest_review_by_recommendation: dict[str, dict[str, Any]] = {}
+                                for review in sorted(review_rows, key=lambda item: str(item.get("created_at") or "")):
+                                    if review.get("recommendation_id"):
+                                        latest_review_by_recommendation[str(review["recommendation_id"])] = review
                                 lifecycle_by_lead = {
                                     str(item.get("lead_id")): str(item.get("stage") or "unknown")
                                     for item in lifecycle_rows if item.get("lead_id")
@@ -783,6 +791,7 @@ def render_lead_review_page(
                                     profile = saved.get("company_profile") if isinstance(saved.get("company_profile"), dict) else {}
                                     if prior.get("lead_id") == lead_id:
                                         continue
+                                    review = latest_review_by_recommendation.get(str(prior.get("id") or ""), {})
                                     prior_cases.append({
                                         "case_id": str(prior.get("id") or ""),
                                         "industry": profile.get("industry", ""),
@@ -790,11 +799,13 @@ def render_lead_review_page(
                                         "business_model": profile.get("business_model", ""),
                                         "pain_summary": saved.get("company_problem_summary", ""),
                                         "recommended_saas": winner.get("name", ""),
-                                        "decision": prior.get("status", "unknown"),
+                                        "decision": review.get("decision") or prior.get("status", "provisional"),
                                         "observed_outcome": "unknown",
                                         "company_lifecycle_stage": lifecycle_by_lead.get(str(prior.get("lead_id")), "unknown"),
-                                        "price_signal": winner.get("price_signal", "unverified"),
-                                        "evidence_strength": "source_backed" if winner.get("evidence") else "unknown",
+                                        "price_signal": review.get("pricing_signal") or "unverified",
+                                        "evidence_strength": "human_validated" if review.get("evidence_summary") else (
+                                            "source_backed" if winner.get("evidence") else "unknown"
+                                        ),
                                     })
                             except Exception:
                                 # Older installations may not yet have the append-only recommendation table.
@@ -916,6 +927,116 @@ def render_lead_review_page(
                             st.markdown("**Fizetési hajlandóság és vásárlási validáció következő lépései**")
                             for step in recommendation["validation_plan"]:
                                 st.write(f"- {step}")
+
+                        recommendation_id = current.get("id")
+                        if recommendation_id and can_decide:
+                            st.divider()
+                            st.markdown("**Emberi ajánlás- és fizetési validáció**")
+                            st.caption(
+                                "Csak tényleges ügyfél-visszajelzést, költségkeret-megerősítést, elfogadott árat vagy fizetést rögzíts. "
+                                "A nyilvános árlista nem ügyféloldali fizetési bizonyíték."
+                            )
+                            with st.form(f"company_saas_review_form_{lead_id}"):
+                                review_decision = st.selectbox(
+                                    "A SaaS-ajánlás értékelése",
+                                    options=["needs_research", "accepted", "rejected", "alternative"],
+                                    format_func=lambda value: {
+                                        "needs_research": "További kutatás szükséges",
+                                        "accepted": "Az ajánlás megfelelő",
+                                        "rejected": "Az ajánlás elutasítva",
+                                        "alternative": "Másik alternatíva szükséges",
+                                    }[value],
+                                    key=f"company_saas_decision_{lead_id}",
+                                )
+                                pricing_signal = st.selectbox(
+                                    "Valós ügyféloldali fizetési jel",
+                                    options=["unverified", "verbal_interest", "budget_confirmed", "price_accepted", "paid_pilot", "paid_customer", "price_rejected"],
+                                    format_func=lambda value: {
+                                        "unverified": "Nincs igazolt jel",
+                                        "verbal_interest": "Szóbeli érdeklődés",
+                                        "budget_confirmed": "Költségkeret megerősítve",
+                                        "price_accepted": "Konkrét ár elfogadva",
+                                        "paid_pilot": "Fizetett pilot",
+                                        "paid_customer": "Fizető ügyfél",
+                                        "price_rejected": "Konkrét ár elutasítva",
+                                    }[value],
+                                    key=f"company_saas_pricing_signal_{lead_id}",
+                                )
+                                review_note = st.text_area(
+                                    "Döntési megjegyzés",
+                                    max_chars=2000,
+                                    key=f"company_saas_review_note_{lead_id}",
+                                )
+                                pricing_evidence = st.text_area(
+                                    "A fizetési jel konkrét bizonyítéka (kötelező, ha nem ismeretlen)",
+                                    max_chars=2000,
+                                    key=f"company_saas_pricing_evidence_{lead_id}",
+                                )
+                                pricing_source = st.text_input(
+                                    "Bizonyíték forrása (URL, ha van)",
+                                    key=f"company_saas_pricing_source_{lead_id}",
+                                )
+                                price_amount = st.number_input(
+                                    "Elfogadott / kifizetett összeg",
+                                    min_value=0.0,
+                                    value=0.0,
+                                    step=1.0,
+                                    key=f"company_saas_price_amount_{lead_id}",
+                                )
+                                price_currency = st.text_input(
+                                    "Pénznem (ISO, pl. EUR)",
+                                    max_chars=3,
+                                    key=f"company_saas_price_currency_{lead_id}",
+                                )
+                                price_period = st.selectbox(
+                                    "Árazási időszak",
+                                    options=["monthly", "annual", "one_time", "per_seat_month", "unknown"],
+                                    key=f"company_saas_price_period_{lead_id}",
+                                )
+                                review_submitted = st.form_submit_button("Ajánlás és fizetési jel mentése")
+                            if review_submitted:
+                                requires_amount = pricing_signal in {"price_accepted", "paid_pilot", "paid_customer"}
+                                if pricing_signal != "unverified" and len(pricing_evidence.strip()) < 5:
+                                    st.warning("A fizetési jelhez legalább 5 karakteres konkrét bizonyíték szükséges.")
+                                elif requires_amount and (
+                                    price_amount <= 0 or not re.fullmatch(r"[A-Z]{3}", price_currency.strip().upper())
+                                ):
+                                    st.warning("Elfogadott ár vagy fizetés rögzítéséhez összeg és hárombetűs pénznem szükséges.")
+                                else:
+                                    try:
+                                        db.rpc("record_company_saas_recommendation_review", {
+                                            "p_recommendation_id": recommendation_id,
+                                            "p_decision": review_decision,
+                                            "p_decision_note": review_note.strip() or None,
+                                            "p_pricing_signal": pricing_signal,
+                                            "p_evidence_summary": pricing_evidence.strip() or None,
+                                            "p_evidence_source_url": pricing_source.strip() or None,
+                                            "p_price_amount": price_amount if requires_amount else None,
+                                            "p_price_currency": price_currency.strip().upper() if requires_amount else None,
+                                            "p_price_period": price_period if requires_amount else None,
+                                        }).execute()
+                                        st.success("A döntés és a fizetési jel append-only előzményként elmentve.")
+                                        st.rerun()
+                                    except Exception as exc:
+                                        st.error("A validációs eseményt nem sikerült menteni.")
+                                        st.caption(f"Hibatípus: {type(exc).__name__}")
+                            try:
+                                review_history = _load_rows(
+                                    db, "company_saas_recommendation_reviews",
+                                    "decision,pricing_signal,evidence_summary,created_at",
+                                    5000,
+                                )
+                                review_history = [
+                                    item for item in review_history
+                                    if str(item.get("recommendation_id") or "") == str(recommendation_id)
+                                ]
+                                for review in sorted(review_history, key=lambda item: str(item.get("created_at") or ""))[-3:]:
+                                    st.caption(
+                                        f"{review.get('created_at')} · {review.get('decision')} · "
+                                        f"{review.get('pricing_signal')}"
+                                    )
+                            except Exception:
+                                st.caption("A korábbi emberi validációs események nem olvashatók.")
 
     with list_col:
         st.markdown("### Leadlista")
