@@ -563,3 +563,12 @@ def test_transient_server_error_remains_retryable():
         status_code = 503
 
     assert research._is_retryable_research_error(TemporaryServerError("unavailable")) is True
+
+
+def test_transient_gemini_429_remains_retryable():
+    class CapacityLimited(Exception):
+        status_code = 429
+
+    assert research._is_retryable_research_error(
+        CapacityLimited("RESOURCE_EXHAUSTED: temporary capacity contention")
+    ) is True
