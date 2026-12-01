@@ -436,3 +436,45 @@ def test_daily_briefing_includes_read_only_evidence_quality_and_calibration():
     assert "## Evidence Quality & Confidence Calibration" in report
     assert "Még nincs indexelt, strukturált forrásbizonyíték" in report
     assert "nem módosít forrásreputációt, confidence-ot vagy leadpontszámot" in report
+
+
+def test_daily_briefing_includes_opportunity_evidence_chain_and_gaps_read_only():
+    db = FakeDB()
+    db.rows.update({
+        "saas_opportunities": [{
+            "id": "opp-1", "market_pattern_id": "pattern-1",
+            "name": "Ajánlatkezelési automatizálás", "summary": "Ajánlatkezelés",
+            "status": "shortlisted", "score_evidence": {},
+        }],
+        "market_problem_patterns": [{
+            "id": "pattern-1", "title": "Lassú ajánlatkezelés",
+            "status": "validated", "confidence": 0.8,
+        }],
+        "market_pattern_pains": [
+            {"market_pattern_id": "pattern-1", "company_pain_id": "pain-1"},
+            {"market_pattern_id": "pattern-1", "company_pain_id": "pain-2"},
+        ],
+        "business_pain_hypotheses": [
+            {"id": "pain-1", "lead_id": "company-1", "statement": "Kézi ajánlatkészítés",
+             "status": "supported", "evidence": [{
+                 "source_url": "https://one.example/case", "excerpt": "A cég manuálisan készít ajánlatokat.",
+                 "observed_at": "2026-11-20T00:00:00Z", "evidence_type": "supporting",
+             }]},
+            {"id": "pain-2", "lead_id": "company-2", "statement": "Hosszú átfutási idő",
+             "status": "supported", "evidence": [{
+                 "source_url": "https://two.example/report", "excerpt": "Az ajánlatok több napot vesznek igénybe.",
+                 "observed_at": "2026-11-21T00:00:00Z", "evidence_type": "supporting",
+             }]},
+        ],
+        "opportunity_assessments": [],
+    })
+    report = build_daily_briefing(db, today=date(2026, 11, 15))
+    assert "## Evidence Quality & Confidence Calibration" in report
+    assert "## Opportunity Evidence Audit – teljes bizonyítéklánc" in report
+    assert "Ajánlatkezelési automatizálás" in report
+    assert "Lassú ajánlatkezelés" in report
+    assert "Kézi ajánlatkészítés" in report
+    assert "https://one.example/case" in report
+    assert "HIÁNYZÓ INFORMÁCIÓ" in report
+    assert "Fizetési hajlandóság" in report
+    assert "nem módosít opportunity-t vagy pontszámot" in report
