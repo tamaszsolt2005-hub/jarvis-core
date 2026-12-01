@@ -239,8 +239,17 @@ st.markdown(
         /* Let Streamlit own the mobile collapsed/overlay state. Its sidebar
            DOM does not expose aria-expanded consistently across browsers. */
         [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
-        .block-container { padding:40px 15px 6.5rem !important; }
-        .jarvis-topbar { position:relative; z-index:2; box-sizing:border-box; min-height:46px; flex-wrap:wrap; padding-top:10px; }
+        .block-container { padding:112px 15px 6.5rem !important; }
+        /* Pin the compact status bar below Streamlit's mobile toolbar.
+           The app may auto-scroll its chat container; a normal-flow header
+           would then disappear above the viewport on mobile. */
+        .jarvis-topbar {
+            position:fixed; top:60px; left:15px; right:15px; width:auto;
+            z-index:1000; box-sizing:border-box; min-height:46px; flex-wrap:wrap;
+            padding:8px 12px; border:1px solid rgba(69,168,255,.2);
+            border-radius:0 0 12px 12px; background:rgba(7,16,30,.96);
+            box-shadow:0 8px 24px rgba(0,0,0,.2); backdrop-filter:blur(12px);
+        }
         .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
         .jarvis-sidebar-status { width:220px; left:16px; bottom:16px; }
         .jarvis-topbar { gap:10px; font-size:.82rem; }
@@ -286,6 +295,167 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 );
+
+
+
+st.markdown(
+    """
+    <style>
+    /* Unified JARVIS workspace design system */
+    :root {
+        --jarvis-bg:#07101e; --jarvis-surface:#0d1b2d; --jarvis-surface-raised:#12243a;
+        --jarvis-border:rgba(116,164,215,.19); --jarvis-border-strong:rgba(66,160,255,.42);
+        --jarvis-accent:#45a8ff; --jarvis-accent-soft:rgba(69,168,255,.12);
+        --jarvis-cyan:#55d9e8; --jarvis-success:#45d49a; --jarvis-warning:#f2bd68;
+        --jarvis-danger:#ff7f8e; --jarvis-muted:#9aacc4;
+    }
+    [data-testid="stAppViewContainer"] {
+        background:
+          radial-gradient(ellipse at 82% 0%,rgba(22,91,151,.15),transparent 36%),
+          radial-gradient(ellipse at 0% 40%,rgba(10,55,94,.12),transparent 38%),
+          var(--jarvis-bg) !important;
+    }
+    [data-testid="stMainBlockContainer"] { max-width:1540px !important; }
+    .block-container { padding-top:2rem !important; padding-bottom:6rem !important; }
+    h1 { font-size:clamp(1.8rem,3vw,2.55rem) !important; letter-spacing:-.035em !important; font-weight:780 !important; }
+    h2 { font-size:clamp(1.35rem,2.2vw,1.8rem) !important; letter-spacing:-.025em !important; }
+    h3 { font-size:1.12rem !important; letter-spacing:-.01em !important; }
+    [data-testid="stMarkdownContainer"] h1,
+    [data-testid="stMarkdownContainer"] h2,
+    [data-testid="stMarkdownContainer"] h3 { color:#f2f7ff !important; }
+    [data-testid="stCaptionContainer"] p { color:var(--jarvis-muted) !important; line-height:1.55 !important; }
+    [data-testid="stMetric"] {
+        min-height:112px; padding:17px 18px !important; border:1px solid var(--jarvis-border) !important;
+        border-radius:17px !important; background:linear-gradient(145deg,rgba(18,36,58,.96),rgba(10,25,43,.96)) !important;
+        box-shadow:0 10px 26px rgba(0,0,0,.12) !important;
+    }
+    [data-testid="stMetricLabel"] p { color:#a9bdd5 !important; font-size:.84rem !important; font-weight:650 !important; }
+    [data-testid="stMetricValue"] { color:#f5f9ff !important; font-weight:780 !important; letter-spacing:-.035em !important; }
+    [data-testid="stMetricDelta"] { font-size:.8rem !important; }
+    [data-testid="stExpander"] {
+        border:1px solid var(--jarvis-border) !important; border-radius:14px !important;
+        background:rgba(13,27,45,.62) !important; overflow:hidden;
+    }
+    [data-testid="stExpander"] summary { padding:.85rem 1rem !important; font-weight:650 !important; }
+    [data-testid="stExpander"] summary:hover { background:var(--jarvis-accent-soft) !important; }
+    [data-testid="stTabs"] [role="tablist"] {
+        gap:7px; border-bottom:1px solid var(--jarvis-border) !important;
+    }
+    [data-testid="stTabs"] button[role="tab"] {
+        min-height:43px; padding:0 15px !important; border-radius:10px 10px 0 0 !important;
+        color:#b6c8de !important; font-weight:650 !important;
+    }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
+        color:#f4f9ff !important; background:var(--jarvis-accent-soft) !important;
+        border-bottom:2px solid var(--jarvis-accent) !important;
+    }
+    div.stButton > button, div[data-testid="stFormSubmitButton"] > button {
+        min-height:43px !important; border-radius:11px !important; padding:.55rem 1rem !important;
+        font-weight:680 !important; transition:transform .16s ease,border-color .16s ease,background .16s ease !important;
+    }
+    div.stButton > button:hover, div[data-testid="stFormSubmitButton"] > button:hover {
+        transform:translateY(-1px); border-color:var(--jarvis-accent) !important;
+    }
+    div.stButton > button[kind="primary"], div[data-testid="stFormSubmitButton"] > button[kind="primary"] {
+        background:linear-gradient(115deg,#176cc0,#1385c5) !important; border-color:#3999e9 !important;
+        color:white !important; box-shadow:0 7px 20px rgba(16,112,193,.2) !important;
+    }
+    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
+    [data-testid="stNumberInput"] input, [data-testid="stDateInput"] input,
+    [data-testid="stSelectbox"] [role="combobox"], [data-testid="stMultiSelect"] [role="combobox"] {
+        background:#0b1a2c !important; border-color:var(--jarvis-border-strong) !important;
+        border-radius:11px !important; color:#f3f7ff !important;
+    }
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+        border:1px solid var(--jarvis-border) !important; border-radius:13px !important; overflow:hidden !important;
+    }
+    [data-testid="stAlert"] { border-radius:13px !important; border-width:1px !important; }
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        border:1px solid var(--jarvis-border) !important; border-radius:16px !important;
+        background:linear-gradient(145deg,rgba(16,33,54,.78),rgba(9,23,40,.76)) !important;
+        box-shadow:0 8px 22px rgba(0,0,0,.1) !important;
+    }
+    [data-testid="stForm"] {
+        padding:18px !important; border:1px solid var(--jarvis-border) !important;
+        border-radius:16px !important; background:rgba(12,27,45,.7) !important;
+    }
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+    [data-testid="stDateInput"] input,
+    [data-testid="stTimeInput"] input {
+        min-height:42px !important; border-radius:10px !important;
+        border-color:var(--jarvis-border-strong) !important; background:#0b1a2c !important;
+    }
+    [data-testid="stRadio"] label, [data-testid="stCheckbox"] label {
+        color:#d5e3f5 !important; line-height:1.45 !important;
+    }
+    [data-testid="stFileUploader"] section {
+        border:1px dashed rgba(83,166,235,.45) !important; border-radius:13px !important;
+        background:rgba(14,39,65,.4) !important;
+    }
+    [data-testid="stSlider"] [role="slider"] { box-shadow:0 0 0 3px rgba(69,168,255,.13) !important; }
+    [data-testid="stProgressBar"] > div > div { border-radius:999px !important; }
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
+    [role="combobox"]:focus-visible, [role="slider"]:focus-visible {
+        outline:2px solid #65caff !important; outline-offset:3px !important;
+    }
+    [data-testid="stProgressBar"] > div { border-radius:999px !important; }
+    [data-testid="stSidebar"] {
+        background:linear-gradient(180deg,#09182a 0%,#071321 100%) !important;
+        border-right:1px solid rgba(98,151,207,.18) !important;
+    }
+    .jarvis-sidebar-brand { padding:8px 0 20px !important; margin-bottom:16px !important; }
+    .jarvis-sidebar-logo {
+        width:76px !important; height:76px !important; font-size:34px !important;
+        box-shadow:0 0 24px rgba(22,139,255,.28),inset 0 0 18px rgba(0,207,255,.16) !important;
+    }
+    .jarvis-sidebar-name { letter-spacing:.16em !important; font-size:1.35rem !important; }
+    [data-testid="stSidebar"] div.stButton > button {
+        min-height:48px !important; border-radius:12px !important; font-size:.93rem !important;
+        letter-spacing:.005em; border-color:transparent !important;
+    }
+    [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+        background:linear-gradient(105deg,rgba(21,105,185,.88),rgba(14,62,111,.94)) !important;
+        border-color:rgba(79,170,255,.48) !important; box-shadow:inset 3px 0 #53c4ff,0 6px 18px rgba(0,70,140,.18) !important;
+    }
+    .jarvis-module-section-title { margin:30px 0 12px; padding-left:12px; border-left:3px solid #45a8ff; color:#dcecff; font-size:1rem; font-weight:760; letter-spacing:.015em; }
+    .jarvis-module-grid { margin:30px 0 26px; }
+    .jarvis-module-card {
+        min-height:166px; padding:18px 18px 16px; border:1px solid var(--jarvis-border);
+        border-radius:17px; background:linear-gradient(145deg,rgba(18,37,60,.94),rgba(9,24,42,.96));
+        box-shadow:0 12px 30px rgba(0,0,0,.13); transition:transform .18s ease,border-color .18s ease;
+    }
+    .jarvis-module-card:hover { transform:translateY(-2px); border-color:var(--jarvis-border-strong); }
+    .jarvis-module-icon {
+        display:grid; place-items:center; width:38px; height:38px; margin-bottom:12px;
+        border:1px solid rgba(77,179,255,.27); border-radius:12px;
+        color:#72d7ff; background:rgba(33,130,207,.13); font-size:1.15rem;
+    }
+    .jarvis-module-title { color:#f2f7ff; font-size:1rem; font-weight:760; margin-bottom:6px; }
+    .jarvis-module-description { min-height:42px; color:#a9bad0; font-size:.82rem; line-height:1.5; }
+    .jarvis-home-section {
+        display:flex; align-items:center; gap:10px; margin:34px 0 8px;
+        color:#dcecff; font-size:1.08rem; font-weight:750;
+    }
+    .jarvis-home-section:before { content:""; width:4px; height:19px; border-radius:9px; background:linear-gradient(#54d4ee,#268bdf); }
+    .jarvis-page-eyebrow { color:#68caff; font-size:.75rem; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+    .jarvis-page-subtitle { color:#9fb3cb; font-size:.94rem; line-height:1.65; margin-top:-.55rem; margin-bottom:1.4rem; }
+    @media(max-width:760px) {
+        .block-container { padding:1.25rem 1rem 5.5rem !important; }
+        [data-testid="stMetric"] { min-height:95px; padding:13px !important; }
+        [data-testid="stTabs"] [role="tablist"] { overflow-x:auto; flex-wrap:nowrap; }
+        [data-testid="stTabs"] button[role="tab"] { white-space:nowrap; }
+        .jarvis-module-card { min-height:148px; padding:14px; }
+        .jarvis-module-description { min-height:0; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+        .jarvis-module-card,div.stButton > button { transition:none !important; }
+        .jarvis-module-card:hover,div.stButton > button:hover { transform:none !important; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 AUTH_SESSION_TTL_SECONDS = 8 * 60 * 60
@@ -3065,6 +3235,51 @@ if "chat" not in st.session_state or not st.session_state.chat:
         '</div>',
         unsafe_allow_html=True,
     )
+
+    st.markdown('<div class="jarvis-home-section">Gyors elérés · JARVIS modulok</div>', unsafe_allow_html=True)
+    module_groups = [
+        ("Cégintelligencia", [
+            ("▣", "Cégfelderítés és Leadek", "Új cégek felfedezése, cégprofilok, forrásolt kutatás és a céges munkafolyamat áttekintése.", "leads"),
+            ("⌕", "Mély cégkutatás", "Cégdossziék, források, kutatási pillanatképek, üzleti problémák és bizonyítékok.", "research"),
+            ("✧", "Cégspecifikus SaaS-ajánló", "Több SaaS-alternatíva összehasonlítása, indoklás, emberi döntés és árvalidálás.", "leads"),
+            ("◇", "Piaci lehetőségek", "Több cégen átívelő problémaminták és újrahasznosítható SaaS-termékjelöltek.", "opportunities"),
+        ]),
+        ("Ügyfél- és napi működés", [
+            ("♧", "Ügyfélkapcsolatok", "Ügyfél-életciklus, felelősök, interakciók és következő lépések.", "customers"),
+            ("✉", "E-mail központ", "Személyre szabott piszkozatok, elfogadott SaaS-ajánlat és emberi küldési jóváhagyás.", "email_center"),
+            ("☑", "Feladatközpont", "Határidők, prioritások, lejárt és kapcsolódó feladatok.", "tasks"),
+            ("▥", "Üzleti analitika", "Aktivitás, teljesítménymutatók és vezetői áttekintés.", "analytics"),
+        ]),
+        ("Felügyelet és adminisztráció", [
+            ("⚙", "Kutatási műveletek", "Worker-állapot, költségkeret, kutatási sor és operátori vezérlés.", "research_ops"),
+            ("▤", "Audit és biztonság", "Változtathatatlan eseménynapló és ellenőrzési nyomvonal.", "audit"),
+            ("⌘", "Rendszerbeállítások", "Integrációk, hozzáférések, biztonsági kapuk és diagnosztika.", "settings"),
+        ]),
+    ]
+    for group_title, modules in module_groups:
+        st.markdown(f'<div class="jarvis-module-section-title">{group_title}</div>', unsafe_allow_html=True)
+        visible_modules = [
+            item for item in modules
+            if item[3] != "research_ops"
+            or (_auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"))
+        ]
+        for start in range(0, len(visible_modules), 2):
+            cards = st.columns(2, gap="medium")
+            for column, item in zip(cards, visible_modules[start:start + 2]):
+                icon, title, description, page_key = item
+                with column:
+                    st.markdown(
+                        '<div class="jarvis-module-card">'
+                        f'<div class="jarvis-module-icon">{icon}</div>'
+                        f'<div class="jarvis-module-title">{title}</div>'
+                        f'<div class="jarvis-module-description">{description}</div>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("Megnyitás →", key=f"jarvis_home_open_{title}", width="stretch"):
+                        st.session_state["jarvis_page"] = page_key
+                        st.rerun()
+    st.caption("A modulok külön munkaterületeken nyílnak meg. A műveletek jogosultság- és jóváhagyásfüggők; a kezdőképernyő nem indít automatikus kutatást vagy küldést.")
 
 if "chat" not in st.session_state:
     st.session_state.chat = []

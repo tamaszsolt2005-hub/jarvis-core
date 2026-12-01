@@ -315,6 +315,17 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     welcome_heading = mobile_page.locator(".jarvis-welcome h1")
                     welcome_heading.wait_for(state="visible", timeout=10000)
                     mobile_page.wait_for_timeout(250)
+                    # Sidebar transitions can leave the mobile app scroll
+                    # container at the previous interaction's offset.
+                    mobile_page.evaluate(
+                        """() => {
+                            const app = document.querySelector('[data-testid="stAppScrollToBottomContainer"]');
+                            if (app) app.scrollTop = 0;
+                            if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+                            window.scrollTo(0, 0);
+                        }"""
+                    )
+                    mobile_page.wait_for_timeout(150)
                     heading_box = welcome_heading.bounding_box()
                     mobile_page.screenshot(path=str(screenshot_dir / "chat-mobile.png"), full_page=True)
                     assert heading_box is not None and heading_box["y"] >= 96, ("mobile welcome heading overlaps Streamlit header", heading_box)
