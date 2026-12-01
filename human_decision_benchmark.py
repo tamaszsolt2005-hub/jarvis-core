@@ -109,7 +109,18 @@ def build_human_decision_benchmark(
         if not isinstance(snapshot, dict):
             excluded["missing_prediction_snapshot"] += 1
             return
-        probability = _probability(snapshot.get("probability", snapshot.get("score")))
+        if "probability" in snapshot:
+            probability = _probability(snapshot.get("probability"))
+            if probability is not None and probability > 1:
+                probability = None
+        else:
+            raw_score = snapshot.get("score")
+            probability = (
+                float(raw_score) / 100
+                if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool)
+                and math.isfinite(raw_score) and 0 <= raw_score <= 100
+                else None
+            )
         if probability is None:
             excluded["invalid_prediction_score"] += 1
             return
