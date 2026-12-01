@@ -8,6 +8,7 @@ No provider or database I/O is performed in this module.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import re
 from typing import Any
@@ -17,8 +18,6 @@ RECOMMENDATION_VERSION = "1.0"
 MAX_CANDIDATES = 10000
 PROMPT_CANDIDATES = 8
 MAX_EVIDENCE_PER_OPTION = 12
-VALID_WTP = {"unverified", "weak", "moderate", "strong", "paid"}
-VALID_OUTCOMES = {"positive", "mixed", "negative", "unknown"}
 SCORE_WEIGHTS = {
     "problem_fit": 0.25,
     "business_value": 0.20,
@@ -42,6 +41,12 @@ def _public_url(value: Any) -> str | None:
         if parsed.scheme not in {"http", "https"} or not host:
             return None
         if parsed.username or parsed.password or host == "localhost" or host.endswith((".local", ".internal")):
+            return None
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            address = None
+        if address is not None and not address.is_global:
             return None
         return raw
     except ValueError:
@@ -307,6 +312,7 @@ def validate_company_saas_recommendation(
     pains_by_id = {
         _text(p.get("id"), 80): _evidence_items(p.get("evidence"), limit=30)
         for p in company_pains if isinstance(p, dict) and p.get("id")
+        and _evidence_items(p.get("evidence"), limit=30)
     }
     alternatives, seen = [], set()
     for item in raw["alternatives"][:20]:
@@ -319,11 +325,6 @@ def validate_company_saas_recommendation(
         seen.add(option_id)
         evidence = _evidence_items(item.get("evidence"))
         counter = _evidence_items(item.get("counter_evidence"))
-        trusted_urls = {
-            _public_url(proof.get("source_url"))
-            for pain in company_pains if isinstance(pain, dict)
-            for proof in _evidence_items(pain.get("evidence"))
-        }
         if grounded_source_urls is not None:
             verified_market_urls = {_public_url(url) for url in grounded_source_urls}
             evidence = [proof for proof in evidence if proof["source_url"] in verified_market_urls]
@@ -358,7 +359,10 @@ def validate_company_saas_recommendation(
         alternatives.append({
             "id": option_id,
             "name": name,
-            "kind": _text(item.get("kind") or "existing_saas", 40),
+            "kind": _text(item.get("kind") or "existing_saas", 40)
+                if _text(item.get("kind") or "existing_saas", 40) in {
+                    "existing_saas", "internal_candidate", "custom_build", "no_change"
+                } else "existing_saas",
             "provider": _text(item.get("provider"), 160),
             "website": _public_url(item.get("website")) if grounded_source_urls is None or _public_url(item.get("website")) in grounded_source_urls else None,
             "scores": scores,
