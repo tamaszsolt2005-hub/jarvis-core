@@ -14,8 +14,8 @@ from typing import Any
 from urllib.parse import urlparse
 
 RECOMMENDATION_VERSION = "1.0"
-MAX_CANDIDATES = 500
-PROMPT_CANDIDATES = 12
+MAX_CANDIDATES = 10000
+PROMPT_CANDIDATES = 10
 MAX_EVIDENCE_PER_OPTION = 12
 VALID_WTP = {"unverified", "weak", "moderate", "strong", "paid"}
 VALID_OUTCOMES = {"positive", "mixed", "negative", "unknown"}
@@ -99,7 +99,7 @@ def collect_saas_universe(
     No status filter is applied: draft, under-review, shortlisted and rejected records
     remain visible to the engine as historical candidates, with their status preserved.
     """
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
         raise ValueError("limit must be between 1 and 500")
     patterns = {str(p.get("id")): p for p in (market_patterns or []) if isinstance(p, dict) and p.get("id")}
     rows: dict[str, dict[str, Any]] = {}
@@ -227,15 +227,15 @@ def build_company_saas_recommendation_prompt(
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
-    for pain in pains[:8]:
+    for pain in pains[:6]:
         if isinstance(pain, dict):
             clean_pains.append({
                 "id": _text(pain.get("id"), 80),
-                "statement": _text(pain.get("statement"), 800),
+                "statement": _text(pain.get("statement"), 300),
                 "category": _text(pain.get("category"), 80),
                 "confidence": pain.get("confidence"),
                 "status": _text(pain.get("status"), 40),
-                "evidence": [{**proof, "excerpt": proof["excerpt"][:220]} for proof in _evidence_items(pain.get("evidence"), limit=2)],
+                "evidence": [{**proof, "excerpt": proof["excerpt"][:180]} for proof in _evidence_items(pain.get("evidence"), limit=1)],
             })
     facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
     payload = {
@@ -248,25 +248,25 @@ def build_company_saas_recommendation_prompt(
         },
         "company_facts": [
             {
-                "fact": _text(item.get("fact"), 180),
+                "fact": _text(item.get("fact"), 150),
                 "category": _text(item.get("category"), 80),
                 "source_url": _public_url(item.get("source_url")),
             }
-            for item in facts[:8] if isinstance(item, dict)
+            for item in facts[:6] if isinstance(item, dict)
         ],
         "pain_hypotheses": clean_pains,
         "available_saas_universe": [
             {
                 "candidate_id": item.get("candidate_id"),
-                "name": _text(item.get("name"), 120),
-                "summary": _text(item.get("summary"), 180),
+                "name": _text(item.get("name"), 100),
+                "summary": _text(item.get("summary"), 160),
                 "origin": _text(item.get("origin"), 40),
                 "status": _text(item.get("status"), 30),
                 "pattern_title": _text(item.get("pattern_title"), 80),
             }
             for item in saas_universe[:PROMPT_CANDIDATES]
         ],
-        "similar_company_memory": similar_company_memory[:6],
+        "similar_company_memory": similar_company_memory[:4],
     }
     return (
         "You are JARVIS Company-Specific SaaS Recommendation Engine. Compare ALL supplied SaaS "
