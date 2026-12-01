@@ -172,3 +172,21 @@ def test_explicit_measurement_refines_earlier_responded_stage(task_result, expec
     )
     assert report["leads"][0]["learning_label"] == expected
     assert report["counts"]["engagement"] == 0
+
+
+def test_terminal_outcome_timestamp_is_recorded_for_point_in_time_benchmark():
+    event = {
+        "lead_id": "lead-1", "event_type": "stage_changed",
+        "to_stage": "customer", "created_at": "2026-12-01T11:00:00Z",
+    }
+    report = build_crm_outcome_learning_report(
+        [_lead("lead-1")], [], [], [event]
+    )
+    assert report["leads"][0]["learning_label"] == "positive"
+    assert report["leads"][0]["outcome_at"] == "2026-12-01T11:00:00Z"
+
+
+def test_completed_outcome_measurement_timestamp_is_recorded():
+    task = _task("lead-1", "pozitív: pilot elfogadva")
+    report = build_crm_outcome_learning_report([_lead("lead-1")], [task], [], [])
+    assert report["leads"][0]["outcome_at"] == task["completed_at"]
