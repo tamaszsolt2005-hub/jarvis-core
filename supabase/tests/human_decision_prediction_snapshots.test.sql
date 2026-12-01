@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(8);
+SELECT plan(9);
 
 SELECT has_column('public','lead_review_events','prediction_snapshot',
   'lead review events have an additive prediction snapshot');
