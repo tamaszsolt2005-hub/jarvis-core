@@ -114,6 +114,39 @@ def _classify(stage: str | None, task_outcome: str | None) -> tuple[str, bool]:
     return "unknown", False
 
 
+def _outcome_timestamp(
+    lead_id: str,
+    tasks: list[dict[str, Any]],
+    lifecycle_events: list[dict[str, Any]],
+) -> str | None:
+    """Return the latest explicit terminal-outcome timestamp, never a response timestamp."""
+    candidates: list[str] = []
+    for event in lifecycle_events:
+        if (
+            _text(event.get("lead_id"), 80) == lead_id
+            and _text(event.get("event_type"), 40) == "stage_changed"
+            and _text(event.get("to_stage"), 40).casefold() in _STAGE_POSITIVE | _STAGE_NEGATIVE
+        ):
+            stamp = _text(event.get("created_at"), 80)
+            if stamp:
+                candidates.append(stamp)
+    for task in tasks:
+        if (
+            _text(task.get("lead_id"), 80) != lead_id
+            or _text(task.get("status"), 30).casefold() != "done"
+        ):
+            continue
+        marker = _STAGE_MARKER.search(str(task.get("notes") or ""))
+        if not marker or marker.group(1) != "outcome_measurement":
+            continue
+        outcome = _OUTCOME.search(str(task.get("notes") or ""))
+        if outcome:
+            stamp = _text(task.get("completed_at") or task.get("created_at"), 80)
+            if stamp:
+                candidates.append(stamp)
+    return max(candidates) if candidates else None
+
+
 def _segment_value(row: dict[str, Any], dimension: str) -> str:
     if dimension == "industry":
         return row["industry"]
@@ -195,6 +228,7 @@ def build_crm_outcome_learning_report(
             "task_outcome": task_outcome,
             "learning_label": label,
             "conflicting_signals": conflict,
+            "outcome_at": _outcome_timestamp(lead_id, tasks, lifecycle_events),
             "industry": industry,
             "research_priority_score": research_score.get("priority_score") if research_score.get("scored") else None,
             "research_confidence": research_score.get("research_confidence") if research_score.get("scored") else None,
