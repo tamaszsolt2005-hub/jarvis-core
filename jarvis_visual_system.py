@@ -4,6 +4,8 @@ This module is presentation-only: it does not read data, call providers, or muta
 """
 from __future__ import annotations
 
+from html import escape
+
 import streamlit as st
 
 
@@ -426,5 +428,14 @@ def inject_jarvis_visual_system() -> None:
         }
         </style>
         """,
+        unsafe_allow_html=True,
+    )
+
+
+
+def render_workspace_eyebrow(label: str) -> None:
+    """Render a restrained, consistent section label above a page title."""
+    st.markdown(
+        f'<div class="jarvis-page-eyebrow">{escape(str(label)[:100])}</div>',
         unsafe_allow_html=True,
     )
