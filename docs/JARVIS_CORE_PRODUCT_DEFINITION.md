@@ -125,3 +125,4 @@ A központi funkció készültségét külön kell auditálni a fenti teljes kut
 - [Aktuális állapot és következő lépések](CURRENT_STATE_AND_NEXT_STEPS.md)
 - [Funkciónkénti CI-elfogadás és későbbi éles tesztelés](FEATURE_BY_FEATURE_CI_ACCEPTANCE_AND_LIVE_TEST_PLAN.md)
 - [Data Quality Guardian](DATA_QUALITY_GUARDIAN.md)
+- [Company Intelligence Vertical Slice Audit](JARVIS_COMPANY_INTELLIGENCE_VERTICAL_SLICE_AUDIT.md)
