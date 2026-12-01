@@ -53,7 +53,7 @@ def test_confidence_calibration_requires_minimum_decision_sample():
     report = build_evidence_quality_report([], outcomes, min_decision_samples=3, now=NOW)
     high = next(row for row in report["confidence_calibration"] if row["confidence_bucket"] == "high")
     assert high["decision_sample_count"] == 3
-    assert high["observed_positive_rate"] == pytest.approx(2 / 3)
+    assert high["observed_positive_rate"] == pytest.approx(0.6667)
     assert high["eligible_for_calibration"] is True
 
 
@@ -91,7 +91,7 @@ def test_source_outcome_analysis_reports_observed_lead_outcomes_not_truth():
     report = build_evidence_quality_report(rows, outcomes, min_decision_samples=3, now=NOW)
     source = report["source_outcomes"][0]
     assert source["eligible_for_outcome_analysis"] is True
-    assert source["positive_rate"] == pytest.approx(2 / 3)
+    assert source["positive_rate"] == pytest.approx(0.6667)
     assert source["interpretation"] == "observed_outcomes_not_source_truth"
 
 
