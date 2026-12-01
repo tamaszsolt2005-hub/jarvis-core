@@ -158,6 +158,32 @@ REVOKE ALL ON FUNCTION public.jarvis_automation_controls_set(jsonb, text) FROM P
 GRANT EXECUTE ON FUNCTION public.jarvis_automation_controls_state() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.jarvis_automation_controls_set(jsonb, text) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.reject_jarvis_automation_control_event_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $automation_audit$
+BEGIN
+  RAISE EXCEPTION 'Automation control audit events are append-only; % is not permitted', TG_OP
+    USING ERRCODE = '55000';
+END;
+$automation_audit$;
+
+REVOKE ALL ON FUNCTION public.reject_jarvis_automation_control_event_mutation()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS jarvis_automation_control_events_no_update_delete
+  ON public.jarvis_automation_control_events;
+CREATE TRIGGER jarvis_automation_control_events_no_update_delete
+  BEFORE UPDATE OR DELETE ON public.jarvis_automation_control_events
+  FOR EACH ROW EXECUTE FUNCTION public.reject_jarvis_automation_control_event_mutation();
+
+DROP TRIGGER IF EXISTS jarvis_automation_control_events_no_truncate
+  ON public.jarvis_automation_control_events;
+CREATE TRIGGER jarvis_automation_control_events_no_truncate
+  BEFORE TRUNCATE ON public.jarvis_automation_control_events
+  FOR EACH STATEMENT EXECUTE FUNCTION public.reject_jarvis_automation_control_event_mutation();
+
 COMMENT ON TABLE public.jarvis_automation_controls IS
   'Fail-closed switches for scheduled JARVIS automation; changed only through audited admin/operator RPC.';
 COMMENT ON TABLE public.jarvis_automation_control_events IS
