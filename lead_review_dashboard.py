@@ -877,6 +877,10 @@ def render_lead_review_page(
                                 raise RuntimeError("Grounded SaaS market research provider is unavailable.")
                             with st.spinner("A JARVIS összehasonlítja a belső katalógust és a Google Search által talált SaaS-alternatívákat…"):
                                 grounded_result = research_saas_fn(prompt)
+                            if isinstance(grounded_result, dict):
+                                for suggestions_html in grounded_result.get("search_suggestions_html", [])[:3]:
+                                    if isinstance(suggestions_html, str) and suggestions_html.strip():
+                                        st.html(suggestions_html)
                             if not isinstance(grounded_result, dict) or not isinstance(grounded_result.get("research"), str):
                                 raise RuntimeError("Grounded SaaS research returned an invalid response.")
                             raw_response = grounded_result["research"].strip()
