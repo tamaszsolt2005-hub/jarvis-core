@@ -16,6 +16,7 @@ from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
     collect_saas_universe,
     find_similar_company_precedents,
+    rank_saas_universe_for_company,
     validate_company_saas_recommendation,
 )
 
@@ -217,6 +218,7 @@ def render_lead_review_page(
     generate_text_fn: Any,
     model_name_fn: Any,
     research_fn: Any = None,
+    research_saas_fn: Any = None,
 ) -> None:
     """Render the ranked lead queue; outbound email is deliberately out of scope."""
     # Page-local styling. The JARVIS sidebar and global application shell are untouched.
@@ -773,21 +775,37 @@ def render_lead_review_page(
                                 current_pains=company_pains,
                                 prior_cases=prior_cases,
                             )
+                            ranked_universe = rank_saas_universe_for_company(
+                                current_company=company_profile,
+                                current_pains=company_pains,
+                                saas_universe=universe,
+                            )
                             prompt = build_company_saas_recommendation_prompt(
                                 company={**lead, **company_profile},
                                 dossier=dossier,
                                 pains=company_pains,
-                                saas_universe=universe,
+                                saas_universe=ranked_universe,
                                 similar_company_memory=memory,
                             )
-                            with st.spinner("A JARVIS összehasonlítja az elérhető SaaS-jelölteket…"):
-                                raw_response = str(generate_text_fn(prompt, max_output_tokens=4096)).strip()
+                            if not callable(research_saas_fn):
+                                raise RuntimeError("Grounded SaaS market research provider is unavailable.")
+                            with st.spinner("A JARVIS összehasonlítja a belső katalógust és a Google Search által talált SaaS-alternatívákat…"):
+                                grounded_result = research_saas_fn(prompt)
+                            if not isinstance(grounded_result, dict) or not isinstance(grounded_result.get("research"), str):
+                                raise RuntimeError("Grounded SaaS research returned an invalid response.")
+                            raw_response = grounded_result["research"].strip()
                             raw_response = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw_response, flags=re.I)
                             parsed = json.loads(raw_response)
+                            grounded_urls = {
+                                str(item.get("source_url") or item.get("uri") or "")
+                                for item in grounded_result.get("grounded_sources", [])
+                                if isinstance(item, dict)
+                            }
                             recommendation = validate_company_saas_recommendation(
                                 parsed,
                                 company_pains=company_pains,
                                 allowed_precedent_ids={item["case_id"] for item in memory},
+                                grounded_source_urls=grounded_urls,
                             )
                             recommendation["company_profile"] = company_profile
                             fingerprint = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
