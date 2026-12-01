@@ -1,8 +1,12 @@
-# JARVIS – vizuális rendszer és modul-felfedezhetőség
+# JARVIS – prémium vizuális rendszer és üzleti munkaterület
 
 ## Cél
 
-A teljes Streamlit-felület egységes, reszponzív, sötét üzleti munkaterületté alakítása úgy, hogy a meglévő navigáció, jogosultságok és jóváhagyási kapuk változatlanul működjenek.
+A teljes Streamlit-felület egységes, reszponzív, sötét B2B cégintelligencia-munkaterületté alakítása. A kezdőképernyő középpontjában immár az üzleti áttekintés áll, a chat pedig állandóan elérhető asszisztensi vezérlőként marad meg. A meglévő navigáció, jogosultságok, adatmodellek és jóváhagyási kapuk változatlanok.
+
+A vizuális rendszer két önálló, prezentációs rétegből áll:
+- `jarvis_visual_system.py`: egységes tipográfia, színek, felületek, KPI-k, táblák, tabok, űrlapok, gombok, fókuszállapotok és reszponzív szabályok.
+- `jarvis_home_dashboard.py`: kizárólag olvasó üzleti kezdőlap, amely a vállalati portfóliót, kutatási dossziékat, bizonyítékokat, SaaS-ajánlásokat és kutatási sort összegzi.
 
 ## Közös vizuális rendszer
 
@@ -16,9 +20,18 @@ A `dashboard.py` közös stílusrétege egységesíti:
 
 A stílus a meglévő Streamlit-komponensekre épül; nem változtatja meg az adatmodelleket vagy a backend műveleteket.
 
-## Kezdőoldali modulindító
+## Üzleti vezérlőpult és modulindító
 
-Az üres chat-kezdőoldal vizuális modulindítót mutat, rövid leírással és közvetlen megnyitó gombbal:
+A kezdőlap nem üres chat-képernyőként jelenik meg. A felső hero alatt adatvezérelt áttekintés látható:
+- felderített vállalatok;
+- forrásolt cégdossziéval rendelkező vállalatok;
+- indexelt bizonyítékok;
+- elmentett cégspecifikus SaaS-ajánlások;
+- legutóbbi kutatások, kutatásra váró vállalatok és worker-sorállapot.
+
+A számok kizárólag olvasott Supabase-rekordokból származnak. A hozzá nem férhető vagy nem telepített tábla `—` értéket kap, nem hamis nullát. A kezdőlap 60 másodperces, munkamenet-szintű cache-t és kézi frissítést használ; nem futtat AI-szolgáltatót, kutatást, RPC-műveletet, háttérmunkát, adatbázis-írást vagy e-mail-küldést.
+
+A modulindító három munkafolyamatba csoportosítja a közvetlen megnyitó gombokat:
 - **Cégintelligencia:** Cégfelderítés és Leadek, Mély cégkutatás, Cégspecifikus SaaS-ajánló, Piaci lehetőségek
 - **Ügyfél- és napi működés:** Ügyfélkapcsolatok, E-mail központ, Feladatközpont, Üzleti analitika
 - **Felügyelet és adminisztráció:** Kutatási műveletek, Audit és biztonság, Rendszerbeállítások
@@ -36,6 +49,25 @@ A sidebar navigáció megmarad, nem kerülnek be új globális menüpontok. A mo
 ## Ellenőrzés
 
 A `tests/test_dashboard_app.py` AppTest lefedi a modulindító megjelenését, a fő modulok elérhetőségét és azt, hogy az oldal megnyitása nem indít háttérműveletet. A teljes Python/AppTest/browser ellenőrzést GitHub CI végzi; a CI eredményét külön kell megvárni, mielőtt késznek minősítjük.
+
+## Cégkutatási dosszié-nézet
+
+A Cégkutatás oldal verziózott, bizonyítékközpontú vállalati dosszié-munkaterület:
+- vezetői áttekintés strukturált üzleti illeszkedési értékeléssel;
+- cégadatok és tények, minden megállapításhoz ellenőrzött forráslinkkel;
+- üzleti igényhipotézisek, külön jelölve a bizonyosságot és az alátámasztó forrásokat;
+- nyilvános döntéshozói profil;
+- egyedi forrásjegyzék és pillanatkép-metaadatok.
+
+A verziók, tények és hipotézisek megkülönböztetése megmarad. A kutatási pontszám nem vásárlási szándék vagy kapcsolatfelvételi engedély. A korábbi Auth/RLS-korlát változatlan; a felület nem használ service-role kerülőutat.
+
+## SaaS-ajánlatok összehasonlítása
+
+A Lead Review cégspecifikus SaaS-ajánlójában az alternatívák önálló kártyaként jelennek meg. A kártyák együtt mutatják a súlyozott illeszkedést, a pontozási dimenziókat, a valós ügyféloldali fizetési jelet, a modell bizonyosságát és a hasonló esetek számát. Az ellenérvek, nyitott kérdések, árazási kontextus, alátámasztó források és ellenbizonyítékok külön lenyitható részben láthatók. A modell szerinti győztes továbbra is csak előzetes ajánlás; emberi validáció nélkül nem lesz elfogadott SaaS-ajánlat.
+
+## Minden modul közös felületi szabályai
+
+A közös stílusréteg minden modul és minden natív Streamlit-tab felületén érvényes: Leadkezelő, cégkutatás, Opportunity Center, ügyfélkapcsolatok, e-mail központ, feladatközpont, analitika, kutatási műveletek, Guardian, audit és beállítások. A metrikák, tabok, táblázatok, expander panelek, adatbeviteli elemek, gombok és üres állapotok egységes, reszponzív megjelenést kapnak. A mobilnézetben a KPI-rácsok, tabok, modul-kártyák és felső sáv a rendelkezésre álló helyhez igazodnak; a mozgáscsökkentési és billentyűzetes fókuszbeállítások érvényesek.
 
 ## Mobil- és tesztelési finomítások
 

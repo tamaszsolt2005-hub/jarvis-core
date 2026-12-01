@@ -397,9 +397,6 @@ def render_analytics(db: Any) -> None:
         .jarvis-analytics-title h1 {font-size:1.9rem;line-height:1.1;margin:0;color:#F4F7FF;font-weight:760;}
         .jarvis-analytics-title p {font-size:.9rem;color:#9AAAC5;margin:6px 0 0;}
         .jarvis-analytics-status {display:flex;align-items:center;gap:14px;color:#DCE8FA;font-size:.9rem;white-space:nowrap;}
-        .jarvis-analytics-status .live-dot {width:10px;height:10px;border-radius:50%;background:#22D989;box-shadow:0 0 10px rgba(34,217,137,.7);display:inline-block;margin-right:7px;}
-        .jarvis-analytics-status .separator {height:22px;width:1px;background:#263A56;}
-        .jarvis-analytics-status .profile {width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#176EC4,#0B2E5A);border:1px solid #2879D0;color:white;font-weight:700;}
         .jarvis-kpi {height:142px;position:relative;overflow:hidden;padding:17px 18px 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--kpi-accent) 45%,#203957);background:linear-gradient(145deg,rgba(17,30,53,.98),rgba(5,15,31,.98));box-shadow:0 8px 22px rgba(0,0,0,.16);}
         .jarvis-kpi:after {content:"";position:absolute;right:-25px;top:-35px;width:105px;height:105px;border-radius:50%;background:var(--kpi-accent);opacity:.06;filter:blur(20px);}
         .jarvis-kpi-top {display:flex;align-items:center;gap:13px;position:relative;z-index:1;}
@@ -444,10 +441,9 @@ def render_analytics(db: Any) -> None:
     st.markdown(
         '<div class="jarvis-analytics-head">'
         '<div class="jarvis-analytics-title"><span class="glyph">▥</span><div>'
-        '<h1>Analitika</h1><p>Részletes betekintés a JARVIS használatába</p></div></div>'
-        '<div class="jarvis-analytics-status"><span><i class="live-dot"></i>Aktív</span>'
-        f'<span class="separator"></span><span>◷ &nbsp; {header_time}</span>'
-        '<span class="profile">T</span></div></div>',
+        '<div class="jarvis-page-eyebrow">BUSINESS INTELLIGENCE / ANALYTICS</div>'
+        '<h1>Analitika</h1><p>Részletes betekintés a JARVIS működésébe és naplózott aktivitásába</p></div></div>'
+        f'<div class="jarvis-analytics-status"><span>◷ &nbsp; Helyi idő · {header_time}</span></div></div>',
         unsafe_allow_html=True,
     )
 

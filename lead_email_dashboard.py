@@ -10,6 +10,8 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
+from jarvis_visual_system import render_workspace_eyebrow
+
 
 _FEEDBACK_LABELS = {
     "too_formal": "Túl udvarias / túl formális",
@@ -255,6 +257,7 @@ def render_email_center(
     model_name_fn: Any,
 ) -> None:
     """Render the email drafting and approval workspace; delivery is never invoked."""
+    render_workspace_eyebrow("CUSTOMER OPERATIONS / COMMUNICATION", st)
     st.title("E-mail központ")
     st.caption(
         "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; "

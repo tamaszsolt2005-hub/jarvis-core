@@ -13,6 +13,7 @@ import secrets
 import time
 from uuid import uuid4
 from datetime import datetime, timezone
+from html import escape as html_escape
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -82,6 +83,8 @@ from lead_customer_dashboard import render_lead_customer_page
 from lead_email_dashboard import render_email_center
 from company_research_ops_dashboard import render_company_research_ops_page
 from lead_research_actions import enqueue_single_lead_research
+from jarvis_home_dashboard import render_dashboard_home
+from jarvis_visual_system import inject_jarvis_visual_system, render_workspace_eyebrow
 
 
 def audit_event(*args: Any, **kwargs: Any) -> bool:
@@ -458,6 +461,8 @@ st.markdown(
 )
 
 
+inject_jarvis_visual_system()
+
 AUTH_SESSION_TTL_SECONDS = 8 * 60 * 60
 
 
@@ -523,6 +528,7 @@ def _build_crm_task_bridge_rows(
 
 def render_tasks_page(db: Any) -> None:
     """Render a read-only task workspace; all mutations remain in chat approval flow."""
+    render_workspace_eyebrow("DAILY OPERATIONS / TASK MANAGEMENT", st)
     st.title("Feladatközpont")
     st.caption(
         "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás "
@@ -809,6 +815,7 @@ def _safe_research_source_url(value: Any) -> str | None:
 
 def render_opportunity_center_page(db: Any) -> None:
     """Evidence-linked opportunity browser with explicit, RBAC-protected approval."""
+    render_workspace_eyebrow("COMPANY INTELLIGENCE / MARKET OPPORTUNITIES", st)
     st.title("Opportunity Center")
     st.caption(
         "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. "
@@ -1588,6 +1595,7 @@ def render_opportunity_center_page(db: Any) -> None:
 
 def render_settings_page() -> None:
     """Render safe, read-only runtime settings and explicitly triggered diagnostics."""
+    render_workspace_eyebrow("SYSTEM / CONFIGURATION & ACCESS", st)
     st.title("Beállítások")
     st.caption(
         "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, "
@@ -1693,11 +1701,16 @@ def render_settings_page() -> None:
 
 
 def render_company_research_page(db: Any) -> None:
-    """Render bounded, read-only company dossier history for existing researched leads."""
+    """Render a read-only, evidence-first company dossier workspace."""
+    st.markdown(
+        '<div class="jarvis-page-eyebrow">COMPANY INTELLIGENCE / RESEARCH</div>',
+        unsafe_allow_html=True,
+    )
     st.title("Cégkutatási előzmények")
     st.caption(
-        "Forrásolt cégdossziék és korábbi kutatási pillanatképek. Ez az oldal kizárólag olvas; "
-        "nem indít új kutatást, nem módosít leadet és nem kezdeményez kapcsolatfelvételt."
+        "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és "
+        "bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást "
+        "és nem módosít üzleti rekordot."
     )
     if _auth_login_enabled():
         st.info(
@@ -1709,7 +1722,7 @@ def render_company_research_page(db: Any) -> None:
 
     lead_status: dict[str, Any] = {}
     leads = _safe_rows(
-        db, "leads", "id,company_name,source", 500, status=lead_status
+        db, "leads", "id,company_name,website,source,created_at", 500, status=lead_status
     )
     if lead_status.get("error"):
         st.error("A céglista nem érhető el; az adatbázishibát nem tekintem üres eredménynek.")
@@ -1722,6 +1735,12 @@ def render_company_research_page(db: Any) -> None:
         and str(lead.get("source") or "").startswith("gemini_google_search_grounding:")
     ]
     if not researched:
+        st.markdown(
+            '<div class="jarvis-empty-state"><strong>Még nincs megjeleníthető, forrásolt cégkutatási lead.</strong><br>'
+            'A vállalatok először a Leadkezelőben kerülnek a kutatási portfólióba. '
+            'Az itt megjelenő dosszié csak ténylegesen elmentett, forrással alátámasztott kutatásból épül fel.</div>',
+            unsafe_allow_html=True,
+        )
         st.info("Még nincs megjeleníthető, forrásolt cégkutatási lead.")
         st.caption("Legfeljebb 500 lead kerül ellenőrzésre.")
         return
@@ -1731,10 +1750,14 @@ def render_company_research_page(db: Any) -> None:
         for lead in researched
     }
     selected_lead_id = st.selectbox(
-        "Vizsgált cég",
+        "Vizsgált vállalat",
         options=list(labels),
         format_func=lambda value: labels.get(str(value), str(value)),
         key="jarvis_company_research_lead",
+    )
+    selected_lead = next(
+        (lead for lead in researched if str(lead.get("id")) == str(selected_lead_id)),
+        {},
     )
     try:
         history = get_company_research_history(
@@ -1749,75 +1772,230 @@ def render_company_research_page(db: Any) -> None:
         st.caption(user_facing_error(exc))
         return
 
-    st.metric("Mentett kutatási pillanatképek", len(history))
     if not history:
         st.info("Ehhez a céghez még nem található mentett kutatási pillanatkép.")
         return
 
-    for index, snapshot in enumerate(history):
-        if not isinstance(snapshot, dict):
-            continue
-        dossier = snapshot.get("dossier")
-        if not isinstance(dossier, dict):
-            dossier = {}
-        raw_date = str(snapshot.get("researched_at") or dossier.get("researched_at") or "")
+    def snapshot_date(snapshot: dict[str, Any]) -> str:
+        dossier_value = snapshot.get("dossier")
+        dossier_value = dossier_value if isinstance(dossier_value, dict) else {}
+        raw = str(snapshot.get("researched_at") or dossier_value.get("researched_at") or "")
         try:
-            parsed_date = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
-            if parsed_date.tzinfo is None:
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
                 raise ValueError("naive timestamp")
-            date_label = parsed_date.astimezone(ZoneInfo("Europe/Budapest")).strftime("%Y-%m-%d %H:%M")
+            return parsed.astimezone(ZoneInfo("Europe/Budapest")).strftime("%Y. %m. %d. · %H:%M")
         except (TypeError, ValueError, OverflowError):
-            date_label = "Ismeretlen dátum"
-        domain = str(snapshot.get("company_domain") or "ismeretlen domain")[:253]
-        with st.expander(
-            f"{date_label} · {domain}",
-            expanded=index == 0,
-        ):
-            st.caption(
-                f"Snapshot: {str(snapshot.get('snapshot_id') or '—')} · "
-                f"Séma: {snapshot.get('schema_version', '—')} · "
-                f"SHA-256: {str(snapshot.get('content_sha256') or '')[:16] or '—'}"
+            return "Ismeretlen dátum"
+
+    version_options = list(range(len(history)))
+    selected_version = st.selectbox(
+        "Kutatási verzió",
+        options=version_options,
+        format_func=lambda value: (
+            f"{snapshot_date(history[value])} · "
+            f"{str(history[value].get('company_domain') or 'ismeretlen domain')[:80]}"
+        ),
+        key=f"jarvis_company_research_version_{selected_lead_id}",
+    )
+    snapshot = history[selected_version]
+    dossier = snapshot.get("dossier") if isinstance(snapshot.get("dossier"), dict) else {}
+    facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
+    pains = dossier.get("pain_hypotheses") if isinstance(dossier.get("pain_hypotheses"), list) else []
+    leader = dossier.get("decision_maker") if isinstance(dossier.get("decision_maker"), dict) else {}
+    evidence_records = dossier.get("evidence_records") if isinstance(dossier.get("evidence_records"), list) else []
+
+    source_urls: set[str] = set()
+    for entry in evidence_records:
+        if isinstance(entry, dict):
+            source_url = _safe_research_source_url(entry.get("source_url"))
+            if source_url:
+                source_urls.add(source_url)
+    for fact in facts:
+        if isinstance(fact, dict):
+            source_url = _safe_research_source_url(fact.get("source_url"))
+            if source_url:
+                source_urls.add(source_url)
+    if leader:
+        leader_url = _safe_research_source_url(leader.get("source_url"))
+        if leader_url:
+            source_urls.add(leader_url)
+    for pain in pains:
+        if not isinstance(pain, dict):
+            continue
+        evidence_items = pain.get("evidence")
+        if isinstance(evidence_items, list):
+            for entry in evidence_items:
+                if isinstance(entry, dict):
+                    source_url = _safe_research_source_url(entry.get("source_url"))
+                    if source_url:
+                        source_urls.add(source_url)
+
+    company_name = str(selected_lead.get("company_name") or "Névtelen vállalat")
+    domain = str(snapshot.get("company_domain") or selected_lead.get("website") or "Domain nem érhető el")
+    st.markdown(
+        f'<div class="jarvis-home-section-title">{html_escape(company_name[:160])}</div>'
+        f'<div class="jarvis-page-subtitle">{html_escape(domain[:240])} · kiválasztott kutatási verzió: {html_escape(snapshot_date(snapshot))}</div>',
+        unsafe_allow_html=True,
+    )
+    metrics = st.columns(4, gap="medium")
+    metrics[0].metric("Mentett verzió", f"{selected_version + 1}/{len(history)}")
+    metrics[1].metric("Forrásolt tény", len(facts))
+    metrics[2].metric("Üzleti igényhipotézis", len(pains))
+    metrics[3].metric("Egyedi forrás", len(source_urls))
+
+    overview_tab, facts_tab, pains_tab, leader_tab, provenance_tab = st.tabs(
+        ["Vezetői áttekintés", "Cégadatok és tények", "Üzleti igények", "Döntéshozó", "Bizonyítékok és verzió"]
+    )
+    with overview_tab:
+        st.markdown("#### A vállalat kutatási képe")
+        assessment = dossier.get("lead_fit_assessment")
+        if isinstance(assessment, dict):
+            assessment_cols = st.columns(3)
+            fit = assessment.get("fit_score")
+            confidence = assessment.get("confidence")
+            assessment_cols[0].metric(
+                "Üzleti illeszkedés",
+                f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—",
             )
-            leader = dossier.get("decision_maker")
-            if isinstance(leader, dict) and any(
-                leader.get(key) for key in ("name", "role", "professional_background")
-            ):
-                st.markdown("**Nyilvános szakmai döntéshozó**")
-                identity = " · ".join(
-                    str(leader.get(key)).strip()
-                    for key in ("name", "role")
-                    if leader.get(key)
+            assessment_cols[1].metric(
+                "Kutatási bizonyosság",
+                f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—",
+            )
+            assessment_cols[2].metric(
+                "Értékelés állapota",
+                str(assessment.get("status") or "nincs adat").replace("_", " "),
+            )
+            if assessment.get("rationale"):
+                st.write(assessment["rationale"])
+            if assessment.get("recommended_next_step"):
+                st.info(f"Következő kutatási lépés: {assessment['recommended_next_step']}")
+        else:
+            st.info("Ehhez a kutatási verzióhoz nem tartozik strukturált üzleti illeszkedési értékelés.")
+        if facts:
+            st.markdown("**Kiemelt, forrásolt megállapítások**")
+            for fact in facts[:4]:
+                if not isinstance(fact, dict):
+                    continue
+                st.markdown(
+                    '<div class="jarvis-evidence-card">'
+                    f'<div class="jarvis-evidence-label">{html_escape(str(fact.get("category") or "Vállalati tény")[:60])}</div>'
+                    f'<div class="jarvis-evidence-text">{html_escape(str(fact.get("fact") or "")[:700])}</div>'
+                    '</div>',
+                    unsafe_allow_html=True,
                 )
-                if identity:
-                    st.write(identity)
+        else:
+            st.info("A mentett dosszié nem tartalmaz strukturált vállalati tényeket.")
+        st.caption(
+            "A kutatási illeszkedési pontszám triázsjellegű becslés; nem bizonyít vásárlási szándékot, "
+            "fizetőképességet vagy kapcsolatfelvételi engedélyt."
+        )
+
+    with facts_tab:
+        st.markdown("#### Forrásolt vállalati tények")
+        if not facts:
+            st.markdown('<div class="jarvis-empty-state">Ehhez a verzióhoz nincs megjeleníthető strukturált tény.</div>', unsafe_allow_html=True)
+        for fact in facts:
+            if not isinstance(fact, dict):
+                continue
+            with st.container(border=True):
+                st.markdown(f"**{str(fact.get('category') or 'Egyéb')[:60]}**")
+                st.write(str(fact.get("fact") or ""))
+                source_url = _safe_research_source_url(fact.get("source_url"))
+                if source_url:
+                    st.markdown(f"[Eredeti nyilvános forrás megnyitása]({source_url})")
+
+    with pains_tab:
+        st.markdown("#### Feltárt vagy vizsgálandó üzleti igények")
+        st.caption("Az igényhipotézisek nem automatikusan bizonyított tények; az egyes állítások forrása külön látható.")
+        if not pains:
+            st.markdown('<div class="jarvis-empty-state">Ehhez a verzióhoz nincs rögzített üzleti igényhipotézis.</div>', unsafe_allow_html=True)
+        for pain in pains:
+            if not isinstance(pain, dict):
+                continue
+            with st.container(border=True):
+                st.markdown(f"**{str(pain.get('category') or 'Üzleti terület').replace('_', ' ').title()}**")
+                st.write(str(pain.get("statement") or ""))
+                confidence_value = pain.get("confidence")
+                if isinstance(confidence_value, (int, float)) and not isinstance(confidence_value, bool):
+                    st.caption(f"Kutatási bizonyosság: {confidence_value:.0%} · vizsgálandó hipotézis")
+                pain_evidence = pain.get("evidence")
+                if isinstance(pain_evidence, list):
+                    for entry in pain_evidence[:4]:
+                        if not isinstance(entry, dict):
+                            continue
+                        if entry.get("excerpt"):
+                            st.write(str(entry.get("excerpt"))[:1200])
+                        source_url = _safe_research_source_url(entry.get("source_url"))
+                        if source_url:
+                            st.markdown(f"[Alátámasztó forrás megnyitása]({source_url})")
+
+    with leader_tab:
+        st.markdown("#### Nyilvános szakmai döntéshozó")
+        if not leader or not any(leader.get(key) for key in ("name", "role", "professional_background")):
+            st.markdown('<div class="jarvis-empty-state">Nincs forrással alátámasztott, megjeleníthető vezetői információ.</div>', unsafe_allow_html=True)
+        else:
+            identity = " · ".join(
+                str(leader.get(key)).strip()
+                for key in ("name", "role")
+                if leader.get(key)
+            )
+            with st.container(border=True):
+                st.markdown(f"### {identity or 'Nyilvános szakmai profil'}")
                 if leader.get("professional_background"):
                     st.write(str(leader["professional_background"]))
                 leader_url = _safe_research_source_url(leader.get("source_url"))
                 if leader_url:
-                    st.markdown(f"[Vezetői forrás megnyitása]({leader_url})")
+                    st.markdown(f"[Vezetői profil forrása]({leader_url})")
+            st.caption("Kizárólag forrásolt, nyilvános szakmai információ jelenik meg.")
 
-            facts = dossier.get("facts")
-            facts = facts if isinstance(facts, list) else []
-            if facts:
-                st.markdown("**Forrásolt céginformációk**")
-                for fact in facts[:12]:
-                    if not isinstance(fact, dict):
-                        continue
-                    category = str(fact.get("category") or "Egyéb")[:60]
-                    statement = str(fact.get("fact") or "").strip()[:1000]
-                    if not statement:
-                        continue
-                    st.markdown(f"**{category}**")
-                    st.write(statement)
-                    source_url = _safe_research_source_url(fact.get("source_url"))
+    with provenance_tab:
+        st.markdown("#### Kutatási bizonyítékok és dokumentumrészletek")
+        st.caption(
+            "A dosszié a groundingból származó forrásrészleteket és azok eredeti URL-jét őrzi meg. "
+            "Az egyes rekordok külön bizonyítékként jelennek meg; az azonos forrás nem jelent automatikusan független megerősítést."
+        )
+        if evidence_records:
+            for evidence_index, evidence in enumerate(evidence_records[:40], start=1):
+                if not isinstance(evidence, dict):
+                    continue
+                evidence_type = str(evidence.get("evidence_type") or "Forrásrészlet").replace("_", " ").title()
+                excerpt = str(evidence.get("excerpt") or evidence.get("claim") or "").strip()
+                source_url = _safe_research_source_url(evidence.get("source_url"))
+                source_kind = str(evidence.get("source_kind") or "Nyilvános webforrás")
+                observed_at = str(evidence.get("observed_at") or "Megfigyelési időpont nem érhető el")
+                with st.container(border=True):
+                    st.markdown(f"**{evidence_index:02d} · {evidence_type}**")
+                    if excerpt:
+                        st.write(excerpt[:1800])
+                    else:
+                        st.caption("Ehhez a bizonyítékrekordhoz nincs mentett szöveges kivonat.")
+                    st.caption(f"{source_kind} · {observed_at}")
                     if source_url:
-                        st.markdown(f"[Forrás megnyitása]({source_url})")
-            if not facts and not isinstance(leader, dict):
-                st.info("A mentett pillanatkép nem tartalmaz megjeleníthető tényt.")
-    st.caption("Legfeljebb 20 legutóbbi pillanatkép jelenik meg cégenként.")
+                        st.markdown(f"[Eredeti forrás / dokumentum megnyitása]({source_url})")
+        elif source_urls:
+            st.info("A dosszié forráslinkeket tartalmaz, de külön strukturált kivonatrekordokat nem.")
+        else:
+            st.info("Ehhez a verzióhoz nem található megnyitható, ellenőrzött forrás-URL.")
+
+        st.markdown("#### Egyedi források")
+        if source_urls:
+            for index, source_url in enumerate(sorted(source_urls), start=1):
+                st.markdown(f"{index}. [Forrás megnyitása]({source_url})")
+        else:
+            st.caption("Nincs megjeleníthető egyedi forrás.")
+        st.divider()
+        st.markdown("#### Pillanatkép metaadatai")
+        snapshot_meta = st.columns(2)
+        snapshot_meta[0].caption(f"Snapshot ID: {str(snapshot.get('snapshot_id') or '—')}")
+        snapshot_meta[1].caption(f"Séma verzió: {snapshot.get('schema_version', '—')}")
+        st.caption(f"Kutatás időpontja: {snapshot_date(snapshot)}")
+        st.caption(f"SHA-256 tartalomlenyomat: {str(snapshot.get('content_sha256') or '—')}")
+        st.caption(f"Legfeljebb 20 legutóbbi pillanatkép jelenik meg cégenként.")
 
 def render_audit_admin_page() -> None:
     """Render the audit viewer only after a separately verified Supabase admin login."""
+    render_workspace_eyebrow("GOVERNANCE / AUDIT & COMPLIANCE", st)
     st.title("Központi auditnapló")
     st.caption(
         "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó "
@@ -3206,10 +3384,10 @@ def render_topbar_clock() -> None:
     current_time = datetime.now(ZoneInfo("Europe/Budapest")).strftime("%H:%M")
     st.markdown(
         '<div class="jarvis-topbar">'
-        '<span class="jarvis-live"><span class="jarvis-live-dot"></span>Aktív</span>'
+        '<span class="jarvis-live">JARVIS</span>'
         '<span class="jarvis-top-divider"></span>'
         f'<span class="jarvis-clock">◷ &nbsp; {current_time}</span>'
-        '<span class="jarvis-profile">T</span>'
+        '<span class="jarvis-profile">✦</span>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -3217,76 +3395,47 @@ def render_topbar_clock() -> None:
 
 render_topbar_clock()
 
-if "chat" not in st.session_state or not st.session_state.chat:
-    st.markdown(
-        '<div class="jarvis-welcome" style="padding-top:calc(clamp(78px,11vh,132px) + clamp(0px,calc(760px - 100vw),96px))">'
-        '<h1>Üdvözöllek!</h1>'
-        '<p>Miben segíthetek ma?</p>'
-        '<div class="jarvis-welcome-rule"></div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="jarvis-prompts">'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">✧</span>Ötletek</div>'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">▥</span>Elemzés</div>'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">✓</span>Feladatok</div>'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">▣</span>Üzleti összefoglaló</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
-    st.markdown('<div class="jarvis-home-section">Gyors elérés · JARVIS modulok</div>', unsafe_allow_html=True)
-    module_groups = [
-        ("Cégintelligencia", [
-            ("▣", "Cégfelderítés és Leadek", "Új cégek felfedezése, cégprofilok, forrásolt kutatás és a céges munkafolyamat áttekintése.", "leads"),
-            ("⌕", "Mély cégkutatás", "Cégdossziék, források, kutatási pillanatképek, üzleti problémák és bizonyítékok.", "research"),
-            ("✧", "Cégspecifikus SaaS-ajánló", "Több SaaS-alternatíva összehasonlítása, indoklás, emberi döntés és árvalidálás.", "leads"),
-            ("◇", "Piaci lehetőségek", "Több cégen átívelő problémaminták és újrahasznosítható SaaS-termékjelöltek.", "opportunities"),
-        ]),
-        ("Ügyfél- és napi működés", [
-            ("♧", "Ügyfélkapcsolatok", "Ügyfél-életciklus, felelősök, interakciók és következő lépések.", "customers"),
-            ("✉", "E-mail központ", "Személyre szabott piszkozatok, elfogadott SaaS-ajánlat és emberi küldési jóváhagyás.", "email_center"),
-            ("☑", "Feladatközpont", "Határidők, prioritások, lejárt és kapcsolódó feladatok.", "tasks"),
-            ("▥", "Üzleti analitika", "Aktivitás, teljesítménymutatók és vezetői áttekintés.", "analytics"),
-        ]),
-        ("Felügyelet és adminisztráció", [
-            ("⚙", "Kutatási műveletek", "Worker-állapot, költségkeret, kutatási sor és operátori vezérlés.", "research_ops"),
-            ("▤", "Audit és biztonság", "Változtathatatlan eseménynapló és ellenőrzési nyomvonal.", "audit"),
-            ("⌘", "Rendszerbeállítások", "Integrációk, hozzáférések, biztonsági kapuk és diagnosztika.", "settings"),
-        ]),
-    ]
-    for group_title, modules in module_groups:
-        st.markdown(f'<div class="jarvis-module-section-title">{group_title}</div>', unsafe_allow_html=True)
-        visible_modules = [
-            item for item in modules
-            if item[3] != "research_ops"
-            or (_auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"))
-        ]
-        for start in range(0, len(visible_modules), 2):
-            cards = st.columns(2, gap="medium")
-            for column, item in zip(cards, visible_modules[start:start + 2]):
-                icon, title, description, page_key = item
-                with column:
-                    st.markdown(
-                        '<div class="jarvis-module-card">'
-                        f'<div class="jarvis-module-icon">{icon}</div>'
-                        f'<div class="jarvis-module-title">{title}</div>'
-                        f'<div class="jarvis-module-description">{description}</div>'
-                        '</div>',
-                        unsafe_allow_html=True,
-                    )
-                    if st.button("Megnyitás →", key=f"jarvis_home_open_{title}", width="stretch"):
-                        st.session_state["jarvis_page"] = page_key
-                        st.rerun()
-    st.caption("A modulok külön munkaterületeken nyílnak meg. A műveletek jogosultság- és jóváhagyásfüggők; a kezdőképernyő nem indít automatikus kutatást vagy küldést.")
-
+# The home screen is a business-intelligence overview; the familiar chat prompt label remains "Miben segíthetek ma?".
 if "chat" not in st.session_state:
     st.session_state.chat = []
 
-for role, message in st.session_state.chat:
-    with st.chat_message(role):
-        st.markdown(message)
+home_db = st.session_state.get("_jarvis_db")
+if home_db is None:
+    try:
+        home_db = _get_dashboard_supabase()
+        st.session_state["_jarvis_db"] = home_db
+    except Exception as exc:
+        report_error(exc, module="dashboard", operation="load_home_overview_client", severity="warning")
+        home_db = None
+
+home_role = st.session_state.get("_jarvis_user_role")
+home_can_view_company_data = (
+    not _auth_login_enabled() or has_permission(home_role, "leads.read")
+)
+home_can_view_research_ops = (
+    _auth_login_enabled() and has_permission(home_role, "research.read")
+)
+home_auth_session = st.session_state.get("_jarvis_auth_session")
+home_cache_scope = (
+    str(home_auth_session.get("user_id") or "authenticated-session")
+    if _auth_login_enabled() and isinstance(home_auth_session, dict)
+    else "legacy-session"
+)
+render_dashboard_home(
+    home_db,
+    can_view_company_data=home_can_view_company_data,
+    show_research_ops=home_can_view_research_ops,
+    cache_scope=home_cache_scope,
+)
+
+if st.session_state.chat:
+    with st.expander(
+        f"JARVIS beszélgetés · {len(st.session_state.chat)} üzenet",
+        expanded=True,
+    ):
+        for role, message in st.session_state.chat:
+            with st.chat_message(role):
+                st.markdown(message)
 
 prompt = st.chat_input("Írj üzenetet a JARVIS-nak...")
 if prompt:
