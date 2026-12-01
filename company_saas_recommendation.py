@@ -260,6 +260,8 @@ def extract_company_saas_validation_signals(
             "paid_pilot", "paid_customer", "price_rejected",
         }:
             signal = "unverified"
+        if signal == "unverified":
+            continue
         signals.append({
             "candidate_id": winner_id,
             "name": _text(winner.get("name"), 240),
