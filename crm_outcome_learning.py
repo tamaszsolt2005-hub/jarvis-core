@@ -16,12 +16,12 @@ from intelligent_lead_scoring import score_researched_lead
 _STAGE_POSITIVE = {"qualified", "proposal", "pilot", "customer"}
 _STAGE_NEGATIVE = {"lost"}
 _STAGE_ENGAGEMENT = {"responded"}
-_STAGE_MARKER = re.compile(r"\\[JARVIS_STAGE:([a-z_]+)\\]")
+_STAGE_MARKER = re.compile(r"\[JARVIS_STAGE:([a-z_]+)\]")
 _OUTCOME = re.compile(
-    r"(?:^|\\s)Eredmény:\\s*(pozitív|negatív|nincs\\s+válasz)\\s*:",
+    r"(?:^|\s)Eredmény:\s*(pozitív|negatív|nincs\s+válasz)\s*:",
     re.IGNORECASE,
 )
-_INDUSTRY = re.compile(r"iparág:\\s*([^.;]+)", re.IGNORECASE)
+_INDUSTRY = re.compile(r"iparág:\s*([^.;]+)", re.IGNORECASE)
 _OUTCOME_MAP = {
     "pozitív": "positive",
     "negatív": "negative",
@@ -30,7 +30,7 @@ _OUTCOME_MAP = {
 
 
 def _text(value: Any, limit: int = 500) -> str:
-    return re.sub(r"\\s+", " ", str(value or "")).strip()[:limit]
+    return re.sub(r"\s+", " ", str(value or "")).strip()[:limit]
 
 
 def _timestamp(row: dict[str, Any]) -> str:
@@ -71,7 +71,7 @@ def _latest_task_signals(lead_id: str, tasks: list[dict[str, Any]]) -> tuple[str
             if marker.group(1) == "outcome_measurement" and _text(task.get("status"), 30).casefold() == "done":
                 outcome = _OUTCOME.search(notes)
                 if outcome:
-                    category = re.sub(r"\\s+", " ", outcome.group(1).casefold())
+                    category = re.sub(r"\s+", " ", outcome.group(1).casefold())
                     measurements.append((task, _OUTCOME_MAP[category]))
     latest_stage = _latest([item[0] for item in staged])
     recommendation_stage = None
