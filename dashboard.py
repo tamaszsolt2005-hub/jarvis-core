@@ -82,6 +82,8 @@ from lead_customer_dashboard import render_lead_customer_page
 from lead_email_dashboard import render_email_center
 from company_research_ops_dashboard import render_company_research_ops_page
 from lead_research_actions import enqueue_single_lead_research
+from jarvis_home_dashboard import render_dashboard_home
+from jarvis_visual_system import inject_jarvis_visual_system
 
 
 def audit_event(*args: Any, **kwargs: Any) -> bool:
@@ -457,6 +459,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+
+inject_jarvis_visual_system()
 
 AUTH_SESSION_TTL_SECONDS = 8 * 60 * 60
 
@@ -3217,78 +3221,42 @@ def render_topbar_clock() -> None:
 
 render_topbar_clock()
 
-if "chat" not in st.session_state or not st.session_state.chat:
-    st.markdown(
-        '<div class="jarvis-welcome" style="padding-top:calc(clamp(78px,11vh,132px) + clamp(0px,calc(760px - 100vw),96px))">'
-        '<h1>Üdvözöllek!</h1>'
-        '<p>Miben segíthetek ma?</p>'
-        '<div class="jarvis-welcome-rule"></div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="jarvis-prompts">'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">✧</span>Ötletek</div>'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">▥</span>Elemzés</div>'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">✓</span>Feladatok</div>'
-        '<div class="jarvis-prompt"><span class="jarvis-prompt-icon">▣</span>Üzleti összefoglaló</div>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
-    st.markdown('<div class="jarvis-home-section">Gyors elérés · JARVIS modulok</div>', unsafe_allow_html=True)
-    module_groups = [
-        ("Cégintelligencia", [
-            ("▣", "Cégfelderítés és Leadek", "Új cégek felfedezése, cégprofilok, forrásolt kutatás és a céges munkafolyamat áttekintése.", "leads"),
-            ("⌕", "Mély cégkutatás", "Cégdossziék, források, kutatási pillanatképek, üzleti problémák és bizonyítékok.", "research"),
-            ("✧", "Cégspecifikus SaaS-ajánló", "Több SaaS-alternatíva összehasonlítása, indoklás, emberi döntés és árvalidálás.", "leads"),
-            ("◇", "Piaci lehetőségek", "Több cégen átívelő problémaminták és újrahasznosítható SaaS-termékjelöltek.", "opportunities"),
-        ]),
-        ("Ügyfél- és napi működés", [
-            ("♧", "Ügyfélkapcsolatok", "Ügyfél-életciklus, felelősök, interakciók és következő lépések.", "customers"),
-            ("✉", "E-mail központ", "Személyre szabott piszkozatok, elfogadott SaaS-ajánlat és emberi küldési jóváhagyás.", "email_center"),
-            ("☑", "Feladatközpont", "Határidők, prioritások, lejárt és kapcsolódó feladatok.", "tasks"),
-            ("▥", "Üzleti analitika", "Aktivitás, teljesítménymutatók és vezetői áttekintés.", "analytics"),
-        ]),
-        ("Felügyelet és adminisztráció", [
-            ("⚙", "Kutatási műveletek", "Worker-állapot, költségkeret, kutatási sor és operátori vezérlés.", "research_ops"),
-            ("▤", "Audit és biztonság", "Változtathatatlan eseménynapló és ellenőrzési nyomvonal.", "audit"),
-            ("⌘", "Rendszerbeállítások", "Integrációk, hozzáférések, biztonsági kapuk és diagnosztika.", "settings"),
-        ]),
-    ]
-    for group_title, modules in module_groups:
-        st.markdown(f'<div class="jarvis-module-section-title">{group_title}</div>', unsafe_allow_html=True)
-        visible_modules = [
-            item for item in modules
-            if item[3] != "research_ops"
-            or (_auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"))
-        ]
-        for start in range(0, len(visible_modules), 2):
-            cards = st.columns(2, gap="medium")
-            for column, item in zip(cards, visible_modules[start:start + 2]):
-                icon, title, description, page_key = item
-                with column:
-                    st.markdown(
-                        '<div class="jarvis-module-card">'
-                        f'<div class="jarvis-module-icon">{icon}</div>'
-                        f'<div class="jarvis-module-title">{title}</div>'
-                        f'<div class="jarvis-module-description">{description}</div>'
-                        '</div>',
-                        unsafe_allow_html=True,
-                    )
-                    if st.button("Megnyitás →", key=f"jarvis_home_open_{title}", width="stretch"):
-                        st.session_state["jarvis_page"] = page_key
-                        st.rerun()
-    st.caption("A modulok külön munkaterületeken nyílnak meg. A műveletek jogosultság- és jóváhagyásfüggők; a kezdőképernyő nem indít automatikus kutatást vagy küldést.")
-
+# The home screen is a business-intelligence overview; the familiar chat prompt label remains "Miben segíthetek ma?".
 if "chat" not in st.session_state:
     st.session_state.chat = []
 
-for role, message in st.session_state.chat:
-    with st.chat_message(role):
-        st.markdown(message)
+home_db = st.session_state.get("_jarvis_db")
+if home_db is None:
+    try:
+        home_db = _get_dashboard_supabase()
+        st.session_state["_jarvis_db"] = home_db
+    except Exception as exc:
+        report_error(exc, module="dashboard", operation="load_home_overview_client", severity="warning")
+        home_db = None
 
-prompt = st.chat_input("Írj üzenetet a JARVIS-nak...")
+home_role = st.session_state.get("_jarvis_user_role")
+home_can_view_company_data = (
+    not _auth_login_enabled() or has_permission(home_role, "leads.read")
+)
+home_can_view_research_ops = (
+    _auth_login_enabled() and has_permission(home_role, "research.read")
+)
+render_dashboard_home(
+    home_db,
+    can_view_company_data=home_can_view_company_data,
+    show_research_ops=home_can_view_research_ops,
+)
+
+if st.session_state.chat:
+    with st.expander(
+        f"JARVIS beszélgetés · {len(st.session_state.chat)} üzenet",
+        expanded=True,
+    ):
+        for role, message in st.session_state.chat:
+            with st.chat_message(role):
+                st.markdown(message)
+
+prompt = st.chat_input("Kérdezd a JARVIS-t a cégekről, a kutatásokról vagy a következő üzleti lépésről...")
 if prompt:
     st.session_state.chat.append(("user", prompt))
     with st.chat_message("user"):
