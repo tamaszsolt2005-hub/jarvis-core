@@ -11,7 +11,12 @@ def _event(event_id, decision, score, *, captured="2026-11-01T10:00:00Z", review
         "source": "lead_review",
         "event_type": decision,
         "reviewed_at": reviewed,
-        "prediction_snapshot": {"probability": score, "captured_at": captured},
+        "prediction_snapshot": {
+            "score": score * 100,
+            "score_scale": "0_to_100",
+            "probability": score,
+            "captured_at": captured,
+        },
     }
 
 
@@ -24,10 +29,12 @@ def test_human_decision_metrics_confusion_and_calibration():
     ]
     report = build_human_decision_benchmark(events, min_sample_size=4)
     metrics = report["human_decision"]
+    assert metrics["sample_count"] == 4
+    assert metrics["roc_auc"] == 1.0
     assert metrics["confusion_matrix"] == {"tp": 2, "fp": 0, "tn": 2, "fn": 0}
     assert metrics["precision"] == metrics["recall"] == metrics["specificity"] == metrics["f1"] == 1.0
     assert metrics["brier_score"] == pytest.approx(0.025)
-    assert metrics["eligible_for_interpretation"] is True
+    assert metrics["calibration_eligible_for_interpretation"] is True
 
 
 def test_current_scores_are_never_used_without_explicit_predecision_snapshot():
@@ -61,17 +68,19 @@ def test_later_outcomes_skip_no_response_unknown_and_conflicting_rows():
     outcomes = [
         {"lead_id": "positive", "learning_label": "positive",
          "outcome_at": "2026-11-02T10:00:00Z",
-         "prediction_snapshot": {"probability": 0.9, "captured_at": "2026-11-01T10:00:00Z"}},
+         "prediction_snapshot": {"score": 90, "score_scale": "0_to_100",
+                                 "probability": 0.9, "captured_at": "2026-11-01T10:00:00Z"}},
         {"lead_id": "negative", "learning_label": "negative",
          "outcome_at": "2026-11-02T10:00:00Z",
-         "prediction_snapshot": {"probability": 0.1, "captured_at": "2026-11-01T10:00:00Z"}},
+         "prediction_snapshot": {"score": 10, "score_scale": "0_to_100",
+                                 "probability": 0.1, "captured_at": "2026-11-01T10:00:00Z"}},
         {"lead_id": "no-response", "learning_label": "no_response"},
         {"lead_id": "conflict", "learning_label": "conflict", "conflicting_signals": True},
         {"lead_id": "unknown", "learning_label": "unknown"},
     ]
     report = build_human_decision_benchmark([], outcomes, min_sample_size=2)
     assert report["later_business_outcome"]["sample_count"] == 2
-    assert report["later_business_outcome"]["eligible_for_interpretation"] is True
+    assert report["later_business_outcome"]["ranking_eligible_for_interpretation"] is True
     assert report["excluded"]["no_response"] == 1
     assert report["excluded"]["conflicting_outcome"] == 1
     assert report["excluded"]["unknown_outcome"] == 1
@@ -88,7 +97,7 @@ def test_small_or_single_class_samples_are_not_eligible_for_interpretation():
     events = [_event("1", "approved", 0.9), _event("2", "approved", 0.8)]
     report = build_human_decision_benchmark(events, min_sample_size=2)
     assert report["human_decision"]["sample_count"] == 2
-    assert report["human_decision"]["eligible_for_interpretation"] is False
+    assert report["human_decision"]["ranking_eligible_for_interpretation"] is False
     assert report["human_decision"]["limitations"]
 
 
@@ -106,14 +115,20 @@ def test_report_is_read_only_and_validates_parameters():
         build_human_decision_benchmark([], threshold=1)
 
 
-def test_zero_to_one_probability_and_zero_to_one_hundred_score_are_unambiguous():
+def test_uncalibrated_model_score_is_ranking_only_not_probability():
     events = [
         {"id": "prob", "event_type": "approved", "reviewed_at": "2026-11-02T10:00:00Z",
-         "prediction_snapshot": {"probability": 0.8, "captured_at": "2026-11-01T10:00:00Z"}},
+         "prediction_snapshot": {"score": 80, "score_scale": "0_to_100",
+                                 "probability": 0.8, "captured_at": "2026-11-01T10:00:00Z"}},
         {"id": "score", "event_type": "rejected", "reviewed_at": "2026-11-02T10:00:00Z",
-         "prediction_snapshot": {"score": 20, "captured_at": "2026-11-01T10:00:00Z"}},
+         "prediction_snapshot": {"score": 20, "score_scale": "0_to_100",
+                                 "score_kind": "research_priority", "captured_at": "2026-11-01T10:00:00Z"}},
     ]
     report = build_human_decision_benchmark(events)
-    assert report["human_decision"]["confusion_matrix"] == {
-        "tp": 1, "fp": 0, "tn": 1, "fn": 0
-    }
+    metrics = report["human_decision"]
+    assert metrics["sample_count"] == 2
+    assert metrics["roc_auc"] == 1.0
+    assert metrics["probability_sample_count"] == 1
+    assert metrics["confusion_matrix"] == {"tp": 1, "fp": 0, "tn": 0, "fn": 0}
+    assert metrics["brier_score"] == pytest.approx(0.04)
+    assert metrics["calibration_eligible_for_interpretation"] is False
