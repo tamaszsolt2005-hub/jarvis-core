@@ -2,7 +2,7 @@ from copy import deepcopy
 
 import pytest
 
-from human_decision_benchmark import build_human_decision_benchmark
+from human_decision_benchmark import (\n    attach_lead_review_predictions_to_outcomes,\n    build_human_decision_benchmark,\n)
 
 
 def _event(event_id, decision, score, *, captured="2026-11-01T10:00:00Z", reviewed="2026-11-02T10:00:00Z"):
@@ -28,7 +28,7 @@ def test_human_decision_metrics_confusion_and_calibration():
         _event("4", "rejected", 0.1),
     ]
     report = build_human_decision_benchmark(events, min_sample_size=4)
-    metrics = report["human_decision"]
+    metrics = report["human_decision_by_source"]["lead_review"]
     assert metrics["sample_count"] == 4
     assert metrics["roc_auc"] == 1.0
     assert metrics["confusion_matrix"] == {"tp": 2, "fp": 0, "tn": 2, "fn": 0}
@@ -97,7 +97,7 @@ def test_small_or_single_class_samples_are_not_eligible_for_interpretation():
     events = [_event("1", "approved", 0.9), _event("2", "approved", 0.8)]
     report = build_human_decision_benchmark(events, min_sample_size=2)
     assert report["human_decision"]["sample_count"] == 2
-    assert report["human_decision"]["ranking_eligible_for_interpretation"] is False
+    assert report["human_decision_by_source"]["lead_review"]["ranking_eligible_for_interpretation"] is False
     assert report["human_decision"]["limitations"]
 
 
@@ -125,10 +125,56 @@ def test_uncalibrated_model_score_is_ranking_only_not_probability():
                                  "score_kind": "research_priority", "captured_at": "2026-11-01T10:00:00Z"}},
     ]
     report = build_human_decision_benchmark(events)
-    metrics = report["human_decision"]
+    metrics = report["human_decision_by_source"]["lead_review"]
     assert metrics["sample_count"] == 2
     assert metrics["roc_auc"] == 1.0
     assert metrics["probability_sample_count"] == 1
     assert metrics["confusion_matrix"] == {"tp": 1, "fp": 0, "tn": 0, "fn": 0}
     assert metrics["brier_score"] == pytest.approx(0.04)
     assert metrics["calibration_eligible_for_interpretation"] is False
+
+
+def test_later_crm_outcome_uses_latest_lead_snapshot_before_outcome():
+    reviews = [
+        {"source": "lead_review", "lead_id": "lead-1", "event_type": "approved",
+         "prediction_snapshot": {"score": 65, "score_scale": "0_to_100",
+                                 "captured_at": "2026-11-01T10:00:00Z"}},
+        {"source": "lead_review", "lead_id": "lead-1", "event_type": "approved",
+         "prediction_snapshot": {"score": 90, "score_scale": "0_to_100",
+                                 "captured_at": "2026-11-03T10:00:00Z"}},
+        {"source": "lead_review", "lead_id": "lead-1", "event_type": "approved",
+         "prediction_snapshot": {"score": 99, "score_scale": "0_to_100",
+                                 "captured_at": "2026-11-06T10:00:00Z"}},
+    ]
+    outcomes = [{"lead_id": "lead-1", "learning_label": "positive",
+                 "outcome_at": "2026-11-04T10:00:00Z"}]
+    enriched = attach_lead_review_predictions_to_outcomes(outcomes, reviews)
+    assert enriched[0]["prediction_snapshot"]["score"] == 90
+    report = build_human_decision_benchmark([], enriched)
+    assert report["later_business_outcome"]["sample_count"] == 1
+    assert report["later_business_outcome"]["mean_positive_score"] == 0.9
+
+
+def test_later_crm_outcome_never_uses_snapshot_captured_after_outcome():
+    reviews = [
+        {"source": "lead_review", "lead_id": "lead-1", "event_type": "approved",
+         "prediction_snapshot": {"score": 95, "score_scale": "0_to_100",
+                                 "captured_at": "2026-11-06T10:00:00Z"}},
+    ]
+    outcomes = [{"lead_id": "lead-1", "learning_label": "negative",
+                 "outcome_at": "2026-11-04T10:00:00Z"}]
+    enriched = attach_lead_review_predictions_to_outcomes(outcomes, reviews)
+    assert "prediction_snapshot" not in enriched[0]
+    report = build_human_decision_benchmark([], enriched)
+    assert report["later_business_outcome"]["sample_count"] == 0
+    assert report["excluded"]["missing_prediction_snapshot"] == 1
+
+
+def test_different_review_score_families_are_not_pooled():
+    events = [
+        _event("lead", "approved", 0.9),
+        {**_event("pattern", "validated", 0.1), "source": "market_pattern_review"},
+    ]
+    report = build_human_decision_benchmark(events)
+    assert report["human_decision"]["metrics_pooled"] is False
+    assert set(report["human_decision_by_source"]) == {"lead_review", "market_pattern_review"}
