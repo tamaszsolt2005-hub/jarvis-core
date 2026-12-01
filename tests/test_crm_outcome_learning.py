@@ -136,3 +136,21 @@ def test_unknown_free_text_is_not_guessed_as_positive_or_negative():
         [], []
     )
     assert report["leads"][0]["learning_label"] == "unknown"
+
+
+def test_outcome_is_attributed_to_the_upstream_recommendation_not_measurement_task():
+    tasks = [
+        {
+            "id": "task-follow-up",
+            "lead_id": "lead-1",
+            "status": "done",
+            "completed_at": "2026-11-29T10:00:00Z",
+            "notes": "[JARVIS_STAGE:follow_up_review] Korábbi belső javaslat",
+        },
+        _task("lead-1", "pozitív: pilot elfogadva", task_id="task-outcome"),
+    ]
+    report = build_crm_outcome_learning_report(
+        [_lead("lead-1")], tasks, [{"lead_id": "lead-1", "stage": "pilot"}], []
+    )
+    assert report["leads"][0]["learning_label"] == "positive"
+    assert report["leads"][0]["recommendation_stage"] == "follow_up_review"
