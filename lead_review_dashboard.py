@@ -966,7 +966,7 @@ def render_lead_review_page(
                                 st.write(f"- {step}")
 
                         recommendation_id = current.get("id")
-                        if recommendation_id and can_decide:
+                        if recommendation_id and recommendation.get("winner_id") and can_decide:
                             st.divider()
                             st.markdown("**Emberi ajánlás- és fizetési validáció**")
                             st.caption(
