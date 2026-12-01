@@ -13,6 +13,7 @@ import secrets
 import time
 from uuid import uuid4
 from datetime import datetime, timezone
+from html import escape as html_escape
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -1830,8 +1831,8 @@ def render_company_research_page(db: Any) -> None:
     company_name = str(selected_lead.get("company_name") or "Névtelen vállalat")
     domain = str(snapshot.get("company_domain") or selected_lead.get("website") or "Domain nem érhető el")
     st.markdown(
-        f'<div class="jarvis-home-section-title">{company_name[:160]}</div>'
-        f'<div class="jarvis-page-subtitle">{domain[:240]} · kiválasztott kutatási verzió: {snapshot_date(snapshot)}</div>',
+        f'<div class="jarvis-home-section-title">{html_escape(company_name[:160])}</div>'
+        f'<div class="jarvis-page-subtitle">{html_escape(domain[:240])} · kiválasztott kutatási verzió: {html_escape(snapshot_date(snapshot))}</div>',
         unsafe_allow_html=True,
     )
     metrics = st.columns(4, gap="medium")
@@ -1875,8 +1876,8 @@ def render_company_research_page(db: Any) -> None:
                     continue
                 st.markdown(
                     '<div class="jarvis-evidence-card">'
-                    f'<div class="jarvis-evidence-label">{str(fact.get("category") or "Vállalati tény")[:60]}</div>'
-                    f'<div class="jarvis-evidence-text">{str(fact.get("fact") or "")[:700]}</div>'
+                    f'<div class="jarvis-evidence-label">{html_escape(str(fact.get("category") or "Vállalati tény")[:60])}</div>'
+                    f'<div class="jarvis-evidence-text">{html_escape(str(fact.get("fact") or "")[:700])}</div>'
                     '</div>',
                     unsafe_allow_html=True,
                 )
