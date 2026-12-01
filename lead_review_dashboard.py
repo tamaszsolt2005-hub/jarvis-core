@@ -865,16 +865,25 @@ def render_lead_review_page(
                             raw_response = grounded_result["research"].strip()
                             raw_response = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw_response, flags=re.I)
                             parsed = json.loads(raw_response)
+                            grounded_sources = [
+                                item for item in grounded_result.get("grounded_sources", [])
+                                if isinstance(item, dict)
+                            ]
                             grounded_urls = {
                                 str(item.get("source_url") or item.get("uri") or "")
-                                for item in grounded_result.get("grounded_sources", [])
-                                if isinstance(item, dict)
+                                for item in grounded_sources
+                            }
+                            grounded_snippets = {
+                                str(item.get("source_url") or item.get("uri") or ""):
+                                " ".join((str(item.get("title") or ""), str(item.get("snippet") or "")))
+                                for item in grounded_sources
                             }
                             recommendation = validate_company_saas_recommendation(
                                 parsed,
                                 company_pains=company_pains,
                                 allowed_precedent_ids={item["case_id"] for item in memory},
                                 grounded_source_urls=grounded_urls,
+                                grounded_source_snippets=grounded_snippets,
                                 company_pricing_validation=company_pricing_validation,
                             )
                             recommendation["company_profile"] = company_profile
