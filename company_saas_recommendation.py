@@ -283,6 +283,7 @@ def build_company_saas_recommendation_prompt(
     saas_universe: list[dict[str, Any]],
     similar_company_memory: list[dict[str, Any]],
     company_pricing_validation: list[dict[str, Any]] | None = None,
+    jarvis_business_memory: list[dict[str, Any]] | None = None,
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
@@ -327,6 +328,14 @@ def build_company_saas_recommendation_prompt(
         ],
         "similar_company_memory": similar_company_memory[:3],
         "target_company_pricing_validation": (company_pricing_validation or [])[-10:],
+        "jarvis_business_memory": [
+            {
+                "category": _text(item.get("category"), 80),
+                "content": _text(item.get("content"), 700),
+                "source": _text(item.get("source"), 80),
+            }
+            for item in (jarvis_business_memory or [])[:5] if isinstance(item, dict)
+        ],
     }
     return (
         "You are JARVIS Company-Specific SaaS Recommendation Engine. Compare ALL supplied SaaS "
@@ -334,7 +343,8 @@ def build_company_saas_recommendation_prompt(
         "Do not assume the best answer must be a new product: an existing vendor, a combination "
         "of tools, a custom integration, or no purchase may be best. Never claim access to every "
         "SaaS product in existence; use supplied catalogue plus verifiable public-market evidence. "
-        "Use prior company memory only as precedent, not proof this company will buy. "
+        "Use prior company cases only as precedent, not proof this company will buy. "
+        "Use jarvis_business_memory as JARVIS operating preferences, never as evidence about the target company. "
         "Return ONLY valid JSON with schema: {version, company_problem_summary, alternatives:["
         "{id,name,kind,provider,website,problem_fit,business_value,urgency,willingness_to_pay,"
         "feasibility,implementation_fit,risk,price_signal,expected_roi,why_fit,why_not,features,"
