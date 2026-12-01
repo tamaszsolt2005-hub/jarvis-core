@@ -51,8 +51,8 @@ SELECT public.record_lead_review_event(:'prediction_lead_id','approved');
 SELECT is(
   (SELECT (prediction_snapshot->>'score')::numeric
    FROM public.lead_review_events WHERE lead_id=:'prediction_lead_id' AND event_type='approved'),
-  72::numeric,
-  'lead review captures the point-in-time research priority score'
+  80::numeric,
+  'lead review captures the exact point-in-time business fit score'
 );
 SELECT is(
   (SELECT prediction_snapshot->>'research_snapshot_id'
