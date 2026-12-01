@@ -14,12 +14,23 @@ _CACHE_KEY = "_jarvis_dashboard_overview_cache"
 _CACHE_TTL_SECONDS = 60
 
 
-def _read_rows(db: Any, table: str, columns: str, limit: int = 1000) -> list[dict[str, Any]] | None:
+def _read_rows(
+    db: Any,
+    table: str,
+    columns: str,
+    limit: int = 1000,
+    *,
+    order_by: str | None = None,
+    descending: bool = True,
+) -> list[dict[str, Any]] | None:
     """Return bounded read-only rows; None means the source was not readable."""
-    if db is None:
+    if db is None or isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         return None
     try:
-        response = db.table(table).select(columns).limit(limit).execute()
+        query = db.table(table).select(columns)
+        if order_by:
+            query = query.order(order_by, desc=descending)
+        response = query.limit(limit).execute()
         rows = getattr(response, "data", None)
         if not isinstance(rows, list):
             return None
@@ -41,38 +52,20 @@ def _format_timestamp(value: Any) -> str:
         return raw[:32]
 
 
-def _snapshot_evidence_count(snapshots: list[dict[str, Any]] | None) -> int | None:
-    if snapshots is None:
-        return None
-    seen: set[str] = set()
-    for snapshot in snapshots:
-        dossier = snapshot.get("dossier") if isinstance(snapshot.get("dossier"), dict) else {}
-        records = dossier.get("evidence_records")
-        if isinstance(records, list) and records:
-            for record in records:
-                if not isinstance(record, dict):
-                    continue
-                identity = str(record.get("evidence_id") or record.get("source_url") or "").strip()
-                if identity:
-                    seen.add(identity)
-        else:
-            facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
-            for fact in facts:
-                if isinstance(fact, dict) and fact.get("source_url"):
-                    seen.add(str(fact["source_url"]).strip())
-            leader = dossier.get("decision_maker")
-            if isinstance(leader, dict) and leader.get("source_url"):
-                seen.add(str(leader["source_url"]).strip())
-    return len(seen)
-
-
-def _load_overview(db: Any, *, can_view_company_data: bool, refresh: bool) -> dict[str, Any]:
+def _load_overview(
+    db: Any,
+    *,
+    can_view_company_data: bool,
+    cache_scope: str,
+    refresh: bool,
+) -> dict[str, Any]:
     now = time.time()
     cached = st.session_state.get(_CACHE_KEY)
     if (
         not refresh and isinstance(cached, dict)
         and now - float(cached.get("loaded_at", 0)) < _CACHE_TTL_SECONDS
         and bool(cached.get("can_view_company_data")) == can_view_company_data
+        and str(cached.get("cache_scope") or "") == str(cache_scope)
     ):
         return cached["data"]
 
@@ -84,27 +77,33 @@ def _load_overview(db: Any, *, can_view_company_data: bool, refresh: bool) -> di
     else:
         data = {
             "leads": _read_rows(
-                db, "leads", "id,company_name,website,status,source,created_at", 1000
+                db, "leads", "id,company_name,website,status,source,created_at", 1000,
+                order_by="created_at",
             ),
             "snapshots": _read_rows(
                 db, "company_research_snapshots",
-                "snapshot_id,lead_id,company_domain,researched_at,dossier", 1000
+                "snapshot_id,lead_id,company_domain,researched_at,dossier", 1000,
+                order_by="researched_at",
             ),
             "evidence": _read_rows(
                 db, "intelligence_evidence",
-                "evidence_id,lead_id,source_url,evidence_type,source_domain,captured_at", 1000
+                "evidence_id,lead_id,source_url,evidence_type,source_domain,captured_at", 1000,
+                order_by="captured_at",
             ),
             "recommendations": _read_rows(
                 db, "company_saas_recommendations",
-                "id,lead_id,recommendation,status,created_at", 1000
+                "id,lead_id,recommendation,status,created_at", 1000,
+                order_by="created_at",
             ),
             "jobs": _read_rows(
                 db, "company_research_jobs",
-                "job_id,lead_id,status,created_at", 1000
+                "job_id,lead_id,status,created_at", 1000,
+                order_by="created_at",
             ),
         }
     st.session_state[_CACHE_KEY] = {
         "loaded_at": now,
+        "cache_scope": str(cache_scope),
         "can_view_company_data": can_view_company_data,
         "data": data,
     }
@@ -165,6 +164,7 @@ def render_dashboard_home(
     *,
     can_view_company_data: bool,
     show_research_ops: bool,
+    cache_scope: str,
 ) -> None:
     """Render a read-only, data-backed intelligence overview and module launcher."""
     st.markdown(
@@ -191,7 +191,10 @@ def render_dashboard_home(
         st.caption("Élő Supabase-olvasás · legfeljebb 60 másodperces gyorsítótárral · kizárólag megjelenítési célra")
 
     data = _load_overview(
-        db, can_view_company_data=can_view_company_data, refresh=refresh
+        db,
+        can_view_company_data=can_view_company_data,
+        cache_scope=cache_scope,
+        refresh=refresh
     )
     leads = data["leads"]
     snapshots = data["snapshots"]
