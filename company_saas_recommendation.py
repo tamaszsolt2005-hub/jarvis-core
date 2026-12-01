@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 RECOMMENDATION_VERSION = "1.0"
 MAX_CANDIDATES = 10000
-PROMPT_CANDIDATES = 8
+PROMPT_CANDIDATES = 6
 MAX_EVIDENCE_PER_OPTION = 12
 SCORE_WEIGHTS = {
     "problem_fit": 0.25,
@@ -236,7 +236,7 @@ def build_company_saas_recommendation_prompt(
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
-    for pain in pains[:4]:
+    for pain in pains[:3]:
         if isinstance(pain, dict):
             clean_pains.append({
                 "id": _text(pain.get("id"), 80),
@@ -261,7 +261,7 @@ def build_company_saas_recommendation_prompt(
                 "category": _text(item.get("category"), 80),
                 "source_url": _public_url(item.get("source_url")),
             }
-            for item in facts[:4] if isinstance(item, dict)
+            for item in facts[:3] if isinstance(item, dict)
         ],
         "pain_hypotheses": clean_pains,
         "available_saas_universe": [
