@@ -1,0 +1,106 @@
+from copy import deepcopy
+
+import pytest
+
+from human_decision_benchmark import build_human_decision_benchmark
+
+
+def _event(event_id, decision, score, *, captured="2026-11-01T10:00:00Z", reviewed="2026-11-02T10:00:00Z"):
+    return {
+        "id": event_id,
+        "source": "lead_review",
+        "event_type": decision,
+        "reviewed_at": reviewed,
+        "prediction_snapshot": {"score": score, "captured_at": captured},
+    }
+
+
+def test_human_decision_metrics_confusion_and_calibration():
+    events = [
+        _event("1", "approved", 0.9),
+        _event("2", "approved", 0.8),
+        _event("3", "rejected", 0.2),
+        _event("4", "rejected", 0.1),
+    ]
+    report = build_human_decision_benchmark(events, min_sample_size=4)
+    metrics = report["human_decision"]
+    assert metrics["confusion_matrix"] == {"tp": 2, "fp": 0, "tn": 2, "fn": 0}
+    assert metrics["precision"] == metrics["recall"] == metrics["specificity"] == metrics["f1"] == 1.0
+    assert metrics["brier_score"] == pytest.approx(0.025)
+    assert metrics["eligible_for_interpretation"] is True
+
+
+def test_current_scores_are_never_used_without_explicit_predecision_snapshot():
+    events = [{
+        "id": "review-1", "event_type": "approved",
+        "reviewed_at": "2026-11-02T10:00:00Z", "current_score": 99,
+    }]
+    report = build_human_decision_benchmark(events)
+    assert report["human_decision"]["sample_count"] == 0
+    assert report["excluded"]["missing_prediction_snapshot"] == 1
+
+
+def test_prediction_created_after_decision_is_excluded():
+    report = build_human_decision_benchmark([
+        _event("late", "approved", 0.99, captured="2026-11-03T10:00:00Z")
+    ])
+    assert report["human_decision"]["sample_count"] == 0
+    assert report["excluded"]["prediction_not_predecision"] == 1
+
+
+def test_naive_or_missing_timestamps_are_excluded():
+    report = build_human_decision_benchmark([
+        _event("naive", "approved", 0.9, captured="2026-11-01T10:00:00"),
+        _event("missing", "rejected", 0.1, captured=""),
+    ])
+    assert report["human_decision"]["sample_count"] == 0
+    assert report["excluded"]["prediction_not_predecision"] == 2
+
+
+def test_later_outcomes_skip_no_response_unknown_and_conflicting_rows():
+    outcomes = [
+        {"lead_id": "positive", "learning_label": "positive",
+         "outcome_at": "2026-11-02T10:00:00Z",
+         "prediction_snapshot": {"score": 0.9, "captured_at": "2026-11-01T10:00:00Z"}},
+        {"lead_id": "negative", "learning_label": "negative",
+         "outcome_at": "2026-11-02T10:00:00Z",
+         "prediction_snapshot": {"score": 0.1, "captured_at": "2026-11-01T10:00:00Z"}},
+        {"lead_id": "no-response", "learning_label": "no_response"},
+        {"lead_id": "conflict", "learning_label": "conflict", "conflicting_signals": True},
+        {"lead_id": "unknown", "learning_label": "unknown"},
+    ]
+    report = build_human_decision_benchmark([], outcomes, min_sample_size=2)
+    assert report["later_business_outcome"]["sample_count"] == 2
+    assert report["later_business_outcome"]["eligible_for_interpretation"] is True
+    assert report["excluded"]["no_response"] == 1
+    assert report["excluded"]["conflicting_outcome"] == 1
+    assert report["excluded"]["unknown_outcome"] == 1
+
+
+def test_duplicate_review_event_is_not_double_counted():
+    event = _event("same", "approved", 0.9)
+    report = build_human_decision_benchmark([event, deepcopy(event)])
+    assert report["human_decision"]["sample_count"] == 1
+    assert report["excluded"]["duplicate_event"] == 1
+
+
+def test_small_or_single_class_samples_are_not_eligible_for_interpretation():
+    events = [_event("1", "approved", 0.9), _event("2", "approved", 0.8)]
+    report = build_human_decision_benchmark(events, min_sample_size=2)
+    assert report["human_decision"]["sample_count"] == 2
+    assert report["human_decision"]["eligible_for_interpretation"] is False
+    assert report["human_decision"]["limitations"]
+
+
+def test_report_is_read_only_and_validates_parameters():
+    events = [_event("1", "approved", 0.9)]
+    before = deepcopy(events)
+    report = build_human_decision_benchmark(events)
+    assert events == before
+    assert report["read_only"] is True
+    assert report["automatic_model_training"] is False
+    assert report["automatic_score_updates"] is False
+    with pytest.raises(ValueError, match="min_sample_size"):
+        build_human_decision_benchmark([], min_sample_size=1)
+    with pytest.raises(ValueError, match="threshold"):
+        build_human_decision_benchmark([], threshold=1)
