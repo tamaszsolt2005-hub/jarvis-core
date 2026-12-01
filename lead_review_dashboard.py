@@ -791,7 +791,8 @@ def render_lead_review_page(
                                         "pain_summary": saved.get("company_problem_summary", ""),
                                         "recommended_saas": winner.get("name", ""),
                                         "decision": prior.get("status", "unknown"),
-                                        "observed_outcome": lifecycle_by_lead.get(str(prior.get("lead_id")), "unknown"),
+                                        "observed_outcome": "unknown",
+                                        "company_lifecycle_stage": lifecycle_by_lead.get(str(prior.get("lead_id")), "unknown"),
                                         "price_signal": winner.get("price_signal", "unverified"),
                                         "evidence_strength": "source_backed" if winner.get("evidence") else "unknown",
                                     })
