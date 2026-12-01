@@ -29,9 +29,11 @@ def test_lead_csv_import_stops_before_database_writes_when_pending_audit_fails(t
 
 def test_global_research_automation_stops_when_pending_audit_fails(monkeypatch):
     import global_lead_research_job as job
+    import automation_control
 
     events = []
     monkeypatch.setattr(job, "get_service_supabase", lambda: object())
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(job, "audit_event", lambda _db, **kwargs: events.append(kwargs) or False)
     monkeypatch.setattr(job, "research_global_companies", lambda *_args, **_kwargs: pytest.fail("research must not start"))
     monkeypatch.setattr(job, "report_error", lambda *_args, **_kwargs: None)
@@ -46,6 +48,7 @@ def test_global_research_automation_stops_when_pending_audit_fails(monkeypatch):
 
 def test_inbound_email_does_not_change_lead_when_pending_audit_fails(monkeypatch):
     import email_inbox
+    import automation_control
 
     message = EmailMessage()
     message["Message-ID"] = "<inbound-1@example.test>"
@@ -117,7 +120,7 @@ def test_inbound_email_does_not_change_lead_when_pending_audit_fails(monkeypatch
         def response(self, _name):
             return "UIDVALIDITY", [b"77"]
 
-    monkeypatch.setattr(email_inbox, "env_bool", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(email_inbox, "get_secret", lambda _name, default=None: default)
     monkeypatch.setattr(email_inbox, "required_secret", lambda _name: "test-only")
     monkeypatch.setattr(email_inbox, "get_service_supabase", lambda: DB())
