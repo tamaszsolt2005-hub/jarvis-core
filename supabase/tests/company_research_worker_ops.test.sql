@@ -26,12 +26,12 @@ SET LOCAL ROLE authenticated;
 SET LOCAL search_path = public, extensions;
 SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"admin"}}',true);
 SELECT throws_ok(
-  $SELECT public.company_research_worker_control_state()$,
+  'SELECT public.company_research_worker_control_state()',
   '42501', 'research_control_read_forbidden',
   'worker control read rejects a role claim without an authenticated UID'
 );
 SELECT throws_ok(
-  $SELECT public.company_research_worker_set_paused(true,'Missing UID must be rejected')$,
+  'SELECT public.company_research_worker_set_paused(true,''Missing UID must be rejected'')',
   '42501', 'research_control_write_forbidden',
   'worker control write rejects a role claim without an authenticated UID'
 );
