@@ -42,6 +42,10 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Global lead research skipped: required GitHub Actions secrets are not configured."
           fi
-      - name: Research up to 15 new global companies
+      - name: Read database automation switch
+        id: automation_gate
         if: steps.config.outputs.ready == 'true'
+        run: python automation_control.py global_lead_research
+      - name: Research up to 15 new global companies
+        if: steps.config.outputs.ready == 'true' && steps.automation_gate.outputs.enabled == 'true'
         run: python global_lead_research_job.py
