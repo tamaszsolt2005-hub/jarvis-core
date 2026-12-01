@@ -128,6 +128,13 @@ def render_system_control_page(
             st.success("Az automatizmusok adatbázisban rögzített állapota frissült.")
             st.rerun()
 
+    recent_events = automation_state.get("recent_events")
+    st.markdown("#### Kapcsolómódosítások naplója")
+    if isinstance(recent_events, list) and recent_events:
+        st.dataframe(recent_events, width="stretch", hide_index=True)
+    else:
+        st.caption("Még nincs rögzített automatizmus-kapcsoló módosítás.")
+
     st.markdown("### Kimenő e-mail és automatikus válasz")
     col1, col2 = st.columns(2)
     with col1:
