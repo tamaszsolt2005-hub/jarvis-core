@@ -141,3 +141,19 @@ def test_guardian_detects_duplicate_and_contradictory_evidence():
     codes = {item["code"] for item in report["findings"]}
     assert "duplicate_evidence" in codes
     assert "contradictory_evidence" in codes
+
+
+def test_guardian_detects_snapshot_fingerprint_mismatch_and_orphan_graph_entity():
+    tables = {
+        "leads": [{"id": "lead-1", "company_name": "Example"}],
+        "company_research_snapshots": [{
+            "lead_id": "lead-1", "snapshot_id": "snapshot-1",
+            "researched_at": "2026-11-30T10:00:00Z", "content_sha256": "0" * 64,
+            "dossier": {"facts": [], "decision_maker": {}},
+        }],
+        "intelligence_entities": [{"id": "entity-1", "lead_id": "missing-lead"}],
+    }
+    report = guardian.analyze_data_quality(tables)
+    codes = {item["code"] for item in report["findings"]}
+    assert "snapshot_fingerprint_mismatch" in codes
+    assert "orphan_graph_entity_lead" in codes
