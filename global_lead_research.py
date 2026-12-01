@@ -135,8 +135,14 @@ def _is_retryable_research_error(exc: Exception) -> bool:
         status = int(status)
     except (TypeError, ValueError):
         status = None
-    if status in {408, 425, 429, 500, 502, 503, 504}:
+    # Gemini commonly reports exhausted project/model quotas as HTTP 429
+    # RESOURCE_EXHAUSTED. Replaying the same expensive search immediately does
+    # not restore quota and can multiply consumption, so 429 is deliberately
+    # surfaced to the caller. Only transient transport/server failures retry.
+    if status in {408, 425, 500, 502, 503, 504}:
         return True
+    if status == 429:
+        return False
     if status is not None:
         return False
     message = str(exc).casefold()
