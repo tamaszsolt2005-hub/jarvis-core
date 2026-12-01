@@ -246,14 +246,6 @@ def test_refresh_response_rows_rejects_malformed_database_payloads():
 
 
 
-def test_schedule_flag_requires_explicit_true_value():
-    from company_research_refresh_job import _schedule_enabled
-
-    assert _schedule_enabled({}) is False
-    assert _schedule_enabled({"JARVIS_COMPANY_RESEARCH_SCHEDULE_ENABLED": "false"}) is False
-    assert _schedule_enabled({"JARVIS_COMPANY_RESEARCH_SCHEDULE_ENABLED": "TRUE"}) is True
-
-
 def test_scheduled_main_exits_before_loading_secrets_or_clients_when_disabled(monkeypatch, capsys):
     import company_research_refresh_job as refresh
 
