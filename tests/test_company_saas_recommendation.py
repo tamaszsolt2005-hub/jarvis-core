@@ -142,7 +142,7 @@ def test_recommendation_validates_and_computes_provisional_winner():
 def test_wtp_is_never_claimed_from_public_research_or_similar_companies():
     result = validate_company_saas_recommendation(
         _recommendation(willingness_to_pay=95, price_signal="paid"),
-        company_pains=[],
+        company_pains=[{"id": "pain-1", "evidence": []}],
     )
     assert result["alternatives"][0]["scores"]["willingness_to_pay"] is None
     assert result["winner_id"] == "vendor-1"
