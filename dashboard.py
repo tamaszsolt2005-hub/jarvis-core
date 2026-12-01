@@ -528,7 +528,7 @@ def _build_crm_task_bridge_rows(
 
 def render_tasks_page(db: Any) -> None:
     """Render a read-only task workspace; all mutations remain in chat approval flow."""
-    render_workspace_eyebrow("DAILY OPERATIONS / TASK MANAGEMENT")
+    render_workspace_eyebrow("DAILY OPERATIONS / TASK MANAGEMENT", st)
     st.title("Feladatközpont")
     st.caption(
         "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás "
@@ -815,7 +815,7 @@ def _safe_research_source_url(value: Any) -> str | None:
 
 def render_opportunity_center_page(db: Any) -> None:
     """Evidence-linked opportunity browser with explicit, RBAC-protected approval."""
-    render_workspace_eyebrow("COMPANY INTELLIGENCE / MARKET OPPORTUNITIES")
+    render_workspace_eyebrow("COMPANY INTELLIGENCE / MARKET OPPORTUNITIES", st)
     st.title("Opportunity Center")
     st.caption(
         "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. "
@@ -1595,7 +1595,7 @@ def render_opportunity_center_page(db: Any) -> None:
 
 def render_settings_page() -> None:
     """Render safe, read-only runtime settings and explicitly triggered diagnostics."""
-    render_workspace_eyebrow("SYSTEM / CONFIGURATION & ACCESS")
+    render_workspace_eyebrow("SYSTEM / CONFIGURATION & ACCESS", st)
     st.title("Beállítások")
     st.caption(
         "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, "
@@ -1995,7 +1995,7 @@ def render_company_research_page(db: Any) -> None:
 
 def render_audit_admin_page() -> None:
     """Render the audit viewer only after a separately verified Supabase admin login."""
-    render_workspace_eyebrow("GOVERNANCE / AUDIT & COMPLIANCE")
+    render_workspace_eyebrow("GOVERNANCE / AUDIT & COMPLIANCE", st)
     st.title("Központi auditnapló")
     st.caption(
         "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó "
