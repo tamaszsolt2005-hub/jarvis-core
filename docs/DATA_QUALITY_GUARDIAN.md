@@ -19,14 +19,14 @@ A Guardian nem minősít üzleti állítást igaznak vagy hamisnak. A forrásbó
 
 - Python API: `run_data_quality_guardian(db)` — legfeljebb 5000 sort olvas táblánként, kifejezetten kiválasztott oszlopokkal.
 - Tiszta elemző: `analyze_data_quality(tables, table_status, now=...)` — adatbázis- és hálózatfüggetlen, determinisztikus tesztelésre.
-- Dashboard: **Adatminőség-figyelő** oldal, induláskor vizsgálatot futtat, kézzel újrafuttatható, megmutatja a jelzéseket és a táblánkénti lefedettséget.
+- Dashboard: **Adatminőség-figyelő** oldal, belépéskor vizsgálatot futtat, nyitott oldal mellett 15 percenként automatikusan frissít, kézzel is újrafuttatható, megmutatja a jelzéseket és a táblánkénti lefedettséget.
 - A hiányzó tábla/oszlop külön schema/coverage jelzés; az adott ellenőrzés kimarad, nem számít tiszta eredménynek.
 - A sorlimit elérésekor a riport nem teljes körűként jelzi a vizsgálatot.
 - A scored mezők külön opcionális oszloplekérdezésből érkeznek, így egy még nem telepített scoring migráció nem teszi olvashatatlanná a core SaaS rekordokat.
 
 ## Ütemezés és élesítés
 
-Ez az első kódszintű verzió dashboard-belépéskor és kézi frissítésre fut. A futtató API későbbi, külön jóváhagyott worker/ütemező számára is használható, de háttérütemező nincs elindítva és nincs aktiválva. Ez nem folyamatos háttérfigyelés, ha a dashboard nincs megnyitva.
+Ez az első kódszintű verzió dashboard-belépéskor, kézi frissítésre és a megnyitott Guardian oldalon 15 percenként fut. A futtató API későbbi, külön jóváhagyott worker/ütemező számára is használható, de tartós háttérütemező nincs elindítva és nincs aktiválva. Ha a dashboard nincs megnyitva, a 15 perces ellenőrzés sem fut.
 
 A PR/CI ellenőrzi a szabályokat izolált tesztadatokon. Ez nem bizonyít production adatminőséget. Production adatbázisba nem kerül új tábla, trigger, index, RPC vagy migráció; nincs éles adatjavítás vagy deploy.
 
