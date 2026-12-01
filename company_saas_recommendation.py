@@ -42,6 +42,8 @@ def _public_url(value: Any) -> str | None:
             return None
         if parsed.username or parsed.password or host == "localhost" or host.endswith((".local", ".internal")):
             return None
+        if host in {"google.com", "www.google.com"} and parsed.path.startswith("/search"):
+            return None
         try:
             address = ipaddress.ip_address(host)
         except ValueError:
