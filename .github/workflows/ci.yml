@@ -847,6 +847,9 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205134_index_company_research_jobs_lead_id.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205410_make_backend_only_rls_denials_explicit.sql
+          # RLS optimization rebuilds command-specific policies, including lead INSERT/DELETE.
+          # Reapply the final lead lockdown after all policy-rebuilding migrations.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 <<'SQL'
           DO $complete_migration_replay$
           DECLARE
