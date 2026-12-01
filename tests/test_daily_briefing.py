@@ -478,3 +478,32 @@ def test_daily_briefing_includes_opportunity_evidence_chain_and_gaps_read_only()
     assert "HIÁNYZÓ INFORMÁCIÓ" in report
     assert "Fizetési hajlandóság" in report
     assert "nem módosít opportunity-t vagy pontszámot" in report
+
+
+def test_daily_briefing_integrates_human_decision_benchmark_without_score_snapshot_leakage():
+    db = FakeDB()
+    db.rows["lead_review_events"] = [
+        {"id": "review-1", "lead_id": db.rows["leads"][0]["id"],
+         "event_type": "approved", "created_at": "2026-11-20T10:00:00Z",
+         "note": "Megfelelő üzleti illeszkedés"}
+    ]
+    db.rows["market_pattern_review_events"] = [
+        {"id": "pattern-review-1", "market_pattern_id": "pattern-1",
+         "decision": "validated", "reviewed_at": "2026-11-21T10:00:00Z",
+         "note": "Két vállalatból származó bizonyíték"}
+    ]
+    db.rows["saas_opportunity_review_events"] = [
+        {"id": "opportunity-review-1", "opportunity_id": "opportunity-1",
+         "decision": "rejected", "reviewed_at": "2026-11-22T10:00:00Z",
+         "note": "Nem igazolt fizetési hajlandóság"}
+    ]
+    report = build_daily_briefing(db, today=date(2026, 11, 23))
+    assert "## Human Decision Benchmark – emberi döntések és későbbi eredmények" in report
+    assert "Rögzített emberi review esemény: 3" in report
+    assert "előzetes, időbélyegzett modellpillanatképpel értékelhető: 0" in report
+    assert "nincs összevethető, döntés előtti modellpontszám-pillanatkép" in report
+    assert "nem tanít modellt" in report
+    # The previously implemented intelligence reports remain in the same briefing.
+    assert "## CRM outcome visszacsatolás" in report
+    assert "## Evidence Quality & Confidence Calibration" in report
+    assert "## Opportunity Evidence Audit – teljes bizonyítéklánc" in report
