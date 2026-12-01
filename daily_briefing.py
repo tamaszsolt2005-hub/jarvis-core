@@ -11,6 +11,7 @@ from lead_workflow import build_lead_workflow_recommendations
 from crm_outcome_learning import build_crm_outcome_learning_report
 from evidence_quality_calibration import build_evidence_quality_report
 from opportunity_evidence_audit import build_opportunity_evidence_audits
+from human_decision_benchmark import build_human_decision_benchmark
 from jarvis_errors import report_error
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
@@ -122,6 +123,33 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         # not silently present missing CRM history as zero outcomes.
         outcome_learning_available = False
         report_error(exc, module="daily_briefing", operation="crm_outcome_learning")
+
+    human_benchmark_available = True
+    human_benchmark_report: dict[str, Any] = {}
+    try:
+        review_events = []
+        review_sources = (
+            ("lead_review_events", "lead_review", "created_at"),
+            ("market_pattern_review_events", "market_pattern_review", "reviewed_at"),
+            ("saas_opportunity_review_events", "opportunity_review", "reviewed_at"),
+        )
+        for table_name, source_name, timestamp_field in review_sources:
+            rows = db.table(table_name).select("*").order(timestamp_field, desc=True).limit(3000).execute().data or []
+            for event in rows:
+                review_events.append({
+                    **event,
+                    "source": source_name,
+                    "entity_id": event.get("id"),
+                    "reviewed_at": event.get(timestamp_field),
+                })
+        human_benchmark_report = build_human_decision_benchmark(
+            review_events,
+            outcome_learning_report.get("leads", []) if outcome_learning_available else [],
+            min_sample_size=10,
+        )
+    except Exception as exc:
+        human_benchmark_available = False
+        report_error(exc, module="daily_briefing", operation="human_decision_benchmark")
 
     evidence_quality_available = True
     evidence_quality_report: dict[str, Any] = {}
@@ -292,6 +320,45 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         else:
             lines.append("- Még nincs legalább 3 pozitív/negatív döntési esetet tartalmazó összehasonlítható csoport; a rendszer nem tanul kis mintából.")
         lines.append("- Az elemzés read-only; nem írja át a leadpontszámokat és nem indít kapcsolatfelvételt.")
+
+    lines += ["", "## Human Decision Benchmark – emberi döntések és későbbi eredmények"]
+    if not human_benchmark_available:
+        lines.append("- A benchmark review-adatok most nem olvashatók; a hiányzó adatot nem tekintjük nulla döntésnek.")
+    else:
+        hb = human_benchmark_report
+        decision_metrics = hb["human_decision"]
+        outcome_metrics = hb["later_business_outcome"]
+        lines += [
+            f"- Rögzített emberi review esemény: {hb['review_event_count']}; "
+            f"előzetes, időbélyegzett modellpillanatképpel értékelhető: {hb['scorable_review_count']}.",
+            f"- Későbbi CRM kimeneti jelöltek: {hb['outcome_candidate_count']}; "
+            f"előzetes modellpillanatképpel értékelhető: {hb['scorable_outcome_count']}.",
+        ]
+        if decision_metrics["sample_count"]:
+            lines.append(
+                f"- Emberi döntés benchmark: n={decision_metrics['sample_count']}; "
+                f"precision={decision_metrics['precision']}; recall={decision_metrics['recall']}; "
+                f"F1={decision_metrics['f1']}; Brier={decision_metrics['brier_score']}."
+            )
+        else:
+            lines.append("- Emberi döntésekhez még nincs összevethető, döntés előtti modellpontszám-pillanatkép.")
+        if outcome_metrics["sample_count"]:
+            lines.append(
+                f"- Későbbi üzleti eredmény benchmark: n={outcome_metrics['sample_count']}; "
+                f"precision={outcome_metrics['precision']}; recall={outcome_metrics['recall']}; "
+                f"F1={outcome_metrics['f1']}; Brier={outcome_metrics['brier_score']}."
+            )
+        else:
+            lines.append("- A CRM outcome-okhoz még nincs megőrzött, az eredmény előtti modellpontszám-pillanatkép.")
+        if not decision_metrics["eligible_for_interpretation"] or not outcome_metrics["eligible_for_interpretation"]:
+            lines.append("- A minimum 10 minta és mindkét osztály feltétele nem teljesül; nincs megbízható teljesítményállítás.")
+        lines.append(
+            f"- Kizárások: hiányzó score-pillanatkép={hb['excluded']['missing_prediction_snapshot']}; "
+            f"nem döntés előtti időbélyeg={hb['excluded']['prediction_not_predecision']}; "
+            f"ellentmondó outcome={hb['excluded']['conflicting_outcome']}; "
+            f"válasz nélkül={hb['excluded']['no_response']}."
+        )
+        lines.append("- Csak offline, read-only értékelés; nem tanít modellt, nem módosít pontszámot és nem automatizál emberi döntést.")
 
     lines += ["", "## Evidence Quality & Confidence Calibration"]
     if not evidence_quality_available:
