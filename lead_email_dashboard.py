@@ -178,6 +178,7 @@ def _saas_offer_context(accepted: dict[str, Any]) -> str:
     """Format the exact human-accepted SaaS option and its evidence for an email draft."""
     winner = accepted.get("winner") if isinstance(accepted.get("winner"), dict) else {}
     review = accepted.get("review") if isinstance(accepted.get("review"), dict) else {}
+    recommendation = accepted.get("recommendation") if isinstance(accepted.get("recommendation"), dict) else {}
     evidence = [
         str(item.get("source_url"))
         for item in winner.get("evidence", [])
@@ -185,6 +186,7 @@ def _saas_offer_context(accepted: dict[str, Any]) -> str:
     ][:8]
     signal = str(review.get("pricing_signal") or "unverified")
     lines = [
+        f"Bizonyítékokkal alátámasztott cégprobléma: {str(recommendation.get('company_problem_summary') or '')[:1000]}",
         f"Elfogadott SaaS-megoldás: {str(winner.get('name') or '')[:240]}",
         f"Szolgáltató: {str(winner.get('provider') or 'nincs igazolva')[:160]}",
         f"Termékoldal: {str(winner.get('website') or 'nincs igazolva')[:500]}",
