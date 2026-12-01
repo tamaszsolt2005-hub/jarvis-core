@@ -847,9 +847,15 @@ def render_lead_review_page(
                                 saas_universe=universe,
                             )
                             try:
-                                jarvis_memory_rows = _load_rows(
-                                    db, "jarvis_memory", "category,content,source", 3,
+                                memory_response = (
+                                    db.table("jarvis_memory")
+                                    .select("category,content,source")
+                                    .eq("active", True)
+                                    .order("created_at", desc=True)
+                                    .limit(3)
+                                    .execute()
                                 )
+                                jarvis_memory_rows = getattr(memory_response, "data", None) or []
                                 jarvis_business_memory = [
                                     item for item in jarvis_memory_rows if item.get("content")
                                 ]
