@@ -137,21 +137,23 @@ def _is_retryable_research_error(exc: Exception) -> bool:
     except (TypeError, ValueError):
         status = None
     # A hard project/model quota exhaustion is not fixed by replaying the
-    # same request; retrying it only multiplies consumption. Capacity/rate
-    # limiting 429s without a hard-quota message remain transient and retryable.
+    # same request; retrying it only multiplies consumption. Inspect the text
+    # even when an SDK exception does not expose its HTTP status separately.
+    message = str(exc).casefold()
+    hard_quota_markers = (
+        "exceeded your current quota", "quota exceeded",
+        "generate_content_free_tier_requests", "limit: 0",
+        "check your plan and billing details",
+    )
+    if any(marker in message for marker in hard_quota_markers):
+        return False
+    # Capacity/rate limiting 429s without a hard-quota message remain transient.
     if status == 429:
-        message = str(exc).casefold()
-        hard_quota_markers = (
-            "exceeded your current quota", "quota exceeded",
-            "generate_content_free_tier_requests", "limit: 0",
-            "check your plan and billing details",
-        )
-        return not any(marker in message for marker in hard_quota_markers)
+        return True
     if status in {408, 425, 500, 502, 503, 504}:
         return True
     if status is not None:
         return False
-    message = str(exc).casefold()
     return any(token in message for token in (
         "timeout", "timed out", "temporarily unavailable",
         "connection reset", "connection aborted", "rate limit",
