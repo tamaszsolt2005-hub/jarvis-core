@@ -743,20 +743,29 @@ def render_lead_review_page(
                                 db, "market_problem_patterns",
                                 "id,title,description,status,confidence", 1000,
                             )
-                            pain_rows = _load_rows(
-                                db, "business_pain_hypotheses",
-                                "id,lead_id,statement,category,confidence,status,evidence,created_at", 5000,
+                            pain_response = (
+                                db.table("business_pain_hypotheses")
+                                .select("id,lead_id,statement,category,confidence,status,evidence,created_at")
+                                .eq("lead_id", lead_id)
+                                .order("created_at", desc=True)
+                                .limit(100)
+                                .execute()
                             )
-                            company_pains = [item for item in pain_rows if str(item.get("lead_id")) == lead_id]
+                            pain_rows = getattr(pain_response, "data", None) or []
+                            company_pains = [item for item in pain_rows if isinstance(item, dict)]
                             universe = collect_saas_universe(
                                 saas_opportunities=saas_rows, market_patterns=pattern_rows, limit=10000,
                             )
                             prior_cases = []
                             try:
-                                prior_rows = _load_rows(
-                                    db, "company_saas_recommendations",
-                                    "id,lead_id,recommendation,status,created_at", 1000,
+                                prior_response = (
+                                    db.table("company_saas_recommendations")
+                                    .select("id,lead_id,recommendation,status,created_at")
+                                    .order("created_at", desc=True)
+                                    .limit(1000)
+                                    .execute()
                                 )
+                                prior_rows = getattr(prior_response, "data", None) or []
                                 lifecycle_rows = _load_rows(
                                     db, "lead_customer_lifecycle", "lead_id,stage,updated_at", 2000,
                                 )
