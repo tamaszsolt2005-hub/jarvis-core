@@ -4,7 +4,7 @@ BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.company_saas_recommendations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  lead_id uuid NOT NULL REFERENCES public.leads(id) ON DELETE CASCADE,
+  lead_id uuid NOT NULL REFERENCES public.leads(id) ON DELETE RESTRICT,
   recommendation_version text NOT NULL CHECK (recommendation_version = '1.0'),
   input_fingerprint text NOT NULL CHECK (input_fingerprint ~ '^[a-f0-9]{64}$'),
   recommendation jsonb NOT NULL CHECK (jsonb_typeof(recommendation) = 'object'),
