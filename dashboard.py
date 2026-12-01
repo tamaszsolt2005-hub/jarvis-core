@@ -3313,8 +3313,6 @@ if st.session_state.get("jarvis_page") == "opportunities":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "audit":
-    # The audit viewer must not inherit the shared dashboard database client.
-    st.session_state.pop("_jarvis_db", None)
     st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
     render_audit_admin_page()
     st.stop()
