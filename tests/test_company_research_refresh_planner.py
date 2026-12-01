@@ -53,6 +53,36 @@ def test_planner_excludes_fresh_dossiers():
     assert rows == []
 
 
+def test_planner_queues_fresh_initial_discovery_snapshot_for_deep_research():
+    item = lead()
+    initial_snapshot = {
+        "researched_at": (NOW - timedelta(minutes=2)).isoformat(),
+        "facts": [{"fact": "Publicly grounded starter fact"}],
+        "decision_maker": {},
+    }
+    rows = plan_company_research_refresh_candidates(
+        [item], {item["id"]: initial_snapshot}, now=NOW
+    )
+    assert len(rows) == 1
+    assert rows[0]["reason"] == "deep_research_required"
+
+
+@pytest.mark.parametrize("status", ["assessed", "insufficient_evidence"])
+def test_planner_does_not_repeat_completed_deep_research_for_fresh_snapshot(status):
+    item = lead()
+    completed_snapshot = {
+        "researched_at": (NOW - timedelta(days=2)).isoformat(),
+        "lead_fit_assessment": {
+            "assessment_version": "1.0",
+            "status": status,
+        },
+    }
+    rows = plan_company_research_refresh_candidates(
+        [item], {item["id"]: completed_snapshot}, now=NOW
+    )
+    assert rows == []
+
+
 @pytest.mark.parametrize("item", [
     lead("rejected"),
     lead("not_interested"),
