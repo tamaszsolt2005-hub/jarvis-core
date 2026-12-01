@@ -258,7 +258,9 @@ def test_daily_briefing_main_writes_report_and_appends_monitor(monkeypatch, tmp_
     import proactive_monitor
     import daily_briefing
 
+    import automation_control
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, key: key in {"daily_briefing", "proactive_monitor"})
     monkeypatch.setattr(jarvis_common, "get_service_supabase", lambda: FakeDB())
     monkeypatch.setattr(daily_briefing, "build_daily_briefing", lambda _db: "# Daily report")
     monkeypatch.setattr(proactive_monitor, "run_proactive_monitor", lambda _db: "## Monitor\n- No changes")
