@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from intelligent_lead_scoring import rank_researched_leads
 from lead_workflow import build_lead_workflow_recommendations
 from crm_outcome_learning import build_crm_outcome_learning_report
+from evidence_quality_calibration import build_evidence_quality_report
 from jarvis_errors import report_error
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
@@ -120,6 +121,20 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         # not silently present missing CRM history as zero outcomes.
         outcome_learning_available = False
         report_error(exc, module="daily_briefing", operation="crm_outcome_learning")
+
+    evidence_quality_available = True
+    evidence_quality_report: dict[str, Any] = {}
+    try:
+        evidence_rows = db.table("intelligence_evidence").select(
+            "evidence_id,source_url,source_kind,entity_type,entity_id,lead_id,snapshot_id,excerpt,evidence_type,observed_at,captured_at"
+        ).order("created_at", desc=True).limit(5000).execute().data or []
+        evidence_quality_report = build_evidence_quality_report(
+            evidence_rows, outcome_learning_report if outcome_learning_available else None,
+            min_decision_samples=3,
+        )
+    except Exception as exc:
+        evidence_quality_available = False
+        report_error(exc, module="daily_briefing", operation="evidence_quality_calibration")
 
     research_leads = []
     for row in leads:
@@ -246,6 +261,40 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         else:
             lines.append("- Még nincs legalább 3 pozitív/negatív döntési esetet tartalmazó összehasonlítható csoport; a rendszer nem tanul kis mintából.")
         lines.append("- Az elemzés read-only; nem írja át a leadpontszámokat és nem indít kapcsolatfelvételt.")
+
+    lines += ["", "## Evidence Quality & Confidence Calibration"]
+    if not evidence_quality_available:
+        lines.append("- A bizonyítékminőségi adatok most nem olvashatók; a hiányzó adatot nem tekintjük nulla bizonyítéknak.")
+    else:
+        eq = evidence_quality_report
+        if not eq.get("evidence_count"):
+            lines.append("- Még nincs indexelt, strukturált forrásbizonyíték a minőség és frissesség értékeléséhez.")
+        else:
+            avg = eq.get("average_metadata_quality_score")
+            lines += [
+                f"- Vizsgált forrásbizonyítékok: {eq['evidence_count']}; forrástartományok: {eq['domain_count']}.",
+                f"- Átlagos metaadat-minőség: {avg}/100 (frissesség, eredet/proveniencia és kivonat teljessége; nem igazságérték).",
+                f"- Dátum nélküli vagy nem értékelhető korú bizonyíték: {eq['undated_count']}.",
+            ]
+            eligible_sources = [item for item in eq["source_outcomes"] if item["eligible_for_outcome_analysis"]]
+            if eligible_sources:
+                for item in sorted(eligible_sources, key=lambda row: row["positive_rate"] or 0, reverse=True)[:5]:
+                    lines.append(
+                        f"- Megfigyelt CRM-kimenet – {item['domain']}: {item['decision_sample_count']} döntés, "
+                        f"{item['positive_rate']:.0%} pozitív; ez kapcsolt lead-eredmény, nem forrásigazság."
+                    )
+            else:
+                lines.append("- Nincs olyan forrástartomány, amelyhez legalább 3 pozitív/negatív CRM-döntés kapcsolható.")
+        eligible_buckets = [item for item in eq.get("confidence_calibration", []) if item["eligible_for_calibration"]]
+        if eligible_buckets:
+            for item in eligible_buckets:
+                lines.append(
+                    f"- Confidence={item['confidence_bucket']}: {item['decision_sample_count']} döntés, "
+                    f"megfigyelt pozitív arány {item['observed_positive_rate']:.0%}."
+                )
+        else:
+            lines.append("- A high/medium/low bizonyossági kategóriák kalibrálásához még nincs elegendő pozitív/negatív CRM-minta.")
+        lines.append("- Csak read-only elemzés; nem módosít forrásreputációt, confidence-ot vagy leadpontszámot.")
 
     lines += ["", "## Kiemelt nyitott feladatok"]
     lines += [f"- {x.get('title') or 'Névtelen feladat'} (prioritás: {x.get('priority')})" for x in priority_tasks[:10]]
