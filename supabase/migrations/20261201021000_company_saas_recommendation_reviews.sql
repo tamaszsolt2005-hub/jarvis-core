@@ -94,10 +94,12 @@ BEGIN
   END IF;
   SELECT lead_id INTO v_lead_id
   FROM public.company_saas_recommendations
-  WHERE id = p_recommendation_id;
+  WHERE id = p_recommendation_id
+    AND status = 'provisional'
+    AND nullif(recommendation->>'winner_id','') IS NOT NULL;
   IF v_lead_id IS NULL THEN
     RAISE EXCEPTION USING ERRCODE = '23503',
-      MESSAGE = 'company_saas_recommendation_not_found';
+      MESSAGE = 'company_saas_recommendation_with_provisional_winner_not_found';
   END IF;
   IF p_decision NOT IN ('accepted','rejected','needs_research','alternative')
     OR p_pricing_signal NOT IN ('unverified','verbal_interest','budget_confirmed','price_accepted','paid_pilot','paid_customer','price_rejected') THEN
