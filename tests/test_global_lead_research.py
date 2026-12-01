@@ -476,6 +476,7 @@ def test_global_research_uses_default_market_when_market_is_omitted(monkeypatch)
 
     result = research.research_global_companies(FakeDB(), "test", FakeClient(response))
     assert result["market_country"] == "Hungary"
+    assert captured["max_output_tokens"] == research.MAX_RESEARCH_OUTPUT_TOKENS
 
 
 def test_global_research_marks_insert_without_database_confirmation_unknown(monkeypatch):
