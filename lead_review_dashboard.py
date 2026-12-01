@@ -931,9 +931,26 @@ def render_lead_review_page(
                             ):
                                 st.write(option.get("why_fit") or "")
                                 st.caption(f"Mi szól ellene: {option.get('why_not') or 'Nincs megadva'}")
-                                st.caption(f"Fizetési hajlandóság: nem igazolt · modellbecslés bizonyossága: {option.get('confidence')}")
+                                price_signal = str(option.get("price_signal") or "unverified")
+                                st.caption(
+                                    f"Ügyféloldali fizetési jel: {price_signal} · "
+                                    f"modellbecslés bizonyossága: {option.get('confidence')}"
+                                )
+                                if option.get("validated_price_amount") is not None:
+                                    st.caption(
+                                        f"Rögzített árjel: {option.get('validated_price_amount')} "
+                                        f"{option.get('validated_price_currency') or ''} / "
+                                        f"{option.get('validated_price_period') or 'időszak nélkül'}"
+                                    )
+                                if option.get("pricing_evidence_summary"):
+                                    st.write(f"Fizetési bizonyíték: {option['pricing_evidence_summary']}")
                                 if option.get("public_pricing_context"):
                                     st.caption(f"Nyilvános árazási információ: {option['public_pricing_context']}")
+                                if option.get("similar_company_precedents"):
+                                    st.caption(
+                                        f"Hasonló korábbi JARVIS-esetek: {len(option['similar_company_precedents'])} "
+                                        "(előzmény, nem vásárlási bizonyíték)"
+                                    )
                                 if option.get("expected_roi"):
                                     st.write(f"Várható üzleti érték: {option['expected_roi']}")
                                 if option.get("features"):
