@@ -108,6 +108,10 @@ def render_system_control_page(
             type="primary",
             use_container_width=True,
         )
+    st.caption(
+        "A mentés nem indít azonnali futást. A módosítás a következő ütemezett "
+        "vagy kézzel indított GitHub Actions-futásnál lép érvénybe."
+    )
     if save_controls:
         changed = {
             key: enabled
