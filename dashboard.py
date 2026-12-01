@@ -3384,10 +3384,10 @@ def render_topbar_clock() -> None:
     current_time = datetime.now(ZoneInfo("Europe/Budapest")).strftime("%H:%M")
     st.markdown(
         '<div class="jarvis-topbar">'
-        '<span class="jarvis-live"><span class="jarvis-live-dot"></span>Aktív</span>'
+        '<span class="jarvis-live">JARVIS</span>'
         '<span class="jarvis-top-divider"></span>'
         f'<span class="jarvis-clock">◷ &nbsp; {current_time}</span>'
-        '<span class="jarvis-profile">T</span>'
+        '<span class="jarvis-profile">✦</span>'
         '</div>',
         unsafe_allow_html=True,
     )
