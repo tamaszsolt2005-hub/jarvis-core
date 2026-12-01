@@ -108,6 +108,7 @@ def _recommendation(**overrides):
         }],
         "counter_evidence": [],
         "similar_company_precedents": ["case-1"],
+        "pain_hypothesis_ids": ["pain-1"],
         "confidence": 0.7,
         "unknowns": ["Actual buyer budget"],
     }
@@ -172,3 +173,41 @@ def test_invalid_urls_are_dropped_from_model_evidence():
         company_pains=[],
     )
     assert result["winner_id"] is None
+
+
+
+def test_model_cannot_use_unverified_vendor_url_as_evidence():
+    result = validate_company_saas_recommendation(
+        _recommendation(),
+        company_pains=[{"id": "pain-1", "evidence": []}],
+        allowed_precedent_ids={"case-1"},
+        grounded_source_urls={"https://trusted-vendor.example/features"},
+    )
+    assert result["alternatives"][0]["evidence"] == []
+    assert result["winner_id"] is None
+
+
+def test_winner_requires_link_to_existing_company_pain_hypothesis():
+    result = validate_company_saas_recommendation(
+        _recommendation(pain_hypothesis_ids=["invented-pain"]),
+        company_pains=[{"id": "pain-1", "evidence": []}],
+    )
+    assert result["alternatives"][0]["pain_hypothesis_ids"] == []
+    assert result["winner_id"] is None
+
+
+def test_full_catalogue_shortlisting_is_stable_and_uses_company_problem_similarity():
+    from company_saas_recommendation import rank_saas_universe_for_company
+
+    catalogue = [
+        {"candidate_id": "unrelated", "name": "Payroll SaaS", "summary": "Payroll and salary management"},
+        {"candidate_id": "matching", "name": "Inventory reconciliation", "summary": "Automates manual inventory reconciliation"},
+    ]
+    ranked = rank_saas_universe_for_company(
+        current_company={"industry": "manufacturing"},
+        current_pains=[{"statement": "manual inventory reconciliation"}],
+        saas_universe=catalogue,
+        limit=2,
+    )
+    assert ranked[0]["candidate_id"] == "matching"
+    assert {item["candidate_id"] for item in ranked} == {"matching", "unrelated"}
