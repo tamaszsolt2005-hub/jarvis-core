@@ -108,7 +108,7 @@ Következmény: a kód és az izolált tesztek igazolhatók, de a teljes lead→
 A cél JARVIS meglévő rendszereinek okosítása, nem újabb menük és CRUD-oldalak hozzáadása.
 
 ### P1 – Evidence Quality & Confidence Calibration
-Mérje a forrás elsődlegességét, hitelességét, frissességét, függetlenségét, konkrétságát és az állítással való egyezését. A becsült confidence-t későbbi emberi validációval és CRM outcome-okkal kalibrálja. Első lépés read-only scorecard; automatikus pontszám-módosítás nélkül.
+**Első read-only implementáció elkészült a PR #48 branch-en.** A napi briefing külön szakaszában metaadat-minőséget (frissesség, proveniencia teljessége, excerpt teljessége), forrásdiverzitást és CRM-outcome-hoz kapcsolt confidence-bucket kalibrációt mutat. Legalább 3 pozitív/negatív döntési eset szükséges. A metadata score nem igazságérték; a domainhez kapcsolt CRM outcome nem a forrás igazságának bizonyítéka. Nincs automatikus confidence-, reputation- vagy lead-score módosítás. Részletek: [Evidence Quality & Confidence Calibration](EVIDENCE_QUALITY_CONFIDENCE_CALIBRATION.md).
 
 ### P1 – Research Value / Next Best Research
 A következő kutatási feladatot várható információérték, üzleti relevancia, bizonyítékhiány, adatfrissesség, korábbi találati minőség és becsült költség alapján rangsorolja. Indoklás és emberi felülbírálat kötelező; ne indítson workert vagy schedulert automatikusan.
