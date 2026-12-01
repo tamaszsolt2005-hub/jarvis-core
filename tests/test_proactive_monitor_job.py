@@ -4,8 +4,11 @@ from proactive_monitor_job import main
 def test_job_runs_monitor_and_prints_report(monkeypatch, capsys):
     import proactive_monitor_job
 
+    import automation_control
+
     fake_db = object()
     calls = []
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(proactive_monitor_job, "get_service_supabase", lambda: fake_db)
     monkeypatch.setattr(
         proactive_monitor_job, "run_proactive_monitor",
@@ -22,6 +25,9 @@ def test_job_propagates_monitor_failure(monkeypatch):
     import pytest
     import proactive_monitor_job
 
+    import automation_control
+
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: True)
     monkeypatch.setattr(proactive_monitor_job, "get_service_supabase", lambda: object())
     monkeypatch.setattr(
         proactive_monitor_job, "run_proactive_monitor",
