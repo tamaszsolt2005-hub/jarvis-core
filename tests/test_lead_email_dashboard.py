@@ -135,3 +135,31 @@ def test_email_offer_context_uses_exact_accepted_saas_and_only_validated_price()
     context = _saas_offer_context(accepted)
     assert "100 EUR / monthly" in context
     assert "buyer accepted" in context
+
+
+
+def test_newer_unreviewed_recommendation_blocks_older_accepted_email_offer():
+    recommendations = [
+        {
+            "id": "rec-new", "lead_id": "lead-1", "status": "provisional",
+            "created_at": "2026-12-02T10:00:00Z",
+            "recommendation": {
+                "winner_id": "vendor-new",
+                "alternatives": [{"id": "vendor-new", "name": "New SaaS"}],
+            },
+        },
+        {
+            "id": "rec-old", "lead_id": "lead-1", "status": "provisional",
+            "created_at": "2026-12-01T10:00:00Z",
+            "recommendation": {
+                "winner_id": "vendor-old",
+                "alternatives": [{"id": "vendor-old", "name": "Old SaaS"}],
+            },
+        },
+    ]
+    reviews = [{
+        "recommendation_id": "rec-old",
+        "decision": "accepted",
+        "created_at": "2026-12-01T11:00:00Z",
+    }]
+    assert _accepted_saas_recommendation_for_lead("lead-1", recommendations, reviews) is None
