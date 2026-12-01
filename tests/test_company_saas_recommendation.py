@@ -312,3 +312,24 @@ def test_vendor_evidence_excerpt_must_be_supported_by_grounding_snippet():
         grounded_source_snippets={"https://vendor.example/features": "The platform supports inventory reconciliation workflows."},
     )
     assert match["winner_id"] == "vendor-1"
+
+
+
+def test_later_unverified_review_does_not_erase_a_real_paid_signal():
+    signals = extract_company_saas_validation_signals(
+        recommendations=[{
+            "id": "rec-1",
+            "recommendation": {
+                "winner_id": "vendor-1",
+                "alternatives": [{"id": "vendor-1", "name": "Inventory SaaS"}],
+            },
+        }],
+        reviews=[
+            {"recommendation_id": "rec-1", "pricing_signal": "paid_pilot",
+             "evidence_summary": "Paid pilot confirmed.", "created_at": "2026-12-01T10:00:00Z"},
+            {"recommendation_id": "rec-1", "pricing_signal": "unverified",
+             "created_at": "2026-12-01T11:00:00Z"},
+        ],
+    )
+    assert len(signals) == 1
+    assert signals[0]["pricing_signal"] == "paid_pilot"
