@@ -113,38 +113,36 @@ Következmény: a kód és az izolált tesztek igazolhatók, de a teljes lead→
 
 ## 7. Javasolt fejlesztési prioritások a központi termékcél szerint
 
-A korábbi, CRM outcome learninget első helyre tevő sorrend nem a JARVIS elsődleges termékcélját tükrözi. Az új sorrend: (1) vállalati kutatás és dokumentum-/forráslefedettség, (2) strukturált dossier és állításszintű bizonyíték, (3) vállalati problémák és igények feltárása, (4) több SaaS-alternatíva összehasonlítása és optimális ajánlás, (5) többvállalatos pattern intelligence és adatminőség, (6) CRM/outcome feedback a korábbi ajánlások későbbi visszamérésére. A részletes mérce a [központi termékdefinícióban](JARVIS_CORE_PRODUCT_DEFINITION.md) található.
+A korábbi CRM-outcome-központú sorrend nem a JARVIS elsődleges termékcélját tükrözte. A következő fejlesztéseket a vállalati kutatási és SaaS-ajánlási folyamat hiányai alapján kell priorizálni.
 
+### P0 – Teljes vállalati kutatási vertikális szelet
+Egy kiválasztott interneten megtalált vállalatra végig kell bizonyítani: cégazonosítás → releváns források és dokumentumok felkutatása → tartalomkinyerés és normalizálás → strukturált dossier/snapshot → állításszintű evidence/provenance → frissesség, duplikáció és ellentmondás kezelése. A meglévő Global Lead Research, Company Research, worker/queue, dossier és snapshot komponenseket kell összekötni és hiány szerint bővíteni; nem szabad párhuzamos kutatási rendszert építeni.
 
+### P0 – Vállalatspecifikus problémafeltárás és SaaS-ajánlás
+A dossier-ből fel kell tárni a vállalat működési problémáit, költség- és időveszteségeit, technológiai/folyamati hiányait és kielégítetlen igényeit. A tényeket el kell választani a következtetésektől. Több SaaS-alternatívát kell összehasonlítani, majd a legjobb illeszkedést bizonyítékokkal, várható üzleti értékkel, kockázattal és bizonytalansággal indokolni. Ha nincs elég adat, a rendszer kérjen további kutatást, ne találjon ki biztos választ.
 
-A cél JARVIS meglévő rendszereinek okosítása, nem újabb menük és CRUD-oldalak hozzáadása.
+### P1 – Kutatási lefedettség, információérték és költségoptimalizálás
+A következő kutatási lépést a hiányzó információ, forrásfüggetlenség, frissesség, várható üzleti érték és becsült költség alapján rangsorolja. A „minél több anyag” elv releváns, változatos és megbízható információt jelent, nem duplikált dokumentumok korlátlan gyűjtését.
 
-### P1 – Evidence Quality & Confidence Calibration
-**Első read-only implementáció elkészült a PR #48 branch-en.** A napi briefing külön szakaszában metaadat-minőséget (frissesség, proveniencia teljessége, excerpt teljessége), forrásdiverzitást és CRM-outcome-hoz kapcsolt confidence-bucket kalibrációt mutat. Legalább 3 pozitív/negatív döntési eset szükséges. A metadata score nem igazságérték; a domainhez kapcsolt CRM outcome nem a forrás igazságának bizonyítéka. Nincs automatikus confidence-, reputation- vagy lead-score módosítás. Részletek: [Evidence Quality & Confidence Calibration](EVIDENCE_QUALITY_CONFIDENCE_CALIBRATION.md).
+### P1 – Evidence minőség, ellentmondás és Data Quality Guardian
+A források eredete, függetlensége, dátuma, állítástámogatása és ellentmondásai legyenek láthatók. A Guardian a központi vállalati adatkészlet minőségét védő támogató komponens, nem önálló termékcél.
 
-### P1 – Research Value / Next Best Research
-A következő kutatási feladatot várható információérték, üzleti relevancia, bizonyítékhiány, adatfrissesség, korábbi találati minőség és becsült költség alapján rangsorolja. Indoklás és emberi felülbírálat kötelező; ne indítson workert vagy schedulert automatikusan.
+### P1 – Cross-company pattern intelligence
+A több cégnél ismétlődő, valóban közös üzleti problémák felismerése segít a SaaS-ajánlások és a termékstratégia javításában. A felszíni kulcsszóhasonlóság önmagában nem elegendő; a kiváltó ok, iparági kontextus, szerepkör, hatás és független bizonyíték is számít.
 
-### P1 – Opportunity Evidence & Contradiction Audit
-Minden opportunity esetén tegye visszakövethetővé a Lead → Evidence → Pain → Pattern → Opportunity → Assessment → CRM outcome láncot. Jelölje az ellentmondó, elavult, duplikált vagy hiányzó bizonyítékot; ne találjon ki gráféleket.
-
-### P2 – Human Decision Benchmark
-A jóváhagyott/elutasított leadek, mintázatok, assessmentek és későbbi üzleti eredmények alapján építsen offline értékelési benchmarkot. Mérje a precision/recall jellegű mutatókat, a téves pozitívakat, a kalibrációt és a döntési indoklás minőségét. Kis minta esetén ne állítson statisztikai bizonyosságot.
-
-### P2 – Pattern Strength & Market Timing
-A közös probléma gyakoriságát, független céges bizonyítékait, időbeli trendjét, kiváltó okát, költséghatását és workaroundjait különítse el. A kulcsszóhasonlóság önmagában ne növelje a pattern bizonyosságát.
-
-### P2 – Explainable CRM Next-Best-Action
-A meglévő CRM/task/outcome adatokból javasoljon következő lépést, várható haszonnal, bizonyítékokkal és bizonytalansággal. Csak javaslatot készítsen; ne küldjön levelet, ne változtasson státuszt és ne hozzon létre taskot automatikusan.
+### P2 – Emberi döntési benchmark és CRM outcome feedback
+A későbbi emberi döntések, válaszok, pilotok és üzleti eredmények visszamérése megmutatja, mennyire volt helyes a kutatás és az ajánlás. A CRM/outcome learning ezért fontos visszacsatolás, de nem előzi meg a kutatási és ajánlási magot. Kis mintából nem szabad statisztikai bizonyosságot vagy automatikus score-módosítást levezetni.
 
 ## 8. Ajánlott végrehajtási sorrend
 
-1. A jelenlegi PR #48 és dokumentáció állapotának lezáró review-ja; PR nyitva marad.
-2. Read-only adatminőségi és joinability audit a production üzleti táblákon.
-3. CRM Outcome Learning + Evidence Quality közös offline benchmarkja, ha már van megfelelő valós adat.
-4. Evidence provenance/contradiction audit az Opportunity/Intelligence Graph fölött.
-5. Research Value prioritási javaslat, először csak riportként.
-6. Csak a valós eredmények és biztonsági kapuk után lehet automatikus pontozási vagy ütemezési változtatást tervezni.
+1. A meglévő cégfelderítés, kutatási provider, worker/queue, dossier, snapshot és evidence útvonal kódszintű auditja; az ismétlődő komponensek újraépítésének elkerülése.
+2. A teljes kutatási folyamat tesztelhető összekötése egy vállalat példáján, a források, dokumentumok, kinyert állítások és dosszié visszakövethetőségével.
+3. A vállalatspecifikus pain/need extraction minőségének javítása, a tény–következtetés–hipotézis határok és az ellenbizonyítékok kezelésével.
+4. SaaS-alternatívák felkutatása, összehasonlítása és rangsorolása; magyarázható ajánlási csomag készítése.
+5. Cross-company mintázatok, evidence quality, Data Quality Guardian és kutatási prioritás integrálása.
+6. CRM/outcome visszacsatolás és offline benchmark bekötése a korábbi ajánlások későbbi minőségének mérésére.
+
+A sorrend a termékcél prioritása. A pontos implementációt mindig a repository aktuális kódja és az azonos HEAD-en futó CI bizonyítéka alapján kell meghatározni.
 
 ## 9. Biztonsági és működési korlátok
 
