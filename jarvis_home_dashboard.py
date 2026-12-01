@@ -82,7 +82,7 @@ def _load_overview(
             ),
             "snapshots": _read_rows(
                 db, "company_research_snapshots",
-                "snapshot_id,lead_id,company_domain,researched_at,dossier", 1000,
+                "snapshot_id,lead_id,company_domain,researched_at", 1000,
                 order_by="researched_at",
             ),
             "evidence": _read_rows(
@@ -280,17 +280,13 @@ def render_dashboard_home(
                 for lead_id, snapshot in list(latest_by_lead.items())[:6]:
                     lead = lead_by_id.get(lead_id, {})
                     name = str(lead.get("company_name") or snapshot.get("company_domain") or "Névtelen vállalat")
-                    dossier = snapshot.get("dossier") if isinstance(snapshot.get("dossier"), dict) else {}
-                    facts = dossier.get("facts") if isinstance(dossier.get("facts"), list) else []
-                    evidence_rows = dossier.get("evidence_records") if isinstance(dossier.get("evidence_records"), list) else []
-                    count = len(evidence_rows) if evidence_rows else len(facts)
                     st.markdown(
                         '<div class="jarvis-home-activity">'
                         '<span class="jarvis-home-activity-mark"></span>'
                         '<div class="jarvis-home-activity-main">'
                         f'<div class="jarvis-home-activity-title">{escape(name[:140])}</div>'
                         f'<div class="jarvis-home-activity-meta">{escape(_format_timestamp(snapshot.get("researched_at")))}'
-                        f' · {count} strukturált forrásjel</div>'
+                        ' · mentett kutatási pillanatkép</div>'
                         '</div>'
                         '</div>',
                         unsafe_allow_html=True,
