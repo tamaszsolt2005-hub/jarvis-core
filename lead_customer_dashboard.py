@@ -151,7 +151,7 @@ def _parse_due_date(value: str) -> str | None:
 
 def render_lead_customer_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
     """Render a read-first CRM pipeline with explicit authenticated event writes."""
-    render_workspace_eyebrow("CUSTOMER OPERATIONS / CRM")
+    render_workspace_eyebrow("CUSTOMER OPERATIONS / CRM", st)
     st.title("Ügyfélkapcsolatok")
     st.caption(
         "A jóváhagyott leadek ügyfél-életciklusát és kézzel rögzített interakcióit követi. "
