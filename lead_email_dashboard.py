@@ -208,6 +208,26 @@ def _saas_offer_context(accepted: dict[str, Any]) -> str:
     return "\n".join(lines)[:5000]
 
 
+def _validate_saas_email_draft(subject: str, body: str, accepted: dict[str, Any]) -> None:
+    winner = accepted.get("winner") if isinstance(accepted.get("winner"), dict) else {}
+    name = str(winner.get("name") or "").strip()
+    if not name or name.casefold() not in f"{subject}\n{body}".casefold():
+        raise ValueError("The draft must name the exact human-accepted SaaS product.")
+    evidence = winner.get("evidence") if isinstance(winner.get("evidence"), list) else []
+    if not evidence:
+        raise ValueError("The accepted SaaS recommendation has no grounded product evidence.")
+    review = accepted.get("review") if isinstance(accepted.get("review"), dict) else {}
+    pricing_signal = str(review.get("pricing_signal") or "unverified")
+    if pricing_signal not in {"price_accepted", "paid_pilot", "paid_customer"}:
+        currency_amount = re.search(
+            r"(?:€|\\$|£)\\s?\\d[\\d.,]*|\\b\\d[\\d.,]*\\s?(?:EUR|USD|HUF|GBP|Ft)\\b",
+            f"{subject}\n{body}",
+            flags=re.IGNORECASE,
+        )
+        if currency_amount:
+            raise ValueError("The draft must not invent a price without target-company price validation.")
+
+
 def render_email_center(
     db: Any,
     *,
@@ -401,6 +421,7 @@ def render_email_center(
                     try:
                         generated = str(generate_text_fn(prompt, max_output_tokens=900)).strip()
                         subject, body = _split_draft(generated)
+                        _validate_saas_email_draft(subject, body, accepted_saas)
                         if len(body) < 20:
                             raise ValueError("A generált levél túl rövid.")
                         result = db.table("lead_email_drafts").insert({
