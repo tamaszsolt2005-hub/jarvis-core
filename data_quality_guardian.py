@@ -181,7 +181,7 @@ def analyze_data_quality(
 
     for row in pains:
         lead_id = str(row.get("lead_id") or "")
-        if lead_id and lead_id not in lead_ids:
+        if leads_available and lead_id and lead_id not in lead_ids:
             findings.append(_finding("orphan_pain_lead", "critical", "relationships",
                 "Árva problémahipotézis", "A problémahipotézis nem létező leadre hivatkozik.",
                 "business_pain_hypothesis", row.get("id", "")))
@@ -207,7 +207,7 @@ def analyze_data_quality(
 
     for row in tables.get("intelligence_evidence", []):
         lead_id = str(row.get("lead_id") or "")
-        if lead_id and lead_id not in lead_ids:
+        if leads_available and lead_id and lead_id not in lead_ids:
             findings.append(_finding("orphan_evidence_lead", "high", "relationships",
                 "Árva bizonyíték-lead kapcsolat", "A központi bizonyítékindex nem létező leadre hivatkozik.",
                 "intelligence_evidence", row.get("evidence_id", "")))
@@ -235,7 +235,7 @@ def analyze_data_quality(
             findings.append(_finding("orphan_opportunity_assessment", "critical", "relationships",
                 "Árva Opportunity-értékelés", "Az értékelés nem létező SaaS-lehetőséghez hivatkozik.",
                 "opportunity_assessment", row.get("id", "")))
-        if str(row.get("market_pattern_id") or "") not in pattern_ids:
+        if patterns_available and str(row.get("market_pattern_id") or "") not in pattern_ids:
             findings.append(_finding("orphan_assessment_pattern", "critical", "relationships",
                 "Árva értékelési mintázat", "Az értékelés nem létező piaci mintázatra hivatkozik.",
                 "opportunity_assessment", row.get("id", "")))
@@ -251,7 +251,7 @@ def analyze_data_quality(
     for table in ("lead_customer_lifecycle", "lead_customer_lifecycle_events"):
         for row in tables.get(table, []):
             lead_id = str(row.get("lead_id") or "")
-            if lead_id and lead_id not in lead_ids:
+            if leads_available and lead_id and lead_id not in lead_ids:
                 findings.append(_finding(f"orphan_{table}", "critical", "relationships",
                     "Árva CRM rekord", f"A(z) {table} rekord nem létező leadre hivatkozik.",
                     table, row.get("id", lead_id)))
