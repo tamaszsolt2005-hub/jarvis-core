@@ -98,7 +98,8 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'automation_control_note_required';
   END IF;
   IF p_controls IS NULL OR jsonb_typeof(p_controls) <> 'object'
-     OR p_controls = '{}'::jsonb OR jsonb_object_length(p_controls) > 5 THEN
+     OR p_controls = '{}'::jsonb
+     OR (SELECT count(*) FROM jsonb_object_keys(p_controls)) > 5 THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'automation_control_payload_invalid';
   END IF;
 
