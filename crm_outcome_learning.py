@@ -117,10 +117,16 @@ def _classify(stage: str | None, task_outcome: str | None) -> tuple[str, bool]:
 def _outcome_timestamp(
     lead_id: str,
     tasks: list[dict[str, Any]],
+    lifecycle_states: list[dict[str, Any]],
     lifecycle_events: list[dict[str, Any]],
 ) -> str | None:
     """Return the latest explicit terminal-outcome timestamp, never a response timestamp."""
     candidates: list[str] = []
+    state = next((row for row in lifecycle_states if _text(row.get("lead_id"), 80) == lead_id), None)
+    if state and _text(state.get("stage"), 40).casefold() in _STAGE_POSITIVE | _STAGE_NEGATIVE:
+        stamp = _text(state.get("updated_at"), 80)
+        if stamp:
+            candidates.append(stamp)
     for event in lifecycle_events:
         if (
             _text(event.get("lead_id"), 80) == lead_id
@@ -228,7 +234,7 @@ def build_crm_outcome_learning_report(
             "task_outcome": task_outcome,
             "learning_label": label,
             "conflicting_signals": conflict,
-            "outcome_at": _outcome_timestamp(lead_id, tasks, lifecycle_events),
+            "outcome_at": _outcome_timestamp(lead_id, tasks, lifecycle_states, lifecycle_events),
             "industry": industry,
             "research_priority_score": research_score.get("priority_score") if research_score.get("scored") else None,
             "research_confidence": research_score.get("research_confidence") if research_score.get("scored") else None,
