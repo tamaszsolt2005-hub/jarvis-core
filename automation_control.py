@@ -23,11 +23,12 @@ def load_automation_controls_state(db: Any) -> dict[str, Any]:
     response = db.rpc("jarvis_automation_controls_state", {}).execute()
     data = getattr(response, "data", None)
     if isinstance(data, dict) and isinstance(data.get("automations"), dict):
-        return data["automations"]
+        return {**data["automations"], "recent_events": data.get("recent_events", [])}
     if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
-        controls = data[0].get("automations")
+        payload = data[0]
+        controls = payload.get("automations")
         if isinstance(controls, dict):
-            return controls
+            return {**controls, "recent_events": payload.get("recent_events", [])}
     raise RuntimeError("Automation control RPC returned an unexpected response shape.")
 
 
