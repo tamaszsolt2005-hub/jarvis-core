@@ -34,112 +34,75 @@ Lezártnak tekintjük a telefonról irányított GitHub-kódfrissítési, dokume
 
 A CI kizárólag az izolált tesztkörnyezetet igazolja; nem production E2E bizonyíték.
 
-## 2. Fejlesztési alapelv: ne új funkció, hanem jobb döntési rendszer
+## 2. A JARVIS központi termékcélja – helyesbítés
 
-A roadmap és a jelenlegi dokumentáció alapján JARVIS már rendelkezik a fő építőelemekkel:
+A JARVIS elsődleges feladata az interneten felkutatott vállalatok mély, forrásolt megismerése: a lehető legtöbb releváns dokumentum, adat és információ összegyűjtése, strukturált vállalati dossziévá alakítása, a vállalat üzleti problémáinak és kielégítetlen igényeinek feltárása, majd a számára legoptimálisabb SaaS-szolgáltatás kiválasztása és bizonyítékokkal alátámasztott ajánlása.
 
-- grounded cégkutatás és forrásolt dossier/snapshot;
-- pain hypothesis és több vállalaton átívelő market pattern;
-- SaaS opportunity jelölt és bizonyítékhoz kötött, többdimenziós értékelés;
-- Intelligence Evidence és származtatott Intelligence Graph;
-- explicit emberi jóváhagyás, append-only audit;
-- Task approval, CRM lifecycle, bejövő válasz események és outcome-rögzítés;
-- kutatási worker queue, lease, retry, dead-letter, budget reservation és pause control.
+A korábbi, CRM outcome feedback loopet első következő projektként kijelölő szöveg túlzottan a támogató CRM-rétegre helyezte a hangsúlyt. Ez a prioritás helyesbítve: a CRM és outcome learning későbbi visszacsatolási réteg, nem a JARVIS fő termékcélja. A részletes, irányadó definíció: [JARVIS központi termékdefiníció](JARVIS_CORE_PRODUCT_DEFINITION.md).
 
-Ezért a következő szakasz elsődleges célja nem új dashboard, új CRUD vagy új automatizmus hozzáadása. A cél a meglévő adatok, döntések és visszajelzések összekapcsolása úgy, hogy JARVIS pontosabban tudja megítélni: **mit érdemes kutatni, melyik bizonyíték megbízható, melyik probléma ismétlődik több cégnél, és melyik korábbi ajánlás vezetett tényleges üzleti eredményhez.**
+## 3. A központi vállalati kutatási és ajánlási folyamat
 
-## 3. Javasolt intelligencia-fejlesztési irányok
+1. Cégfelderítés nyilvános internetes forrásokból.
+2. Releváns weboldalak, dokumentumok, hírek, álláshirdetések, technológiai és üzleti információk felkutatása és feldolgozása.
+3. Forrásolt, időbélyegzett, deduplikált vállalati dossier és kutatási snapshot létrehozása.
+4. Üzleti folyamatok, problémák, költség-/időveszteségek és kielégítetlen igények feltárása.
+5. Tények, következtetések, hipotézisek, bizonyítékok és ellentmondások elkülönítése.
+6. Több lehetséges SaaS-megoldás felkutatása és összehasonlítása.
+7. A vállalat számára legjobb SaaS-illeszkedés rangsorolása, várható üzleti értékkel, kockázattal és bizonytalansággal.
+8. Forrásokkal alátámasztott ajánlási dosszié emberi felülvizsgálatra.
 
-### I. Zárt tanulási hurok a CRM outcome-okból
+A „minél több információ” releváns és független információs lefedettséget jelent, nem a duplikált vagy gyenge minőségű anyagok mennyiségi gyűjtését.
 
-**Miért:** a CRM már rögzíti a státuszokat, interakciókat, válaszokat, task outcome-okat és az emberi döntéseket. Ezek jelenleg főként operatív előzmények; a dokumentáció nem igazol teljes, mérhető visszacsatolást a kutatási és scoring döntésekbe.
+## 4. A már meglévő komponensek szerepe
 
-**Irány:** a meglévő append-only eseményekből készüljön elemzési réteg, amely megmutatja, milyen lead-jellemzők, problémahipotézisek, forrástípusok és ajánlási indokok jártak együtt válasszal, minősítéssel, ajánlattal, pilottal, ügyféllé válással vagy elvesztéssel.
+- **Cégfelderítés, Global Lead Research:** megtalálja a vizsgálandó vállalatokat.
+- **Company Research, worker/queue:** kutatási feladatokat futtat és kezeli a retry/lease/költségkereteket.
+- **Dossier, snapshot, evidence:** rögzíti a vállalati tudást és annak eredetét.
+- **Pain hypotheses és cross-company patterns:** feltárja az egyedi és több vállalaton átívelő problémákat.
+- **SaaS opportunities és evaluator:** alternatívákat és értékelt ajánlásokat készít.
+- **Intelligence Graph, Evidence Audit és Data Quality Guardian:** ellenőrzi a kapcsolatok, források és adatok követhetőségét/minőségét.
+- **Human review:** kontrollt ad a következtetések és ajánlások elfogadása felett.
+- **CRM, tasks, email, lifecycle:** az elfogadott ajánlások utáni ügyfélfolyamatot támogatja.
+- **Outcome learning és benchmark:** később visszaméri, hogy az ajánlások mennyire bizonyultak helyesnek.
 
-**Első eredmény:** magyarázható outcome-elemzés és scoring-kalibrációs riport. Ne módosítsa automatikusan a lead státuszát, pontszámát vagy ügyfélkapcsolati folyamatát.
+A következő fejlesztés során ezeket kell a teljes kutatási és SaaS-ajánlási folyamatba összekötni; nem szabad a már meglévő kutatási vagy CRM-modulokat ok nélkül újraépíteni.
 
-### II. Evidence quality és confidence kalibráció
+## 5. Helyes fejlesztési sorrend
 
-**Miért:** a rendszer már megkövetel forrásbizonyítékot és rationale-t, de a következő szint az, hogy a bizonyítékok minősége következetesen mérhető legyen.
+| Sorrend | Fókusz | Elvárt eredmény |
+|---|---|---|
+| P0 | A meglévő kutatási kód és adatfolyam auditja | Pontos kép arról, mi működik és hol szakad meg a vállalati kutatás |
+| P0 | Forrás- és dokumentumgyűjtés, feldolgozás, deduplikáció | Mély, visszakereshető, friss vállalati dossier |
+| P0 | Probléma- és igényfeltárás | Bizonyítékokkal alátámasztott vállalati pain/need profil |
+| P0 | SaaS-alternatívák és optimális illesztés | Magyarázható, vállalatspecifikus SaaS-ajánlás |
+| P1 | Evidence quality, ellentmondások, Data Quality Guardian | Megbízhatóbb és auditálhatóbb döntési alap |
+| P1 | Cross-company pattern intelligence és kutatási prioritás | Több cégnél visszatérő problémák és jobb kutatási sorrend |
+| P2 | CRM/outcome feedback és benchmark | A korábbi ajánlások üzleti eredményének visszamérése |
 
-**Irány:** egységes értékelési szabályok a forrás hitelességére, elsődlegességére, frissességére, függetlenségére, konkrétságára és az állítással való egyezésére. A confidence ne pusztán modell által adott szám legyen: a korábbi emberi validációk és későbbi CRM outcome-ok alapján mérjük, hogy a becsült bizonyosság mennyire volt helyes.
+## 6. Első következő projekt – nem CRM-modul
 
-**Első eredmény:** evidence-quality scorecard és kalibrációs riport, amely láthatóvá teszi a bizonytalan, elavult vagy egymást másoló forrásokra épülő állításokat.
+**JARVIS Company Intelligence Vertical Slice Audit.**
 
-### III. Cross-company pattern intelligence mélyítése
+Első lépésként a repository meglévő kódját kell végigkövetni egyetlen vállalat teljes kutatási útján:
 
-**Miért:** a pattern discovery és SaaS candidate út már létezik. A további érték a mintázatok pontosságának és üzleti relevanciájának javítása, nem újabb jelöltlista.
+1. Hogyan találja meg és azonosítja a céget?
+2. Milyen keresési/provider forrásokat használ, és milyen dokumentumokat tud összegyűjteni?
+3. Hogyan tölti le/olvassa ki, normalizálja és deduplikálja az anyagokat?
+4. Milyen strukturált dossier, snapshot és állításszintű evidence keletkezik?
+5. Hogyan tárja fel a cég problémáit és különíti el a tényeket a hipotézisektől?
+6. Hogyan lesz a problémából SaaS-alternatíva, összehasonlítás és végső ajánlás?
+7. Hol hiányzik összekötés, adatmező, teszt, minőségi kapu vagy magyarázat?
 
-**Irány:** a hasonló pain-ek összevonásánál különüljön el a valódi közös probléma a felszíni kulcsszó-egyezéstől. A rendszer vegye figyelembe az iparági kontextust, a probléma kiváltó okát, a vevői szerepkört, a gyakoriságot, a költséghatást, a workaroundot és a bizonyítékok függetlenségét. Kövesse a mintázat időbeli erősödését vagy gyengülését is.
+**Sikerfeltétel:** egy kiválasztott vállalatról a JARVIS olyan visszakövethető kutatási és ajánlási csomagot tudjon készíteni, amelyből egy ember megérti a vállalatot, látja a bizonyítékokat és az ellenérveket, és meg tudja ítélni, miért az adott SaaS-szolgáltatás a legjobb választás.
 
-**Első eredmény:** rangsorolt, magyarázható pattern review queue, amely megmutatja, miért tekint egy problémát több cégnél közösnek, mi cáfolja, és mi hiányzik a validáláshoz.
+## 7. Biztonsági és CI-szabályok
 
-### IV. Kutatási prioritás és erőforrás-allokáció
-
-**Miért:** a worker és budget mechanizmus már megvan, a scheduler szándékosan inaktív, a Gemini kvóta pedig valós korlát. A rendszernek nem több kutatást, hanem jobb kutatási sorrendet kell választania.
-
-**Irány:** a következő kutatási feladat prioritását a várható információérték, az üzleti relevancia, az adat elavultsága, a bizonyítékhiány, a korábbi találati minőség, a várható költség és a napi keret alapján becsülje. A döntés legyen auditálható és ember által felülbírálható. A költségkeret és provider hard limit maradjon fail-closed.
-
-**Első eredmény:** kutatási prioritási javaslat és „miért most ezt kutassuk?” indoklás, automatikus worker/scheduler aktiválás nélkül.
-
-### V. Intelligence Graph mint konzisztencia- és magyarázhatósági réteg
-
-**Miért:** az Intelligence Graph már létezik, és a dokumentáció rögzíti, hogy a modell által kitalált kapcsolat nem válhat automatikusan igazolt ténnyé.
-
-**Irány:** a gráf ne pusztán vizualizáció legyen, hanem a Lead → Evidence → Pain → Pattern → Opportunity → Assessment → CRM outcome kapcsolatok visszakövethető konzisztencia-rétege. Minden élhez legyen forrás, eredet, időbeliség és ellenőrzött státusz. Az ellentmondásokat és hiányzó kapcsolatokat jelölje, ne töltse ki feltételezéssel.
-
-**Első eredmény:** provenance/contradiction audit és döntési magyarázat egy-egy opportunity teljes bizonyítékláncára.
-
-### VI. Emberi döntésekből épülő értékelési benchmark
-
-**Miért:** a rendszerben már van explicit approval és append-only assessment history. Ezekből kialakítható egy stabil minőségi mérce a modellek és promptok összehasonlítására.
-
-**Irány:** a korábbi elfogadott/elutasított értékelések, indoklások és későbbi üzleti outcome-ok alapján verziózott, determinisztikus benchmark készüljön. Új modell- vagy promptverzió csak ezen mérhető össze a korábbi változattal. A benchmark adatai ne legyenek automatikusan visszaírva production üzleti rekordokba.
-
-**Első eredmény:** offline evaluation suite, amely mérheti a relevanciát, bizonyítékfegyelmet, téves pozitív arányt, pattern pontosságot és confidence kalibrációt.
-
-## 4. Javasolt sorrend
-
-| Sorrend | Irány | Miért ezzel kezdjük? | Kimenet |
-|---|---|---|---|
-| 1 | CRM outcome feedback loop | Már létező eseményadatokra épül | Outcome-elemzés |
-| 2 | Evidence quality és confidence | Minden későbbi döntés alapja | Evidence scorecard |
-| 3 | Pattern intelligence | A meglévő opportunity pipeline értékét növeli | Magyarázható pattern review |
-| 4 | Offline benchmark | Objektívvé teszi a javulást | Verziózott evaluation |
-| 5 | Kutatási prioritás | Csökkenti a pazarló kutatást és kvótakockázatot | Auditálható prioritási javaslat |
-| 6 | Intelligence Graph konzisztencia | Összeköti és ellenőrzi a teljes döntési láncot | Provenance/contradiction audit |
-
-## 5. Javasolt első következő projekt
-
-**JARVIS Intelligence Feedback Loop – Outcome → Evidence → Pattern → Scoring kalibráció.**
-
-Első lépésként nem új funkciót implementálnék, hanem a meglévő adatmodellek és események read-only feltérképezését:
-
-1. CRM lifecycle és inbound reply események, task outcome-ok és opportunity assessment history mezőinek katalógusa.
-2. Annak meghatározása, mely esemény tekinthető megbízható pozitív, negatív vagy még nem eldönthető outcome-nak.
-3. A lead/pain/pattern/opportunity rekordok és evidence források összekapcsolhatóságának vizsgálata.
-4. Adatminőségi és mintanagyság-korlátok meghatározása; kevés adatból ne tanuljon túl.
-5. Read-only riport és offline benchmark terv.
-6. Csak az eredmények és a tesztelési stratégia review-ja után következhet bármilyen kódmódosítás.
-
-**Sikerfeltétel:** JARVIS képes legyen megmagyarázni, mely korábbi bizonyítékok és döntések alapján ajánl valamit, a későbbi üzleti eredmények mennyire támasztották alá az ajánlást, és milyen bizonytalanság maradt. Nem cél az önálló, emberi kontroll nélküli döntéshozatal.
-
-## 6. Változatlan biztonsági és működési korlátok
-
-- A PR #48 és PR #33 nyitva marad; merge csak külön jóváhagyással.
-- Production migráció, deploy, worker/scheduler aktiválás és outbound email nem része ennek a dokumentációs lezárásnak.
-- Éles adatbázis nem használható kísérleti vagy tesztadatokhoz.
-- Első körben read-only elemzés és izolált CI tesztelés; production írás csak külön, célzott engedéllyel.
-- Minden modell által generált állítás hipotézis marad, amíg forrás vagy emberi validáció nem támasztja alá.
-- Az automatizált ajánlás nem jelent automatikus végrehajtást.
-- A rendszernek a bizonytalanságot, hiányzó adatot és ellentmondást láthatóvá kell tennie, nem elrejtenie.
-
-## 7. Döntési összefoglaló
-
-A telefonról irányított frissítési munkacsomag lezárult. A következő fejlesztési szakasz fókusza a meglévő JARVIS-rendszerek intelligenciájának növelése: visszacsatolás, bizonyítékminőség, mintázatfelismerés, kalibrált scoring, kutatási prioritás és teljes döntési provenance.
-
-**Első ajánlott munka:** a CRM outcome feedback loop read-only adat- és eseményauditja. Ez adja a legjobb alapot ahhoz, hogy JARVIS ne csak kutasson és javasoljon, hanem a korábbi ajánlások tényleges eredményeiből mérhetően jobb következő döntéseket hozzon.
-
+- Először kód- és tesztalapú audit, majd célzott implementáció és teljes GitHub CI.
+- A CI csak a tesztkörnyezetet igazolja; production E2E-nek nem nevezhető.
+- Production migráció, adatírás, deploy, worker/scheduler aktiválás, Auth provisioning és outbound e-mail továbbra is külön jóváhagyást igényel.
+- PR #48 nyitott és merge nélkül marad; PR #49 továbbra is stacked draft, amíg az alap PR és a CI kapui nem rendeződnek.
+- A hosting továbbra sincs napirenden.
+- Minden ajánlás legyen forrásolt és magyarázható; a bizonytalan következtetést hipotézisként kell jelölni.
 
 ---
 
