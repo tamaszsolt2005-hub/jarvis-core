@@ -98,7 +98,7 @@ def test_small_or_single_class_samples_are_not_eligible_for_interpretation():
     report = build_human_decision_benchmark(events, min_sample_size=2)
     assert report["human_decision"]["sample_count"] == 2
     assert report["human_decision_by_source"]["lead_review"]["ranking_eligible_for_interpretation"] is False
-    assert report["human_decision"]["limitations"]
+    assert report["human_decision_by_source"]["lead_review"]["limitations"]
 
 
 def test_report_is_read_only_and_validates_parameters():
