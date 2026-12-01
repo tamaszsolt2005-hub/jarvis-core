@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import uuid
 
+from automation_control import is_automation_enabled
 from global_lead_research import get_research_market, research_global_companies
 from jarvis_common import audit_event, get_service_supabase
 from jarvis_errors import report_error
@@ -15,6 +16,9 @@ def main() -> None:
     research_started = False
     try:
         db = get_service_supabase()
+        if not is_automation_enabled(db, "global_lead_research"):
+            print(json.dumps({"status": "disabled", "reason": "database_automation_switch_off"}))
+            return
         if not audit_event(
             db,
             module="global_lead_research_job",
