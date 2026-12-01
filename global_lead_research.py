@@ -135,14 +135,19 @@ def _is_retryable_research_error(exc: Exception) -> bool:
         status = int(status)
     except (TypeError, ValueError):
         status = None
-    # Gemini commonly reports exhausted project/model quotas as HTTP 429
-    # RESOURCE_EXHAUSTED. Replaying the same expensive search immediately does
-    # not restore quota and can multiply consumption, so 429 is deliberately
-    # surfaced to the caller. Only transient transport/server failures retry.
+    # A hard project/model quota exhaustion is not fixed by replaying the
+    # same request; retrying it only multiplies consumption. Capacity/rate
+    # limiting 429s without a hard-quota message remain transient and retryable.
+    if status == 429:
+        message = str(exc).casefold()
+        hard_quota_markers = (
+            "exceeded your current quota", "quota exceeded",
+            "generate_content_free_tier_requests", "limit: 0",
+            "check your plan and billing details",
+        )
+        return not any(marker in message for marker in hard_quota_markers)
     if status in {408, 425, 500, 502, 503, 504}:
         return True
-    if status == 429:
-        return False
     if status is not None:
         return False
     message = str(exc).casefold()
