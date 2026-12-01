@@ -379,3 +379,14 @@ A `96d4aa48a312b1942e61bb7c659dce6cdd790b0f` commiton a teljes Python/AppTest/br
 - A két lockdown migráció korábbi elvi jóváhagyása nem írja felül az app-kompatibilitási és live-smoke STOP gate-eket. A forward worker/index migráció külön jóváhagyást igényel.
 - Következő munka: dokumentációs PR HEAD CI ellenőrzése, majd a nyitott teszt- és release-gate-ek rendezése. Merge vagy production változtatás csak új, kifejezett jóváhagyással.
 
+---
+
+## Gemini kvóta és költségvédelem – 2026-12-01
+
+- A Global Lead Research korábbi futása Gemini API `429 RESOURCE_EXHAUSTED` kvótahibával állt le. A konkrét Google-projekt tierje, kvótametrikája és billing állapota a repositoryból nem olvasható ki.
+- PR #48 kódoldali védelme: a hard quota exhaustion üzenettel érkező 429 nem retry-olható; az átmeneti kapacitás/rate-limit 429 és az 5xx továbbra is korlátozott retry-t kaphat.
+- A Gemini research generált kimenete legfeljebb 8 192 tokenre korlátozott. A workflow concurrency groupja megakadályozza az átfedő futásokat; a scheduled workflow naponta egyszer fut. Ezek kódoldali korlátok, nem pénzben meghatározott havi budget.
+- A Google AI Studio Usage/Rate Limit felületén ellenőrizendő a tényleges modell, RPM, TPM, RPD, projekt tier és a 429 válasz `QuotaFailure` részében szereplő `quotaMetric`/`quotaId`.
+- Fizetős projektnél külön havi Project spend cap állítható be AI Studio → Spend oldalon. A Google dokumentáció szerint ez kísérleti és kb. 10 perc feldolgozási késés miatt túllépés előfordulhat; invoiced/offline billing fiókoknál nem érhető el. Free tier esetén nincs ilyen spend cap.
+- **Nincs engedélyezve billing tier váltás, automatikus feltöltés, kreditvásárlás vagy fizetési mód módosítása.** A Google AI Studio Billing/Spend konfiguráció csak a fiók tulajdonosának jóváhagyásával módosítható.
+- A kódvédelmek PR #48 CI ellenőrzésre várnak; a Google oldali kvóta/billing rendezése külön fiókellenőrzést igényel, nem tekinthető késznek.
