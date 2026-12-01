@@ -113,7 +113,7 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
     outcome_learning_report: dict[str, Any] = {}
     try:
         lifecycle_states = db.table("lead_customer_lifecycle").select(
-            "lead_id,stage"
+            "lead_id,stage,updated_at"
         ).limit(1500).execute().data or []
         lifecycle_events = db.table("lead_customer_lifecycle_events").select(
             "id,lead_id,event_type,to_stage,summary,created_at"
