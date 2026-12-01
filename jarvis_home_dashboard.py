@@ -331,7 +331,13 @@ def render_dashboard_home(
                     row for row in leads
                     if row.get("id") and str(row.get("id")) not in researched_ids
                 ][:5]
-                if pending:
+                if not leads:
+                    st.markdown(
+                        '<div class="jarvis-empty-state">Még nincs vállalat a kutatási portfólióban. '
+                        'A Cégfelderítés és Leadek munkaterületen vehetők fel a vizsgálatra jelölt vállalatok.</div>',
+                        unsafe_allow_html=True,
+                    )
+                elif pending:
                     for lead in pending:
                         name = str(lead.get("company_name") or "Névtelen vállalat")
                         domain = str(lead.get("website") or "Weboldal nincs megadva")
