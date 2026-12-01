@@ -6,6 +6,7 @@ from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
     collect_saas_universe,
     find_similar_company_precedents,
+    extract_company_saas_validation_signals,
     validate_company_saas_recommendation,
 )
 
@@ -227,3 +228,64 @@ def test_private_ip_urls_are_not_accepted_as_grounded_sources():
         ]}],
     )
     assert result["winner_id"] is None
+
+
+
+def test_company_pricing_signal_is_linked_to_the_exact_previous_recommendation_winner():
+    signals = extract_company_saas_validation_signals(
+        recommendations=[{
+            "id": "rec-1",
+            "recommendation": {
+                "winner_id": "vendor-1",
+                "alternatives": [{
+                    "id": "vendor-1", "name": "Inventory SaaS",
+                    "website": "https://vendor.example",
+                }],
+            },
+        }],
+        reviews=[{
+            "recommendation_id": "rec-1",
+            "pricing_signal": "paid_pilot",
+            "price_amount": 100,
+            "price_currency": "EUR",
+            "price_period": "monthly",
+            "evidence_summary": "The company signed and paid for a monthly pilot.",
+            "created_at": "2026-12-01T10:00:00Z",
+        }],
+    )
+    assert len(signals) == 1
+    assert signals[0]["candidate_id"] == "vendor-1"
+    assert signals[0]["pricing_signal"] == "paid_pilot"
+
+
+def test_exact_company_paid_pilot_signal_populates_wtp_score_without_probability_claim():
+    result = validate_company_saas_recommendation(
+        _recommendation(),
+        company_pains=[{"id": "pain-1", "evidence": [
+            {"source_url": "https://example.com/pain", "excerpt": "Manual inventory reconciliation is documented by the company."}
+        ]}],
+        company_pricing_validation=[{
+            "candidate_id": "vendor-1",
+            "name": "Inventory SaaS",
+            "pricing_signal": "paid_pilot",
+            "price_amount": 100,
+            "price_currency": "EUR",
+            "price_period": "monthly",
+            "evidence_summary": "The target company paid for a monthly pilot.",
+        }],
+    )
+    assert result["alternatives"][0]["price_signal"] == "paid_pilot"
+    assert result["alternatives"][0]["scores"]["willingness_to_pay"] == 90
+    assert result["alternatives"][0]["validated_price_currency"] == "EUR"
+
+
+def test_similar_company_paid_pilot_does_not_transfer_wtp_to_target_company():
+    result = validate_company_saas_recommendation(
+        _recommendation(),
+        company_pains=[{"id": "pain-1", "evidence": [
+            {"source_url": "https://example.com/pain", "excerpt": "Manual inventory reconciliation is documented by the company."}
+        ]}],
+        company_pricing_validation=[],
+    )
+    assert result["alternatives"][0]["price_signal"] == "unverified"
+    assert result["alternatives"][0]["scores"]["willingness_to_pay"] is None
