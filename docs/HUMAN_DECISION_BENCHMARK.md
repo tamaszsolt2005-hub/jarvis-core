@@ -1,3 +1,5 @@
+> **Point-in-time prediction snapshots – 2026-12-01:** a review-event trigger migration now captures the current Lead research priority + source snapshot, market-pattern confidence/evidence coverage, or SaaS-opportunity weighted score + six dimensions at the exact review transaction. Existing RPC signatures stay unchanged; old rows and nonterminal events remain NULL. Later CRM outcomes are linked only to the latest Lead snapshot captured no later than the outcome timestamp. Raw ranking scores are evaluated with ROC AUC/average precision; they are never mislabeled as calibrated probabilities. Brier/ECE are shown only for explicit probability fields. Migration: `20261201010000_capture_human_decision_prediction_snapshots.sql`; pgTAP coverage added. Repo/CI only; not applied to production.
+
 # Human Decision Benchmark – emberi döntések és későbbi üzleti eredmények
 
 **Állapot:** első, offline és read-only benchmark motor a PR #48 branch-en.  
