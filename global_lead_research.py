@@ -19,6 +19,7 @@ from company_research_store import save_company_research_snapshot
 
 
 MAX_RESULTS = 15
+MAX_RESEARCH_OUTPUT_TOKENS = 8192
 RESEARCH_API_MAX_ATTEMPTS = 3
 EXISTING_LEAD_PAGE_SIZE = 1000
 DEFAULT_MARKET = "Hungary"
@@ -318,6 +319,9 @@ def research_global_companies(
     )
     config = types.GenerateContentConfig(
         tools=[types.Tool(google_search=types.GoogleSearch())],
+        # Bound generated output to keep each scheduled research call's token
+        # consumption predictable; the workflow runs at most once per day.
+        max_output_tokens=MAX_RESEARCH_OUTPUT_TOKENS,
     )
     response = _generate_research_with_retry(
         client, model=get_model_name(), prompt=prompt, config=config
