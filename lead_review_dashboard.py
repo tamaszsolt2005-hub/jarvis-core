@@ -284,7 +284,7 @@ def render_lead_review_page(
         """,
         unsafe_allow_html=True,
     )
-    render_workspace_eyebrow("COMPANY INTELLIGENCE / LEAD & SAAS")
+    render_workspace_eyebrow("COMPANY INTELLIGENCE / LEAD & SAAS", st)
     st.title("Leadkezelő")
     st.caption(
         "A 0–100 pontos kutatási prioritás kizárólag a legfrissebb, forrásolt snapshot strukturált értékeléséből "
