@@ -4,6 +4,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from urllib.parse import urlparse
 
@@ -218,14 +219,31 @@ def _validate_saas_email_draft(subject: str, body: str, accepted: dict[str, Any]
         raise ValueError("The accepted SaaS recommendation has no grounded product evidence.")
     review = accepted.get("review") if isinstance(accepted.get("review"), dict) else {}
     pricing_signal = str(review.get("pricing_signal") or "unverified")
-    if pricing_signal not in {"price_accepted", "paid_pilot", "paid_customer"}:
-        currency_amount = re.search(
-            r"(?:€|\\$|£)\\s?\\d[\\d.,]*|\\b\\d[\\d.,]*\\s?(?:EUR|USD|HUF|GBP|Ft)\\b",
-            f"{subject}\n{body}",
-            flags=re.IGNORECASE,
-        )
-        if currency_amount:
-            raise ValueError("The draft must not invent a price without target-company price validation.")
+    currency_amounts = re.findall(
+        r"(?:€|\\$|£)\\s?\\d[\\d.,]*|\\b\\d[\\d.,]*\\s?(?:EUR|USD|HUF|GBP|Ft)\\b",
+        f"{subject}\n{body}",
+        flags=re.IGNORECASE,
+    )
+    if pricing_signal not in {"price_accepted", "paid_pilot", "paid_customer"} and currency_amounts:
+        raise ValueError("The draft must not invent a price without target-company price validation.")
+    if currency_amounts:
+        expected_raw = review.get("price_amount")
+        if expected_raw is None:
+            raise ValueError("The accepted price amount is missing from the validation record.")
+        expected = Decimal(str(expected_raw))
+        for match in currency_amounts:
+            number = re.search(r"\\d[\\d.,]*", match)
+            raw = number.group(0) if number else ""
+            if "," in raw and "." in raw:
+                raw = raw.replace(",", "") if raw.rfind(".") > raw.rfind(",") else raw.replace(".", "").replace(",", ".")
+            elif "," in raw:
+                raw = raw.replace(",", ".")
+            try:
+                actual = Decimal(raw)
+            except InvalidOperation as exc:
+                raise ValueError("The draft contains an invalid currency amount.") from exc
+            if actual != expected:
+                raise ValueError("The draft price does not match the target-company accepted price.")
 
 
 def render_email_center(
