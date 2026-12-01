@@ -7,6 +7,8 @@ drift is distinguishable from clean data.
 from __future__ import annotations
 
 from collections import defaultdict
+import hashlib
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlsplit
@@ -20,7 +22,7 @@ STALE_RESEARCH_DAYS = 90
 
 TABLE_COLUMNS = {
     "leads": "id,company_name,website,email,created_at,updated_at",
-    "company_research_snapshots": "lead_id,snapshot_id,researched_at,created_at,dossier",
+    "company_research_snapshots": "lead_id,snapshot_id,researched_at,created_at,dossier,content_sha256,schema_version",
     "business_pain_hypotheses": "id,lead_id,snapshot_id,status,evidence,created_at,updated_at",
     "market_problem_patterns": "id,title,status,created_at,updated_at",
     "market_pattern_pains": "market_pattern_id,company_pain_id,created_at",
@@ -152,6 +154,18 @@ def analyze_data_quality(
     _duplicates(leads, "website", _normal_domain, "webdomain", findings)
     _duplicates(leads, "email", _normal_email, "e-mail", findings)
     _duplicates(patterns, "title", _normal_name, "piaciminta-cím", findings)
+    for row in patterns:
+        if row.get("status") not in {"candidate", "under_review", "validated", "rejected"}:
+            findings.append(_finding("invalid_pattern_status", "high", "statuses",
+                "Ismeretlen piaci mintázat-státusz", "A piaci mintázat státusza kívül esik az engedélyezett állapotokon.",
+                "market_problem_pattern", row.get("id", "")))
+
+    for row in graph_entities:
+        lead_id = str(row.get("lead_id") or "")
+        if lead_id and lead_id not in lead_ids:
+            findings.append(_finding("orphan_graph_entity_lead", "high", "relationships",
+                "Árva gráf-entitás", "Az intelligenciagráf entitása nem létező leadre hivatkozik.",
+                "intelligence_entities", row.get("id", "")))
 
     for row in pains:
         lead_id = str(row.get("lead_id") or "")
@@ -268,10 +282,26 @@ def analyze_data_quality(
             findings.append(_finding("incomplete_dossier", "medium", "research",
                 "Hiányos kutatási dosszié", "A snapshot dossier mezője nem strukturált objektum.",
                 "company_research_snapshot", row.get("snapshot_id", "")))
-        elif not isinstance(dossier.get("evidence_records", []), list):
+            continue
+        if not isinstance(dossier.get("facts"), list) or not isinstance(dossier.get("decision_maker", {}), dict):
+            findings.append(_finding("incomplete_dossier_shape", "medium", "research",
+                "Hiányos kutatási dosszié", "A dossier facts mezője listának, a decision_maker objektumnak kell lennie.",
+                "company_research_snapshot", row.get("snapshot_id", "")))
+        if not isinstance(dossier.get("evidence_records", []), list):
             findings.append(_finding("invalid_dossier_evidence", "medium", "research",
                 "Hibás kutatási bizonyítéklista", "A dossier evidence_records mezője nem lista.",
                 "company_research_snapshot", row.get("snapshot_id", "")))
+        digest = str(row.get("content_sha256") or "")
+        if digest:
+            canonical = {"facts": dossier.get("facts", []), "decision_maker": dossier.get("decision_maker", {})}
+            for optional_key in ("pain_hypotheses", "lead_fit_assessment"):
+                if dossier.get(optional_key):
+                    canonical[optional_key] = dossier[optional_key]
+            actual_digest = hashlib.sha256(json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+            if actual_digest != digest:
+                findings.append(_finding("snapshot_fingerprint_mismatch", "high", "research",
+                    "Kutatási snapshot ellenőrzőösszeg-eltérés", "A dossier tartalma nem egyezik a tárolt SHA-256 lenyomattal.",
+                    "company_research_snapshot", row.get("snapshot_id", "")))
 
     for lead in leads:
         lead_id = str(lead.get("id") or "")
