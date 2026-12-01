@@ -62,7 +62,7 @@ def test_guardian_detects_invalid_lifecycle_transitions_and_state_mismatch():
         "lead_customer_lifecycle": [{"lead_id": "lead-1", "stage": "contacted"}],
         "lead_customer_lifecycle_events": [{
             "id": "event-1", "lead_id": "lead-1", "event_type": "stage_changed",
-            "from_stage": "approved_lead", "to_stage": "customer",
+            "from_stage": "approved_lead", "to_stage": "not-a-stage",
             "created_at": "2026-11-30T10:00:00Z",
         }],
     }
