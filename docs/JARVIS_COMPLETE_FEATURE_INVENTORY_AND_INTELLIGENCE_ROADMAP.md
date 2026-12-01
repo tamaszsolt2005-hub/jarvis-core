@@ -1,3 +1,5 @@
+> **FELÜLÍRÓ TERMÉKDEFINÍCIÓ – 2026-12-01:** a JARVIS elsődleges célja nem a CRM vagy az általános ügyfélszerzés, hanem az interneten felkutatott vállalatok mély, forrásolt feltérképezése, a releváns dokumentumok és üzleti információk összegyűjtése, a vállalati problémák feltárása, majd az adott cég számára legoptimálisabb SaaS-szolgáltatás bizonyítékokon alapuló kiválasztása és indoklása. A CRM, outreach, task, lifecycle és outcome-learning ezt a központi kutatási és ajánlási folyamatot támogatja. A részletes, elsődleges definíció: [JARVIS központi termékdefiníció](JARVIS_CORE_PRODUCT_DEFINITION.md). Az alábbi korábbi roadmap-bejegyzéseket ennek megfelelően kell értelmezni; ahol más prioritás látszik, ez a definíció az irányadó.
+
 > **Point-in-time prediction snapshots – 2026-12-01:** a review-event trigger migration now captures the current Lead business-fit score, research confidence, valid evidence count + source snapshot, market-pattern confidence/evidence coverage, or SaaS-opportunity weighted score + six dimensions at the exact review transaction. Existing RPC signatures stay unchanged; old rows and nonterminal events remain NULL. Later CRM outcomes are linked only to the latest Lead snapshot captured no later than the outcome timestamp. Raw ranking scores are evaluated with ROC AUC/average precision; they are never mislabeled as calibrated probabilities. Brier/ECE are shown only for explicit probability fields. Migration: `20261201010000_capture_human_decision_prediction_snapshots.sql`; pgTAP coverage added. Repo/CI only; not applied to production.
 
 > **Human Decision Benchmark – 2026-12-01:** az offline, read-only benchmark motorhoz elkészült az additív, DB-oldali prediction snapshot migráció is. A lead, pattern és opportunity döntési eseményeknél szerveroldali trigger rögzíti az adott score-t és a forrás-metaadatokat; a későbbi CRM outcome csak időben korábbi lead snapshothoz kapcsolódik. Nyers score-oknál ROC AUC/average precision használatos, kalibrációs mutató csak explicit probability mezőből számolható. A migráció a PR #48-ban van, productionre még nincs alkalmazva. Nincs modelltréning vagy automatikus score-módosítás. Részletek: [Human Decision Benchmark](HUMAN_DECISION_BENCHMARK.md).
@@ -16,9 +18,9 @@
 
 ## 1. Vezetői összefoglaló
 
-A JARVIS egy összetett, Streamlit-alapú üzleti asszisztens, nem pusztán chat. Meglévő rendszerei a leadfelderítés és kutatás, bizonyíték-alapú scoring, lead review, Task Engine és jóváhagyás, CRM-életciklus, e-mail/inbox feldolgozás, Opportunity Discovery, Intelligence Evidence/Graph, kutatási worker/queue, Research Ops, napi briefing, analitika, audit és biztonságos release/CI.
+A JARVIS központi terméke a vállalati intelligencia és a vállalatspecifikus SaaS-ajánlás: interneten talált cégek mély, forrásolt kutatása; releváns dokumentumok és információk összegyűjtése; vállalati problémák és kielégítetlen igények feltárása; majd a legjobb SaaS-megoldás kiválasztása és indoklása. A lead, CRM, Task, e-mail, approval és outcome-learning rendszerek ezt a központi folyamatot szolgálják ki.
 
-**Összkép:** a fő üzleti modulok jelentős része kódban elkészült, a PR #48 aktuális HEAD-jén a teljes JARVIS CI, CodeQL és dependency audit sikeres. A fő hátralék nem újabb CRUD-funkciók hiánya, hanem a termelési környezetbe történő biztonságos rollout, a valós külső szolgáltatói smoke, az adatokkal végzett teljes üzleti E2E, a scheduler/deploy és a valódi eredményekből történő kalibráció.
+**Összkép:** a repository több szükséges építőelemet tartalmaz (cégfelderítés, dossier/snapshot, evidence, pain hypothesis, cross-company pattern, SaaS opportunity és assessment), de a fő termékértéket a teljes, egy vállalatra végigfuttatott kutatási és SaaS-ajánlási folyamat bizonyítja. A modulok megléte és a CI zöld állapota önmagában nem igazolja, hogy ez a teljes folyamat valós vállalati adatokon már működik. A központi hiányokat és prioritásokat ezért a kutatás mélysége, a bizonyítékok minősége, a problémák feltárása és a SaaS-illesztés alapján kell megítélni.
 
 ## 2. Státuszjelmagyarázat
 
@@ -109,7 +111,11 @@ Következmény: a kód és az izolált tesztek igazolhatók, de a teljes lead→
 6. **Kézi UI smoke:** külön ellenőrzés a mobil/desktop Streamlit felületen; a Playwright CI nem azonos ezzel.
 7. **Production release:** hosting/deploy csak későbbi külön döntés. Jelen dokumentum nem javasolja a PR #48 merge-elését vagy éles release-t.
 
-## 7. Javasolt új intelligencia-fejlesztések
+## 7. Javasolt fejlesztési prioritások a központi termékcél szerint
+
+A korábbi, CRM outcome learninget első helyre tevő sorrend nem a JARVIS elsődleges termékcélját tükrözi. Az új sorrend: (1) vállalati kutatás és dokumentum-/forráslefedettség, (2) strukturált dossier és állításszintű bizonyíték, (3) vállalati problémák és igények feltárása, (4) több SaaS-alternatíva összehasonlítása és optimális ajánlás, (5) többvállalatos pattern intelligence és adatminőség, (6) CRM/outcome feedback a korábbi ajánlások későbbi visszamérésére. A részletes mérce a [központi termékdefinícióban](JARVIS_CORE_PRODUCT_DEFINITION.md) található.
+
+
 
 A cél JARVIS meglévő rendszereinek okosítása, nem újabb menük és CRUD-oldalak hozzáadása.
 
