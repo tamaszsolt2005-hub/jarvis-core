@@ -184,7 +184,7 @@ def render_dashboard_home(
         unsafe_allow_html=True,
     )
 
-    refresh_col, freshness_col = st.columns([1, 4], vertical_alignment="center")
+    refresh_col, freshness_col = st.columns([1, 4])
     with refresh_col:
         refresh = st.button("↻  Adatok frissítése", key="jarvis_home_refresh", width="stretch")
     with freshness_col:
