@@ -1,7 +1,7 @@
 -- Behavioral security and lifecycle tests for database-backed automation switches.
 -- Runs only against the isolated PostgreSQL test database; all writes roll back.
 BEGIN;
-SELECT plan(28);
+SELECT plan(26);
 
 SELECT ok(
   (SELECT relrowsecurity FROM pg_class WHERE oid='public.jarvis_automation_controls'::regclass),
@@ -100,8 +100,8 @@ SELECT set_config(
   true
 );
 SELECT is(
-  jsonb_object_length(public.jarvis_automation_controls_state()->'automations'),
-  5,
+  (SELECT count(*) FROM jsonb_object_keys(public.jarvis_automation_controls_state()->'automations')),
+  5::bigint,
   'admin can read the complete switch state through the RPC'
 );
 SELECT is(
