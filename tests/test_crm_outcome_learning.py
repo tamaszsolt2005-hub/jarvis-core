@@ -190,3 +190,13 @@ def test_completed_outcome_measurement_timestamp_is_recorded():
     task = _task("lead-1", "pozitív: pilot elfogadva")
     report = build_crm_outcome_learning_report([_lead("lead-1")], [task], [], [])
     assert report["leads"][0]["outcome_at"] == task["completed_at"]
+
+
+def test_current_terminal_lifecycle_state_supplies_outcome_timestamp():
+    report = build_crm_outcome_learning_report(
+        [_lead("lead-1")], [],
+        [{"lead_id": "lead-1", "stage": "customer", "updated_at": "2026-12-01T12:00:00Z"}],
+        [],
+    )
+    assert report["leads"][0]["learning_label"] == "positive"
+    assert report["leads"][0]["outcome_at"] == "2026-12-01T12:00:00Z"
