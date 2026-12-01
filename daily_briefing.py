@@ -537,8 +537,6 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
 def main() -> None:
     from jarvis_common import get_service_supabase
     from pathlib import Path
-    from proactive_monitor import run_proactive_monitor
-
     from automation_control import is_automation_enabled
 
     db = get_service_supabase()
@@ -550,18 +548,6 @@ def main() -> None:
     except Exception as exc:
         report_error(exc, module="daily_briefing", operation="build_report", severity="critical", db=db)
         raise
-    try:
-        if is_automation_enabled(db, "proactive_monitor"):
-            report += "\n" + run_proactive_monitor(db)
-        else:
-            report += "\n## Proaktív változásfigyelés\n- A külön adatbázis-kapcsoló kikapcsolt állapotban van; a monitor nem futott le.\n"
-    except Exception as exc:
-        # proactive_monitor reports the original failure centrally; keep this caller-level fallback quiet.
-        report += (
-            "\n## Proaktív változásfigyelés\n"
-            f"- A monitor most nem futott le ({type(exc).__name__}). "
-            "Ellenőrizd, hogy a frissített Supabase-séma telepítve van-e.\n"
-        )
     Path("daily_briefing.md").write_text(report, encoding="utf-8")
     print(report)
 
