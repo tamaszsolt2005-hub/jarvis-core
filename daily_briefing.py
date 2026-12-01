@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from intelligent_lead_scoring import rank_researched_leads
 from lead_workflow import build_lead_workflow_recommendations
+from crm_outcome_learning import build_crm_outcome_learning_report
 from jarvis_errors import report_error
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
@@ -102,6 +103,24 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         "id,title,notes,status,priority,due_at,completed_at,created_at,lead_id"
     ).limit(1000).execute().data or []
 
+    outcome_learning_available = True
+    outcome_learning_report: dict[str, Any] = {}
+    try:
+        lifecycle_states = db.table("lead_customer_lifecycle").select(
+            "lead_id,stage"
+        ).limit(1500).execute().data or []
+        lifecycle_events = db.table("lead_customer_lifecycle_events").select(
+            "id,lead_id,event_type,to_stage,summary,created_at"
+        ).order("created_at", desc=True).limit(3000).execute().data or []
+        outcome_learning_report = build_crm_outcome_learning_report(
+            leads, tasks, lifecycle_states, lifecycle_events, min_cohort_size=3
+        )
+    except Exception as exc:
+        # Keep the briefing useful on older/partially migrated schemas, but do
+        # not silently present missing CRM history as zero outcomes.
+        outcome_learning_available = False
+        report_error(exc, module="daily_briefing", operation="crm_outcome_learning")
+
     research_leads = []
     for row in leads:
         source = str(row.get("source") or "")
@@ -191,6 +210,42 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
             )
     else:
         lines.append("- Nincs olyan strukturált kutatási lead, amelyhez még ne tartozna feladat.")
+
+    lines += ["", "## CRM outcome visszacsatolás"]
+    if not outcome_learning_available:
+        lines.append("- A CRM outcome-adatok most nem olvashatók; a hiányzó adatot nem tekintjük nulla eredménynek.")
+    elif not outcome_learning_report.get("total_leads"):
+        lines.append("- Nincs vizsgálható lead az outcome-elemzéshez.")
+    else:
+        counts = outcome_learning_report["counts"]
+        lines += [
+            f"- Értékes üzleti előrelépés: {counts['positive']}",
+            f"- Negatív üzleti eredmény / elvesztett lead: {counts['negative']}",
+            f"- Válasz / érdeklődés (még nem konverzió): {counts['engagement']}",
+            f"- Válasz nélkül: {counts['no_response']} (nem minősítjük automatikusan negatívnak)",
+            f"- Ellentmondó CRM/task jelzés: {counts['conflict']} (kizárva a tanulásból)",
+            f"- Még nem besorolható: {counts['unknown']}",
+        ]
+        eligible_segments = [
+            item for item in outcome_learning_report["segments"]
+            if item["eligible_for_learning"]
+        ]
+        if eligible_segments:
+            for item in sorted(
+                eligible_segments,
+                key=lambda row: (row["positive_rate"] if row["positive_rate"] is not None else -1,
+                                 row["decision_sample_count"]),
+                reverse=True,
+            )[:5]:
+                lines.append(
+                    f"- Tanulási minta – {item['dimension']}={item['value']}: "
+                    f"{item['decision_sample_count']} döntési eset, "
+                    f"pozitív arány {item['positive_rate']:.0%} "
+                    f"({item['positive_count']} pozitív / {item['negative_count']} negatív)."
+                )
+        else:
+            lines.append("- Még nincs legalább 3 pozitív/negatív döntési esetet tartalmazó összehasonlítható csoport; a rendszer nem tanul kis mintából.")
+        lines.append("- Az elemzés read-only; nem írja át a leadpontszámokat és nem indít kapcsolatfelvételt.")
 
     lines += ["", "## Kiemelt nyitott feladatok"]
     lines += [f"- {x.get('title') or 'Névtelen feladat'} (prioritás: {x.get('priority')})" for x in priority_tasks[:10]]
