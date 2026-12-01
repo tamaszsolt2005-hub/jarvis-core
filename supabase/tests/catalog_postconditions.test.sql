@@ -10,6 +10,7 @@ DECLARE
   expected_tables text[] := ARRAY[
     'leads', 'tasks', 'email_drafts', 'settings', 'logs',
     'jarvis_memory', 'jarvis_proactive_state', 'posts', 'audit_chain_state',
+    'jarvis_automation_controls', 'jarvis_automation_control_events',
     'lead_company_aliases', 'lead_contact_candidates'
   ];
 BEGIN
