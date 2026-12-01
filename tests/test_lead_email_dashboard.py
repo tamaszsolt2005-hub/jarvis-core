@@ -214,3 +214,30 @@ def test_saas_email_requires_grounded_product_evidence():
             "Az Inventory SaaS segíthet a készletkezelésben.",
             accepted,
         )
+
+
+
+def test_saas_email_price_must_match_exact_company_accepted_amount():
+    accepted = {
+        "winner": {
+            "name": "Inventory SaaS",
+            "evidence": [{"source_url": "https://vendor.example/features"}],
+        },
+        "review": {
+            "pricing_signal": "price_accepted",
+            "price_amount": 100,
+            "price_currency": "EUR",
+            "price_period": "monthly",
+        },
+    }
+    _validate_saas_email_draft(
+        "Tárgy: Inventory SaaS",
+        "Az Inventory SaaS havi 100 EUR összegért érhető el.",
+        accepted,
+    )
+    with pytest.raises(ValueError):
+        _validate_saas_email_draft(
+            "Tárgy: Inventory SaaS",
+            "Az Inventory SaaS havi 99 EUR összegért érhető el.",
+            accepted,
+        )
