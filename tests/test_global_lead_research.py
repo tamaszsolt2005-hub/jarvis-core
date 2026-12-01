@@ -573,3 +573,8 @@ def test_transient_gemini_429_remains_retryable():
     assert research._is_retryable_research_error(
         CapacityLimited("RESOURCE_EXHAUSTED: temporary capacity contention")
     ) is True
+
+
+def test_gemini_quota_message_is_not_retried_without_status_metadata():
+    error = RuntimeError("RESOURCE_EXHAUSTED: You exceeded your current quota")
+    assert research._is_retryable_research_error(error) is False
