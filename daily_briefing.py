@@ -10,6 +10,7 @@ from intelligent_lead_scoring import rank_researched_leads
 from lead_workflow import build_lead_workflow_recommendations
 from crm_outcome_learning import build_crm_outcome_learning_report
 from evidence_quality_calibration import build_evidence_quality_report
+from opportunity_evidence_audit import build_opportunity_evidence_audits
 from jarvis_errors import report_error
 
 LOCAL_TZ = ZoneInfo("Europe/Budapest")
@@ -135,6 +136,32 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
     except Exception as exc:
         evidence_quality_available = False
         report_error(exc, module="daily_briefing", operation="evidence_quality_calibration")
+
+    opportunity_audit_available = True
+    opportunity_audits: list[dict[str, Any]] = []
+    try:
+        opportunities = db.table("saas_opportunities").select(
+            "id,market_pattern_id,name,summary,status,scoring_status,score_evidence,weighted_score"
+        ).order("created_at", desc=True).limit(250).execute().data or []
+        if opportunities:
+            patterns = db.table("market_problem_patterns").select(
+                "id,title,description,status,confidence"
+            ).limit(500).execute().data or []
+            pattern_links = db.table("market_pattern_pains").select(
+                "market_pattern_id,company_pain_id"
+            ).limit(2000).execute().data or []
+            pains = db.table("business_pain_hypotheses").select(
+                "id,lead_id,snapshot_id,statement,status,confidence,evidence"
+            ).limit(2000).execute().data or []
+            assessments = db.table("opportunity_assessments").select(
+                "id,opportunity_id,market_pattern_id,approval_status,score_evidence,approved_at,created_at"
+            ).order("approved_at", desc=True).limit(1000).execute().data or []
+            opportunity_audits = build_opportunity_evidence_audits(
+                opportunities, patterns, pattern_links, pains, assessments
+            )
+    except Exception as exc:
+        opportunity_audit_available = False
+        report_error(exc, module="daily_briefing", operation="opportunity_evidence_audit")
 
     research_leads = []
     for row in leads:
@@ -295,6 +322,42 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
         else:
             lines.append("- A high/medium/low bizonyossági kategóriák kalibrálásához még nincs elegendő pozitív/negatív CRM-minta.")
         lines.append("- Csak read-only elemzés; nem módosít forrásreputációt, confidence-ot vagy leadpontszámot.")
+
+    lines += ["", "## Opportunity Evidence Audit – teljes bizonyítéklánc"]
+    if not opportunity_audit_available:
+        lines.append("- Az opportunity audit táblái vagy adatai most nem olvashatók; a lánc állapotát nem tekintjük üresnek.")
+    elif not opportunity_audits:
+        lines.append("- Nincs jelenleg rögzített SaaS üzleti lehetőség.")
+    else:
+        for audit in opportunity_audits:
+            lines.append(
+                f"- **{audit['opportunity_name']}** – állapot: {audit['opportunity_status']}; "
+                f"vállalatok: {audit['company_count']}; bizonyítékok: {audit['evidence_count']} "
+                f"(támogató {audit['supporting_count']}, ellen {audit['contradicting_count']}, "
+                f"kontekstus {audit['context_count']})."
+            )
+            for stage in audit["chain"]:
+                label = stage.get("label") or stage.get("id") or "Ismeretlen"
+                status = stage.get("status") or "nincs státusz"
+                lines.append(f"  - Láncszem [{stage['stage']}]: {label} – {status}.")
+            for item in audit["evidence"]:
+                lines.append(
+                    f"  - Bizonyíték [{item['evidence_type']}]: {item['source_url'] or 'forrás URL hiányzik'}; "
+                    f"dátum: {item['observed_at']}; {item['excerpt'][:240]}"
+                )
+            for item in audit["contradictions"]:
+                lines.append(
+                    f"  - **ELLENTMONDÁS / ellenbizonyíték:** {item.get('detail') or item.get('excerpt') or item.get('type')}; "
+                    f"forrás: {item.get('source_url') or 'nincs megadva'}."
+                )
+            for item in audit["missing_information"]:
+                lines.append(f"  - **HIÁNYZÓ INFORMÁCIÓ:** {item}")
+            lines.append(
+                "  - Pontozási lefedettség: " + ", ".join(
+                    f"{key}={value}" for key, value in audit["score_dimension_coverage"].items()
+                ) + "."
+            )
+        lines.append("- Az audit csak explicit módon rögzített bizonyítékot és ellentmondást mutat; nem állítja, hogy a fel nem jegyzett ellentmondás nem létezik. Csak olvas, nem módosít opportunity-t vagy pontszámot.")
 
     lines += ["", "## Kiemelt nyitott feladatok"]
     lines += [f"- {x.get('title') or 'Névtelen feladat'} (prioritás: {x.get('priority')})" for x in priority_tasks[:10]]
