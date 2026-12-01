@@ -83,6 +83,28 @@ def _load_rows(db: Any, table: str, columns: str, limit: int = 1000) -> list[dic
     return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
 
+def _load_all_rows(
+    db: Any, table: str, columns: str, *, page_size: int = 500, max_rows: int = 10000
+) -> list[dict[str, Any]]:
+    """Read a complete bounded catalogue using stable PostgREST range pagination."""
+    if not 1 <= page_size <= 1000 or not 1 <= max_rows <= 10000:
+        raise ValueError("Invalid catalogue pagination bounds.")
+    result: list[dict[str, Any]] = []
+    for offset in range(0, max_rows, page_size):
+        response = (
+            db.table(table).select(columns)
+            .range(offset, min(offset + page_size - 1, max_rows - 1))
+            .execute()
+        )
+        rows = getattr(response, "data", None) or []
+        if not isinstance(rows, list):
+            raise RuntimeError(f"Invalid {table} catalogue response.")
+        result.extend(row for row in rows if isinstance(row, dict))
+        if len(rows) < page_size:
+            break
+    return result[:max_rows]
+
+
 def _score_snapshot_assessment(dossier: dict[str, Any]) -> dict[str, Any]:
     """Score only the versioned, validated assessment stored in the latest snapshot."""
     assessment = dossier.get("lead_fit_assessment")
@@ -711,9 +733,10 @@ def render_lead_review_page(
                     )
                     if st.button("Teljes SaaS-összehasonlítás futtatása", key=f"lead_saas_suggest_{lead_id}"):
                         try:
-                            saas_rows = _load_rows(
+                            saas_rows = _load_all_rows(
                                 db, "saas_opportunities",
-                                "id,market_pattern_id,name,summary,status,discovery_fingerprint", 500,
+                                "id,market_pattern_id,name,summary,status,discovery_fingerprint",
+                                page_size=500, max_rows=10000,
                             )
                             pattern_rows = _load_rows(
                                 db, "market_problem_patterns",
@@ -725,7 +748,7 @@ def render_lead_review_page(
                             )
                             company_pains = [item for item in pain_rows if str(item.get("lead_id")) == lead_id]
                             universe = collect_saas_universe(
-                                saas_opportunities=saas_rows, market_patterns=pattern_rows, limit=500,
+                                saas_opportunities=saas_rows, market_patterns=pattern_rows, limit=10000,
                             )
                             prior_cases = []
                             try:
