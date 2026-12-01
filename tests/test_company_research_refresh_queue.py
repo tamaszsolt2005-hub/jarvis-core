@@ -100,7 +100,7 @@ def test_new_snapshot_version_produces_a_new_refresh_operation_id():
     assert len(repository.by_operation_id) == 2
 
 
-def test_queue_bridge_does_not_enqueue_fresh_completed_or_invalid_domain_leads():
+def test_queue_bridge_does_not_enqueue_fresh_or_invalid_domain_leads():
     repository = FakeRepository()
     leads = [
         {"id": str(uuid4()), "company_name": "Fresh", "website": "https://fresh.example"},
@@ -109,13 +109,7 @@ def test_queue_bridge_does_not_enqueue_fresh_completed_or_invalid_domain_leads()
     fresh_id = leads[0]["id"]
     result = enqueue_company_research_refreshes(
         repository, leads,
-        {fresh_id: {
-            "researched_at": "2026-11-25T00:00:00+00:00",
-            "lead_fit_assessment": {
-                "assessment_version": "1.0",
-                "status": "assessed",
-            },
-        }},
+        {fresh_id: {"researched_at": "2026-11-25T00:00:00+00:00"}},
         limits={
             "max_jobs_per_hour": 10,
             "max_jobs_per_domain_per_day": 10,

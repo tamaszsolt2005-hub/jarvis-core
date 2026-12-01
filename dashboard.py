@@ -72,6 +72,7 @@ from lead_workflow import (
 from safe_http import safe_get, close_response
 from decision_support import decision_support_instructions
 from health_check import run_self_diagnostics
+from data_quality_guardian import render_data_quality_guardian_page
 from company_research_store import get_company_research_history
 from company_research_execution import GeminiGoogleSearchCompanyResearchProvider
 from opportunity_evaluator import evaluate_opportunity_candidate
@@ -643,6 +644,14 @@ def render_opportunity_center_page(db: Any) -> None:
         "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. "
         "Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba."
     )
+    if st.button("◈  Adatminőség-figyelő megnyitása", key="jarvis_opportunity_data_quality_guardian"):
+        st.session_state["_jarvis_show_data_quality_guardian"] = True
+    if st.session_state.get("_jarvis_show_data_quality_guardian"):
+        if st.button("Vissza az Opportunity Centerhez", key="jarvis_data_quality_guardian_back"):
+            st.session_state["_jarvis_show_data_quality_guardian"] = False
+            st.rerun()
+        render_data_quality_guardian_page(db)
+        return
     pains_status: dict[str, Any] = {}
     patterns_status: dict[str, Any] = {}
     ideas_status: dict[str, Any] = {}

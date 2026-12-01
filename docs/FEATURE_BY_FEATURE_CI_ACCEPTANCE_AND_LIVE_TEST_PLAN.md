@@ -1,12 +1,6 @@
-> **FELÜLÍRÓ TERMÉKDEFINÍCIÓ – 2026-12-01:** a JARVIS elsődleges célja nem a CRM vagy az általános ügyfélszerzés, hanem az interneten felkutatott vállalatok mély, forrásolt feltérképezése, a releváns dokumentumok és üzleti információk összegyűjtése, a vállalati problémák feltárása, majd az adott cég számára legoptimálisabb SaaS-szolgáltatás bizonyítékokon alapuló kiválasztása és indoklása. A CRM, outreach, task, lifecycle és outcome-learning ezt a központi kutatási és ajánlási folyamatot támogatja. A részletes, elsődleges definíció: [JARVIS központi termékdefiníció](JARVIS_CORE_PRODUCT_DEFINITION.md). Az alábbi korábbi roadmap-bejegyzéseket ennek megfelelően kell értelmezni; ahol más prioritás látszik, ez a definíció az irányadó.
-
 # JARVIS – Funkciónkénti CI-elfogadás és későbbi éles tesztelés
 
 Dátum: 2026-12-01
-
-## Termékcél, amelyhez a CI-elfogadás igazodik
-
-A funkciók elfogadása a JARVIS központi feladatát szolgálja: egy interneten megtalált vállalat mély, forrásolt kutatását, a releváns dokumentumok feldolgozását, az üzleti problémák feltárását és a vállalat számára legjobb SaaS-szolgáltatás bizonyítékokon alapuló kiválasztását. A CRM/outreach és outcome-learning támogató, későbbi réteg. A teljes termékdefiníció és az elfogadási kritériumok: [JARVIS_CORE_PRODUCT_DEFINITION.md](JARVIS_CORE_PRODUCT_DEFINITION.md).
 
 ## Alapelv
 A fejlesztés jelenlegi szakaszában minden új funkciót kód és automatizált CI-tesztek alapján validálunk. Egy funkció akkor dokumentálható kód szerint elfogadottként, ha a célzott tesztjei és a teljes kötelező CI zöld ugyanazon commiton. Ekkor rögzítjük a commitot, a CI-futást, a tesztelt viselkedést és a fennmaradó korlátokat.

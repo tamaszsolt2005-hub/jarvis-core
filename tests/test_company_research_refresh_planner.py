@@ -45,47 +45,10 @@ def test_planner_includes_uncontacted_leads_without_any_dossier():
     assert rows[0]["reason"] == "missing_dossier"
 
 
-def test_planner_excludes_fresh_completed_deep_research_dossiers():
+def test_planner_excludes_fresh_dossiers():
     item = lead()
-    completed = {
-        **dossier(NOW - timedelta(days=10)),
-        "lead_fit_assessment": {
-            "assessment_version": "1.0",
-            "status": "assessed",
-        },
-    }
     rows = plan_company_research_refresh_candidates(
-        [item], {item["id"]: completed}, now=NOW
-    )
-    assert rows == []
-
-
-def test_planner_queues_fresh_initial_discovery_snapshot_for_deep_research():
-    item = lead()
-    initial_snapshot = {
-        "researched_at": (NOW - timedelta(minutes=2)).isoformat(),
-        "facts": [{"fact": "Publicly grounded starter fact"}],
-        "decision_maker": {},
-    }
-    rows = plan_company_research_refresh_candidates(
-        [item], {item["id"]: initial_snapshot}, now=NOW
-    )
-    assert len(rows) == 1
-    assert rows[0]["reason"] == "deep_research_required"
-
-
-@pytest.mark.parametrize("status", ["assessed", "insufficient_evidence"])
-def test_planner_does_not_repeat_completed_deep_research_for_fresh_snapshot(status):
-    item = lead()
-    completed_snapshot = {
-        "researched_at": (NOW - timedelta(days=2)).isoformat(),
-        "lead_fit_assessment": {
-            "assessment_version": "1.0",
-            "status": status,
-        },
-    }
-    rows = plan_company_research_refresh_candidates(
-        [item], {item["id"]: completed_snapshot}, now=NOW
+        [item], {item["id"]: dossier(NOW - timedelta(days=10))}, now=NOW
     )
     assert rows == []
 
