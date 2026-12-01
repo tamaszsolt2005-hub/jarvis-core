@@ -235,7 +235,7 @@ def analyze_data_quality(
             )
         except ValueError:
             canonical_url = raw_url.casefold().rstrip("/")
-        excerpt = re.sub(r"\\s+", " ", str(evidence.get("excerpt") or "").strip().casefold())
+        excerpt = re.sub(r"\s+", " ", str(evidence.get("excerpt") or "").strip().casefold())
         key = (
             str(evidence.get("source_domain") or ""),
             str(evidence.get("entity_id") or ""),
