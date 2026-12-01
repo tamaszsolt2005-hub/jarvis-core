@@ -333,3 +333,17 @@ def test_later_unverified_review_does_not_erase_a_real_paid_signal():
     )
     assert len(signals) == 1
     assert signals[0]["pricing_signal"] == "paid_pilot"
+
+
+
+def test_google_search_results_page_is_not_accepted_as_primary_evidence():
+    result = validate_company_saas_recommendation(
+        _recommendation(evidence=[{
+            "source_url": "https://www.google.com/search?q=inventory+saas",
+            "excerpt": "The platform supports inventory reconciliation workflows.",
+        }]),
+        company_pains=[{"id": "pain-1", "evidence": [
+            {"source_url": "https://example.com/pain", "excerpt": "Manual inventory reconciliation is documented by the company."}
+        ]}],
+    )
+    assert result["winner_id"] is None
