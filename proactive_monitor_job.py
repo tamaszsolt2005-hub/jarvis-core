@@ -1,4 +1,4 @@
-"""GitHub Actions entry point for the daily, read-only proactive monitor."""
+"""GitHub Actions entry point for the daily proactive monitor and its technical snapshot."""
 from __future__ import annotations
 
 from automation_control import is_automation_enabled
