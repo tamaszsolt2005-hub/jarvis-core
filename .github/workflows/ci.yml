@@ -830,7 +830,7 @@ jobs:
           test "$remaining" = "2"
           index_count="$(PGPASSWORD=postgres psql "$preflight_url" --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='leads' AND indexname='leads_email_normalized_uidx'")"
           test "$index_count" = "0"
-      - name: Replay remaining production-ledger migrations and verify all 41 files
+      - name: Replay remaining production-ledger migrations and verify all 42 files
         shell: bash
         run: |
           set -euo pipefail
