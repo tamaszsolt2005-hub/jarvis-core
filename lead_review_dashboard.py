@@ -848,7 +848,7 @@ def render_lead_review_page(
                             )
                             try:
                                 jarvis_memory_rows = _load_rows(
-                                    db, "jarvis_memory", "category,content,source", 5,
+                                    db, "jarvis_memory", "category,content,source", 3,
                                 )
                                 jarvis_business_memory = [
                                     item for item in jarvis_memory_rows if item.get("content")
