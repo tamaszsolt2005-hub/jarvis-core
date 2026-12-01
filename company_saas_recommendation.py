@@ -226,6 +226,55 @@ def find_similar_company_precedents(
     return sorted(matches, key=lambda item: (-item["similarity"], item["case_id"]))[:limit]
 
 
+def extract_company_saas_validation_signals(
+    *,
+    recommendations: list[dict[str, Any]],
+    reviews: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Attach explicit pricing events only to the exact SaaS winner they reviewed."""
+    recommendation_by_id = {
+        str(item.get("id")): item for item in recommendations
+        if isinstance(item, dict) and item.get("id")
+    }
+    signals = []
+    for review in sorted(reviews or [], key=lambda item: str(item.get("created_at") or "")):
+        if not isinstance(review, dict):
+            continue
+        recommendation = recommendation_by_id.get(str(review.get("recommendation_id") or ""))
+        if not recommendation:
+            continue
+        saved = recommendation.get("recommendation")
+        if not isinstance(saved, dict):
+            continue
+        winner_id = str(saved.get("winner_id") or "")
+        winner = next(
+            (item for item in saved.get("alternatives", [])
+             if isinstance(item, dict) and str(item.get("id") or "") == winner_id),
+            None,
+        )
+        if not winner:
+            continue
+        signal = _text(review.get("pricing_signal") or "unverified", 40)
+        if signal not in {
+            "unverified", "verbal_interest", "budget_confirmed", "price_accepted",
+            "paid_pilot", "paid_customer", "price_rejected",
+        }:
+            signal = "unverified"
+        signals.append({
+            "candidate_id": winner_id,
+            "name": _text(winner.get("name"), 240),
+            "website": _public_url(winner.get("website")),
+            "decision": _text(review.get("decision"), 40),
+            "pricing_signal": signal,
+            "price_amount": review.get("price_amount"),
+            "price_currency": _text(review.get("price_currency"), 3),
+            "price_period": _text(review.get("price_period"), 40),
+            "evidence_summary": _text(review.get("evidence_summary"), 500),
+            "created_at": _text(review.get("created_at"), 80),
+        })
+    return signals[-30:]
+
+
 def build_company_saas_recommendation_prompt(
     *,
     company: dict[str, Any],
@@ -233,6 +282,7 @@ def build_company_saas_recommendation_prompt(
     pains: list[dict[str, Any]],
     saas_universe: list[dict[str, Any]],
     similar_company_memory: list[dict[str, Any]],
+    company_pricing_validation: list[dict[str, Any]] | None = None,
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
@@ -276,6 +326,7 @@ def build_company_saas_recommendation_prompt(
             for item in saas_universe[:PROMPT_CANDIDATES]
         ],
         "similar_company_memory": similar_company_memory[:3],
+        "target_company_pricing_validation": (company_pricing_validation or [])[-10:],
     }
     return (
         "You are JARVIS Company-Specific SaaS Recommendation Engine. Compare ALL supplied SaaS "
@@ -311,6 +362,7 @@ def validate_company_saas_recommendation(
     company_pains: list[dict[str, Any]],
     allowed_precedent_ids: set[str] | None = None,
     grounded_source_urls: set[str] | None = None,
+    company_pricing_validation: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Validate model output and compute a comparable score without inventing WTP."""
     if not isinstance(raw, dict) or not isinstance(raw.get("alternatives"), list):
@@ -342,11 +394,30 @@ def validate_company_saas_recommendation(
                 scores[dimension] = None
             else:
                 scores[dimension] = float(value)
-        # No structured, company-specific pricing-validation event exists in the
-        # current input contract. Public pricing and similar-company purchases
-        # cannot establish willingness to pay for the target company.
-        price_signal = "unverified"
-        scores["willingness_to_pay"] = None
+        # Only an explicit human-recorded pricing event for this same SaaS
+        # winner at this target company can populate willingness-to-pay.
+        matching_signals = [
+            signal for signal in (company_pricing_validation or [])
+            if isinstance(signal, dict) and (
+                _text(signal.get("candidate_id"), 100) == option_id
+                or (
+                    _text(signal.get("name"), 240).casefold() == name.casefold()
+                    and _text(signal.get("name"), 240)
+                )
+                or (
+                    _public_url(signal.get("website")) is not None
+                    and _public_url(signal.get("website")) == _public_url(item.get("website"))
+                )
+            )
+        ]
+        latest_signal = matching_signals[-1] if matching_signals else {}
+        price_signal = _text(latest_signal.get("pricing_signal") or "unverified", 40)
+        wtp_scores = {
+            "unverified": None, "verbal_interest": 35.0, "budget_confirmed": 55.0,
+            "price_accepted": 75.0, "paid_pilot": 90.0, "paid_customer": 100.0,
+            "price_rejected": 0.0,
+        }
+        scores["willingness_to_pay"] = wtp_scores.get(price_signal, None)
         usable = [key for key, value in scores.items() if value is not None]
         available_weight = sum(SCORE_WEIGHTS[key] for key in usable)
         score = None
@@ -375,6 +446,10 @@ def validate_company_saas_recommendation(
             "weighted_score": score,
             "price_signal": price_signal,
             "public_pricing_context": _text(item.get("public_pricing_context"), 500),
+            "validated_price_amount": latest_signal.get("price_amount"),
+            "validated_price_currency": _text(latest_signal.get("price_currency"), 3),
+            "validated_price_period": _text(latest_signal.get("price_period"), 40),
+            "pricing_evidence_summary": _text(latest_signal.get("evidence_summary"), 500),
             "expected_roi": _text(item.get("expected_roi"), 500),
             "why_fit": _text(item.get("why_fit"), 1200),
             "why_not": _text(item.get("why_not"), 1200),
