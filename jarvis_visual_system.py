@@ -99,6 +99,19 @@ def inject_jarvis_visual_system() -> None:
           background:transparent !important;
         }
 
+        .jarvis-live {
+          color:#8edcff !important;
+          font-size:.78rem !important;
+          font-weight:820 !important;
+          letter-spacing:.16em !important;
+        }
+        .jarvis-profile {
+          color:#d9f5ff !important;
+          background:radial-gradient(circle at 30% 20%,#235f8d,#0c2947 72%) !important;
+          border:1px solid rgba(98,194,242,.5) !important;
+          box-shadow:0 0 18px rgba(37,130,194,.18),inset 0 1px rgba(255,255,255,.09) !important;
+        }
+
         /* KPI surfaces: consistent height, contrast and numeric alignment. */
         [data-testid="stMetric"] {
           min-height:116px;
