@@ -7,7 +7,7 @@ LANGUAGE sql STABLE
 AS $jwt$ SELECT COALESCE(NULLIF(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $jwt$;
 GRANT USAGE ON SCHEMA auth TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.jwt() TO authenticated;
-SELECT plan(15);
+SELECT plan(17);
 
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.company_research_runtime_control'::regclass),
   'worker runtime control enforces RLS');
@@ -22,6 +22,20 @@ SELECT ok(NOT has_table_privilege('authenticated','public.company_research_runti
 SELECT ok(has_function_privilege('authenticated','public.company_research_worker_control_state()','EXECUTE')
   AND has_function_privilege('authenticated','public.company_research_worker_set_paused(boolean,text)','EXECUTE'),
   'authenticated role can call guarded control RPCs');
+SET LOCAL ROLE authenticated;
+SET LOCAL search_path = public, extensions;
+SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"admin"}}',true);
+SELECT throws_ok(
+  $SELECT public.company_research_worker_control_state()$,
+  '42501', 'research_control_read_forbidden',
+  'worker control read rejects a role claim without an authenticated UID'
+);
+SELECT throws_ok(
+  $SELECT public.company_research_worker_set_paused(true,'Missing UID must be rejected')$,
+  '42501', 'research_control_write_forbidden',
+  'worker control write rejects a role claim without an authenticated UID'
+);
+RESET ROLE;
 SELECT ok(NOT has_function_privilege('anon','public.company_research_worker_control_state()','EXECUTE')
   AND NOT has_function_privilege('anon','public.company_research_worker_set_paused(boolean,text)','EXECUTE'),
   'anon cannot call control RPCs');
