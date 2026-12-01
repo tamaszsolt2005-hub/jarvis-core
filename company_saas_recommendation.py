@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 RECOMMENDATION_VERSION = "1.0"
-MAX_CANDIDATES = 40
+MAX_CANDIDATES = 500
 MAX_EVIDENCE_PER_OPTION = 12
 VALID_WTP = {"unverified", "weak", "moderate", "strong", "paid"}
 VALID_OUTCOMES = {"positive", "mixed", "negative", "unknown"}
