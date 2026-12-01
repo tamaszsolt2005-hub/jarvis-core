@@ -131,6 +131,79 @@ def _company_context(lead: dict[str, Any], snapshot: dict[str, Any] | None) -> s
     ])[:6500]
 
 
+def _accepted_saas_recommendation_for_lead(
+    lead_id: str,
+    recommendations: list[dict[str, Any]],
+    reviews: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Return only the latest explicitly accepted recommendation with a provisional winner."""
+    latest_review: dict[str, dict[str, Any]] = {}
+    for review in sorted(reviews or [], key=lambda row: str(row.get("created_at") or "")):
+        if isinstance(review, dict) and review.get("recommendation_id"):
+            latest_review[str(review["recommendation_id"])] = review
+    candidates = sorted(
+        [
+            row for row in recommendations or []
+            if isinstance(row, dict) and str(row.get("lead_id") or "") == str(lead_id)
+        ],
+        key=lambda row: str(row.get("created_at") or ""),
+        reverse=True,
+    )
+    for row in candidates:
+        review = latest_review.get(str(row.get("id") or ""), {})
+        saved = row.get("recommendation") if isinstance(row.get("recommendation"), dict) else {}
+        winner_id = str(saved.get("winner_id") or "")
+        winner = next(
+            (item for item in saved.get("alternatives", [])
+             if isinstance(item, dict) and str(item.get("id") or "") == winner_id),
+            None,
+        )
+        if (
+            row.get("status") == "provisional"
+            and review.get("decision") == "accepted"
+            and winner
+        ):
+            return {
+                "id": str(row.get("id")),
+                "recommendation": saved,
+                "winner": winner,
+                "review": review,
+            }
+    return None
+
+
+def _saas_offer_context(accepted: dict[str, Any]) -> str:
+    """Format the exact human-accepted SaaS option and its evidence for an email draft."""
+    winner = accepted.get("winner") if isinstance(accepted.get("winner"), dict) else {}
+    review = accepted.get("review") if isinstance(accepted.get("review"), dict) else {}
+    evidence = [
+        str(item.get("source_url"))
+        for item in winner.get("evidence", [])
+        if isinstance(item, dict) and _safe_public_source(item.get("source_url"))
+    ][:8]
+    signal = str(review.get("pricing_signal") or "unverified")
+    lines = [
+        f"Elfogadott SaaS-megoldás: {str(winner.get('name') or '')[:240]}",
+        f"Szolgáltató: {str(winner.get('provider') or 'nincs igazolva')[:160]}",
+        f"Termékoldal: {str(winner.get('website') or 'nincs igazolva')[:500]}",
+        f"Miért illeszkedik: {str(winner.get('why_fit') or '')[:1000]}",
+        f"Korlátok és ellenérvek: {str(winner.get('why_not') or '')[:800]}",
+        f"Várható üzleti érték (hipotézis): {str(winner.get('expected_roi') or 'nincs igazolva')[:500]}",
+        f"Nyilvános árazási információ: {str(winner.get('public_pricing_context') or 'nincs igazolva')[:400]}",
+        f"Ügyféloldali fizetési jel: {signal}",
+        "Termékállítások ellenőrzött forrásai:",
+        *(f"- {url}" for url in evidence),
+    ]
+    if signal in {"price_accepted", "paid_pilot", "paid_customer"} and review.get("price_amount") is not None:
+        lines.append(
+            f"A cég által elfogadott/teljesített ár: {review.get('price_amount')} "
+            f"{review.get('price_currency') or ''} / {review.get('price_period') or 'időszak nélkül'}"
+        )
+    if review.get("evidence_summary"):
+        lines.append(f"Ügyfélvalidációs bizonyíték: {str(review.get('evidence_summary'))[:500]}")
+    return "\n".join(lines)[:5000]
+
+
 def render_email_center(
     db: Any,
     *,
