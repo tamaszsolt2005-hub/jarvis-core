@@ -86,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
 
     # Database/authentication errors intentionally fail the workflow step. A
     # disabled or missing row is a clean skip; a failed DB read never runs work.
+    if not os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip():
+        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is required for the automation gate; refusing a public-key fallback.")
     db = get_service_supabase()
     enabled = is_automation_enabled(db, args.automation_key)
     output = f"enabled={'true' if enabled else 'false'}"
