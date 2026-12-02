@@ -67,6 +67,38 @@ No automation was enabled. No email was sent. No worker or scheduler was started
 4. Only then apply the two remaining privilege-lockdown migrations and verify direct table DML is denied while the RPC paths continue to work.
 
 
-## Verification run
+## Verification status — 2026-12-02 (rechecked)
 
-The full `JARVIS CI` workflow is triggered from the current `main` branch after this update. It includes Python compilation, the full pytest/AppTest/browser suite, responsive screenshot artifacts, isolated PostgreSQL integration, and backup/restore integration.
+The production migration ledger was queried directly after the earlier update:
+
+- All seven repository migration versions listed above are present under their exact version/name pairs.
+- The two release-gated privilege migrations below are absent from the production ledger.
+- The ledger contains 46 applied migrations in total.
+- No migration was re-applied during this verification.
+
+The GitHub Actions run list was queried for the then-current `main` commit `5f22d90e3e4620928b797f0adc94a0b0938c2911` with the `push` event. It returned no workflow run. Therefore the full CI suite has **not** been confirmed as run against that commit. The previous wording that the workflow had been triggered is withdrawn; a push-triggered run was not visible in GitHub Actions.
+
+A current-main Streamlit browser preview was also not available for inspection in this session. The static CSS checks above do not substitute for Python compilation, automated tests, or visual acceptance.
+
+### Current status and safe next actions
+
+| Area | Status |
+|---|---|
+| GitHub source on `main` | Updated; latest recorded commit: `5f22d90e3e4620928b797f0adc94a0b0938c2911` |
+| Static visual-system checks | Passed |
+| Full CI against that commit | Not run / not confirmed |
+| Streamlit visual acceptance on current `main` | Pending |
+| Seven additive production migrations | Verified present |
+| Two privilege-lockdown migrations | Intentionally pending |
+| Automation switches | Disabled; no workers or schedulers started |
+| Hosting deployment | Not performed |
+
+Recommended sequence:
+
+1. Open the existing GitHub Codespace for `tamaszsolt2005-hub/jarvis-core` on the `main` branch and synchronize it to the latest `origin/main`. Do not create a branch.
+2. Run the repository's full CI workflow from that exact checkout. Record the commit SHA and the complete test result, including PostgreSQL and backup/restore integration.
+3. Start Streamlit in that same checkout and inspect the Dashboard, Opportunity Center, lead review, and responsive/mobile layouts. Share the preview URL and the commit SHA used for the preview so visual acceptance can be completed.
+4. Verify the task-write RPCs and `upsert_company_lead` against the actual deployed application version, with an authorized test identity.
+5. Only after steps 2–4 pass, apply the two pending privilege migrations and verify that direct table writes are denied while the RPC flows still work.
+
+Until those prerequisites are met, keep the two privilege migrations unapplied. This avoids locking out an older running application. No deployment, automation start, or additional production schema change is authorized by this verification note.
