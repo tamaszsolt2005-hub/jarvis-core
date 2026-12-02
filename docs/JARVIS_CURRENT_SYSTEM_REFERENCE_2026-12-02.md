@@ -1,4 +1,4 @@
-# JARVIS – teljes, aktuális rendszerkézikönyv
+> **2026-12-02 – AKTUÁLIS FELÜLÍRÓ ÁLLAPOT:** a repo/PR/CI állapot és a P0–P3 végrehajtási sorrend elsődleges forrása a [2026-12-02 dokumentációs audit és végrehajtási alap](20261202_DOCUMENTATION_AUDIT_AND_EXECUTION_BASELINE.md). PR #48/#52/#53/#55 merge-ölt; PR #61 és #62 nyitott, a #62 a #61 branch-re épül. A #62 korábbi CI-futásában a két PostgreSQL integrációs job sikeres, a fő tesztjob még futott; az újabb dokumentációs commitok CI-eredményét külön ellenőrizni kell. Az alábbi korábbi PR/CI pillanatképek történetiek, nem aktuális státuszok.\n\n# JARVIS – teljes, aktuális rendszerkézikönyv
 
 **Frissítve:** 2026-12-02  
 **Alap:** `main` HEAD `434087ae0f7e152fdb04966bcc3f6ca43bdc9e9f`  
