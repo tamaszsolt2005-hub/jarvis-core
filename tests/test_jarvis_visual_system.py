@@ -133,3 +133,12 @@ def test_status_pill_restricts_tones_and_escapes_untrusted_text():
     assert 'class="jarvis-pill info"' in pill
     assert "<script>" not in pill
     assert "&lt;script&gt;" in pill
+
+def test_analytics_kpi_cards_use_a_responsive_minimum_width_grid():
+    css = _visual_css()
+    analytics = (ROOT / "jarvis_analytics.py").read_text(encoding="utf-8")
+    assert ".jarvis-kpi-grid" in css
+    assert "repeat(auto-fit,minmax(min(100%,180px),1fr))" in css
+    assert '<div class="jarvis-kpi-grid">' in analytics
+    assert "st.columns(5)" not in analytics
+
