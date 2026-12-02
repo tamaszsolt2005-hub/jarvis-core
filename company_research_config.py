@@ -95,12 +95,12 @@ class CompanyResearchRuntimeConfig:
             input_price_microusd_per_million_tokens=integer("JARVIS_COMPANY_RESEARCH_INPUT_PRICE_MICROUSD_PER_MILLION_TOKENS"),
             output_price_microusd_per_million_tokens=integer("JARVIS_COMPANY_RESEARCH_OUTPUT_PRICE_MICROUSD_PER_MILLION_TOKENS"),
             pricing_model=str(source.get("JARVIS_COMPANY_RESEARCH_PRICING_MODEL") or "").strip(),
-            search_price_microusd_per_thousand_queries=integer("JARVIS_COMPANY_RESEARCH_SEARCH_PRICE_MICROUSD_PER_THOUSAND_QUERIES"),
+            search_price_microusd_per_thousand_queries=0,  # URL Context has no Search grounding fee
             max_daily_cost_microusd=integer("JARVIS_COMPANY_RESEARCH_MAX_DAILY_COST_MICROUSD"),
             max_jobs_per_hour=integer("JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_HOUR"),
             max_jobs_per_domain_per_day=integer("JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_DOMAIN_PER_DAY"),
             max_concurrent_jobs=integer("JARVIS_COMPANY_RESEARCH_MAX_CONCURRENT_JOBS"),
-            max_search_queries_per_attempt=integer("JARVIS_COMPANY_RESEARCH_MAX_SEARCH_QUERIES_PER_ATTEMPT", 0),
+            max_search_queries_per_attempt=0,  # Google Search grounding is disabled in free-tier mode
             max_input_tokens_per_attempt=integer("JARVIS_COMPANY_RESEARCH_MAX_INPUT_TOKENS", 12000),
             max_output_tokens_per_attempt=integer("JARVIS_COMPANY_RESEARCH_MAX_OUTPUT_TOKENS", 2048),
             max_attempts=integer("JARVIS_COMPANY_RESEARCH_MAX_PROVIDER_ATTEMPTS", 1),
