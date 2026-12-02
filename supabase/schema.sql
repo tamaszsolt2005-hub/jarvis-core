@@ -850,6 +850,11 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
 
+  IF p_content ~* '(api[_ -]?key|service[_ -]?role|password|jelszó|token|secret|@|\\+?[0-9][0-9 ()-]{7,}|bankszámla|bankkártya|egészségügyi|diagnózis|gyógyszer|politikai nézet|vallás)' THEN
+    RAISE EXCEPTION 'Sensitive or personal data cannot be stored in JARVIS memory'
+      USING ERRCODE = '22023';
+  END IF;
+
   UPDATE public.jarvis_memory
      SET active = false
    WHERE id = p_old_id AND active = true;
