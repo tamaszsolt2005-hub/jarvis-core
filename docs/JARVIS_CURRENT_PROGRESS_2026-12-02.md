@@ -101,10 +101,6 @@ A felület vizuális és használhatósági ellenőrzését a tulajdonos végzi;
 
 
 
-**A JARVIS kód- és tesztoldala jelenleg jó állapotban van, de még nem minősíthető teljesen kész, éles üzemben igazolt rendszernek.** A lényegi hátralék nem újabb dashboard-elemek vagy funkciók gyártása, hanem a P0 éles jogosultsági/DB-kompatibilitási kapu, a valós szolgáltatói smoke és a teljes üzleti folyamat bizonyítása.
-
-A felület vizuális és használhatósági ellenőrzését a tulajdonos végzi; ez a dokumentáció nem állítja, hogy az asszisztens manuálisan átvizsgálta a felületet.
-
 ## 6. Működési korlátok
 
 A dokumentáció frissítése nem változtatott production adatot vagy jogosultságot. Nem módosított titkot, nem indított automatizálást, workert vagy schedulert, nem küldött e-mailt, és nem telepítette az alkalmazást.
