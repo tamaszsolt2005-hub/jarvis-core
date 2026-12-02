@@ -22,24 +22,24 @@ IMMUTABLE
 PARALLEL SAFE
 SET search_path = pg_catalog
 AS $$
-  SELECT nullif(
-    regexp_replace(
-      regexp_replace(
-        regexp_replace(
-          lower(
-            split_part(
-              regexp_replace(btrim(coalesce(p_website, '')), '^https?://', '', 'i'),
-              '/', 1
-            )
-          ),
-          '[?#].*$', ''
-        ),
-        '^www[.]', ''
-      ),
-      '[.]$', ''
-    ),
-    ''
-  );
+  WITH candidate AS (
+    SELECT lower(
+      split_part(
+        regexp_replace(btrim(coalesce(p_website, '')), '^https?://', '', 'i'),
+        '/', 1
+      )
+    ) AS host
+  ), cleaned AS (
+    SELECT regexp_replace(
+      regexp_replace(regexp_replace(host, '[?#].*$', ''), '^www[.]', ''), '[.]$', ''
+    ) AS host
+    FROM candidate
+  )
+  SELECT CASE
+    WHEN host = '' OR host ~ ':[0-9]+$' THEN NULL
+    ELSE host
+  END
+  FROM cleaned;
 $$;
 
 -- Rebuild only the comparison keys after normalization. Abort on collisions;
