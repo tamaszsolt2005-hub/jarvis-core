@@ -197,3 +197,36 @@ def test_company_dossier_keeps_only_exact_grounded_pain_hypotheses():
     assert pain["evidence"][0]["excerpt"] == "Invoices are reconciled manually and can take several days."
     first = stamp_company_dossier(dossier)
     assert first["pain_hypotheses"] == dossier["pain_hypotheses"]
+
+
+def test_company_dossier_exposes_claim_types_and_verification_gaps():
+    from company_dossier import build_company_dossier
+
+    source = "https://example.com/products"
+    dossier = build_company_dossier(
+        {
+            "company_facts": [{
+                "category": "products_services",
+                "fact": "Provides logistics software.",
+                "source_url": source,
+            }],
+            "pain_hypotheses": [{
+                "statement": "Manual dispatch may cause delays.",
+                "category": "operational_process",
+                "confidence": 0.6,
+                "source_url": source,
+                "excerpt": "Dispatches are coordinated manually.",
+            }],
+        },
+        [{"source_url": source, "title": "Products", "snippet": "Logistics software"}],
+        company_domain="example.com",
+    )
+
+    assert dossier["facts"][0]["claim_type"] == "fact"
+    assert dossier["facts"][0]["verification"]["status"] == "single_source_claim_not_independently_verified"
+    assert dossier["facts"][0]["source_title"] == "Products"
+    assert dossier["pain_hypotheses"][0]["claim_type"] == "assumption"
+    rendered = render_company_dossier(dossier)
+    assert "TÉNYJELÖLT" in rendered
+    assert "FELTÉTELEZÉS" in rendered
+    assert "független megerősítés nélkül" in rendered
