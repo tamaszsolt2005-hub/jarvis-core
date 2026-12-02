@@ -1859,7 +1859,7 @@ def render_company_research_page(db: Any) -> None:
                 f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—",
             )
             assessment_cols[1].metric(
-                "Kutatási bizonyosság",
+                "Modell által jelzett bizonyosság",
                 f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—",
             )
             assessment_cols[2].metric(
@@ -1912,6 +1912,12 @@ def render_company_research_page(db: Any) -> None:
                     "ÁLLÍTÁSTÍPUS: TÉNYJELÖLT · Ellenőrzés: "
                     + str(verification.get("status") or "nincs strukturált ellenőrzési adat").replace("_", " ")
                 )
+                st.caption(
+                    f"Források: {verification.get('source_count', 0)} · független domainek: "
+                    f"{verification.get('independent_source_domains', 0)} · publikációs dátum: "
+                    f"{verification.get('publication_date_status', 'ismeretlen')} · ellentmondás: "
+                    f"{verification.get('contradiction_status', 'nincs ellenőrizve')}"
+                )
                 if fact.get("source_title"):
                     st.caption("Forrás címe: " + str(fact.get("source_title"))[:300])
                 if fact.get("source_snippet"):
@@ -1922,6 +1928,12 @@ def render_company_research_page(db: Any) -> None:
                 source_url = _safe_research_source_url(fact.get("source_url"))
                 if source_url:
                     st.markdown(f"[Eredeti nyilvános forrás megnyitása]({source_url})")
+                for conflicting in fact.get("contradicting_sources", [])[:4]:
+                    if isinstance(conflicting, dict):
+                        st.warning("Lehetséges ellentmondó forrás: " + str(conflicting.get("snippet") or "Kivonat nem érhető el"))
+                        conflict_url = _safe_research_source_url(conflicting.get("source_url"))
+                        if conflict_url:
+                            st.markdown(f"[Ellentmondó forrás megnyitása]({conflict_url})")
 
     with pains_tab:
         st.markdown("#### Feltárt vagy vizsgálandó üzleti igények")
@@ -1938,6 +1950,11 @@ def render_company_research_page(db: Any) -> None:
                 st.caption(
                     "ÁLLÍTÁSTÍPUS: FELTÉTELEZÉS · Ellenőrzés: "
                     + str(verification.get("status") or "nincs strukturált ellenőrzési adat").replace("_", " ")
+                )
+                st.caption(
+                    f"Források: {verification.get('source_count', 0)} · független domainek: "
+                    f"{verification.get('independent_source_domains', 0)} · publikációs dátum: "
+                    f"{verification.get('publication_date_status', 'ismeretlen')}"
                 )
                 confidence_value = pain.get("confidence")
                 if isinstance(confidence_value, (int, float)) and not isinstance(confidence_value, bool):
