@@ -135,3 +135,18 @@ Ellenőrzés:
 Korlát:
 - A migrációk után nem történt üzleti tesztírás, lead létrehozás, task létrehozás vagy e-mail küldés. Az authenticated felhasználói útvonal tényleges bejelentkezett felhasználóval továbbra sem volt tesztelhető, mert a production Auth korábbi ellenőrzésekor nem volt felhasználó.
 - Nem indítottunk workert, schedulert vagy automatizmust; nem történt hosting deploy vagy secret módosítás.
+
+## 9. RPC működési smoke tesztek productionön (2026-12-02)
+
+A felhasználó megerősítette, hogy a JARVIS-ban látható rekordok tesztadatok, és kérte a működési tesztek folytatását.
+
+Rollback-only production smoke tesztek:
+- `upsert_company_lead`: a `service_role` szerepkörrel végrehajtott RPC sikeresen létrehozott egy izolált teszt leadet a tranzakción belül (`outcome=created`). A tranzakciót azonnal visszagörgettük.
+- `execute_approved_task_action`: a `service_role` JWT claimet és egy kizárólag a tranzakción belül létrehozott, rövid lejáratú tesztjóváhagyást használva a create RPC sikeres választ adott (`ok=true`, `status=success`). A task, audit log, approval és operation rekordok mind a tranzakció részei voltak; az egész tranzakció rollbackkel zárult.
+- Negatív jogosultsági teszt: `service_role` és `authenticated` szerepkörrel is megpróbáltunk közvetlen INSERT-et a `tasks` és `leads` táblákra. Mind a négy próbálkozást a várt jogosultsági hiba blokkolta.
+- Utóellenőrzés: a teszt lead, aliasok, task, task audit sor, approval és operation rekordok száma egyaránt 0; semmilyen tesztadat nem maradt a production adatbázisban.
+
+Korlát:
+- A tesztek közvetlenül a production PostgreSQL RPC-ket és ACL-eket ellenőrizték tranzakciós rollbackkel. Nem történt teljes böngészős Streamlit workflow teszt, mert a Codespaces UI-t a felhasználó ellenőrzi.
+- Az `authenticated` task RPC ága valós Auth-felhasználói JWT-vel nem lett végigtesztelve; a production Auth korábbi ellenőrzésekor nem volt felhasználó.
+- Nem indult automatizmus, worker, scheduler vagy e-mail küldés.
