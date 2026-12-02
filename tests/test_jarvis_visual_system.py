@@ -66,3 +66,68 @@ def test_secondary_pages_share_the_standard_page_header():
     ):
         source = (ROOT / path).read_text(encoding="utf-8")
         assert "render_page_header(" in source, path
+
+
+
+def test_shared_page_helpers_support_streamlit_doubles():
+    from jarvis_visual_system import (
+        hide_chat_composer,
+        render_empty_state,
+        render_page_header,
+        render_workspace_eyebrow,
+        status_pill,
+    )
+
+    class FakeStreamlit:
+        def __init__(self):
+            self.markdowns = []
+            self.titles = []
+            self.captions = []
+
+        def markdown(self, value, **_kwargs):
+            self.markdowns.append(value)
+
+        def title(self, value):
+            self.titles.append(value)
+
+        def caption(self, value):
+            self.captions.append(value)
+
+    ui = FakeStreamlit()
+    render_workspace_eyebrow("Business intelligence", ui)
+    render_workspace_eyebrow("COMPANY INTELLIGENCE / RESEARCH", ui)
+    render_page_header("Kutatás", "Forrásolt céges áttekintés", "CRM", ui)
+    render_empty_state("Nincs adat", "Még nem készült mentés.", ui)
+    hide_chat_composer(ui)
+
+    assert "Business intelligence" in ui.markdowns[0]
+    assert "Company Intelligence / Research" in ui.markdowns[1]
+    assert ui.titles == ["Kutatás"]
+    assert ui.captions == ["Forrásolt céges áttekintés"]
+    assert "Nincs adat" in ui.markdowns[2]
+    assert "stBottom" in ui.markdowns[3]
+
+
+def test_shared_page_header_falls_back_when_streamlit_double_has_no_title_or_caption():
+    from jarvis_visual_system import render_page_header
+
+    class MinimalStreamlit:
+        def __init__(self):
+            self.markdowns = []
+
+        def markdown(self, value, **_kwargs):
+            self.markdowns.append(value)
+
+    ui = MinimalStreamlit()
+    render_page_header("Áttekintés", "Rövid leírás", streamlit_api=ui)
+
+    assert ui.markdowns == ["### Áttekintés", "Rövid leírás"]
+
+
+def test_status_pill_restricts_tones_and_escapes_untrusted_text():
+    from jarvis_visual_system import status_pill
+
+    pill = status_pill("<script>alert(1)</script>", tone="unexpected")
+    assert 'class="jarvis-pill info"' in pill
+    assert "<script>" not in pill
+    assert "&lt;script&gt;" in pill
