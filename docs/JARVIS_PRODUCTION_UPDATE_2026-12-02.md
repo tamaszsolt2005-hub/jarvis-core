@@ -65,3 +65,8 @@ No automation was enabled. No email was sent. No worker or scheduler was started
 2. Start the updated Streamlit application from the current `main` checkout and visually verify the dashboard, Opportunity Center, lead review, and mobile layouts.
 3. With a valid admin/operator test identity in an approved live application environment, smoke-test task RPCs and the company lead upsert path.
 4. Only then apply the two remaining privilege-lockdown migrations and verify direct table DML is denied while the RPC paths continue to work.
+
+
+## Verification run
+
+The full `JARVIS CI` workflow is triggered from the current `main` branch after this update. It includes Python compilation, the full pytest/AppTest/browser suite, responsive screenshot artifacts, isolated PostgreSQL integration, and backup/restore integration.
