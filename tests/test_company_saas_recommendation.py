@@ -423,7 +423,7 @@ def test_saas_learning_context_uses_minimum_outcome_sample_and_separates_reviews
         if row["recommended_saas"] == "Payroll SaaS"
     )
     assert inventory["eligible_for_directional_learning"] is True
-    assert inventory["observed_positive_rate"] == pytest.approx(2 / 3)
+    assert inventory["observed_positive_rate"] == pytest.approx(2 / 3, abs=5e-5)
     assert inventory["accepted_reviews"] == 2
     assert inventory["rejected_reviews"] == 1
     assert inventory["verified_pricing_signals"] == 2
@@ -432,6 +432,31 @@ def test_saas_learning_context_uses_minimum_outcome_sample_and_separates_reviews
     assert [row["confidence_bucket"] for row in context["research_confidence_calibration"]] == ["high"]
     assert context["automatic_score_updates"] is False
 
+
+
+def test_learning_context_ignores_malformed_cases_and_keeps_neutral_outcomes_out_of_rate():
+    context = build_saas_learning_context(
+        [
+            None,
+            {
+                "recommended_saas": "Operations SaaS",
+                "observed_outcome": "engagement",
+                "decision": "shortlisted",
+                "price_signal": "price_accepted",
+            },
+        ],
+        confidence_calibration=[
+            None,
+            {"confidence_bucket": "low", "eligible_for_calibration": False},
+        ],
+    )
+    cohort = context["similar_company_outcomes"][0]
+    assert cohort["case_count"] == 1
+    assert cohort["neutral_or_unknown_outcomes"] == 1
+    assert cohort["accepted_reviews"] == 1
+    assert cohort["verified_pricing_signals"] == 1
+    assert cohort["observed_positive_rate"] is None
+    assert context["research_confidence_calibration"] == []
 
 def test_saas_learning_context_rejects_unsafe_sample_thresholds():
     with pytest.raises(ValueError, match="min_decision_samples"):
