@@ -85,10 +85,13 @@ def build_company_dossier(
 ) -> dict[str, Any]:
     """Keep only facts and assessments backed by exact Google grounding URLs."""
     grounded_keys = set()
+    grounding_by_key: dict[str, dict[str, Any]] = {}
     for value in grounded_sources:
         source_url = value.get("source_url") if isinstance(value, dict) else value
         if isinstance(source_url, str) and (key := _grounding_key(source_url)):
             grounded_keys.add(key)
+            if isinstance(value, dict):
+                grounding_by_key[key] = value
     raw_facts = item.get("company_facts")
     facts: list[dict[str, str]] = []
     if isinstance(raw_facts, list):
@@ -105,10 +108,38 @@ def build_company_dossier(
                 or _grounding_key(source_url) not in grounded_keys
             ):
                 continue
+            primary_key = _grounding_key(source_url)
+            supporting_sources: list[dict[str, str]] = []
+            contradicting_sources: list[dict[str, str]] = []
+            seen_fact_sources: set[tuple[str, str]] = set()
+            candidate_sources = [(source_url, "supporting")]
+            for extra_url in raw.get("supporting_source_urls", [])[:5] if isinstance(raw.get("supporting_source_urls"), list) else []:
+                candidate_sources.append((extra_url, "supporting"))
+            for extra_url in raw.get("contradicting_source_urls", [])[:5] if isinstance(raw.get("contradicting_source_urls"), list) else []:
+                candidate_sources.append((extra_url, "contradicting"))
+            for candidate_url, evidence_type in candidate_sources:
+                safe_url = _url(candidate_url)
+                key = _grounding_key(safe_url) if safe_url else None
+                if not safe_url or key not in grounded_keys or (key, evidence_type) in seen_fact_sources:
+                    continue
+                seen_fact_sources.add((key, evidence_type))
+                metadata = grounding_by_key.get(key, {})
+                source_record = {
+                    "source_url": safe_url,
+                    "title": _text(metadata.get("title"), 300),
+                    "snippet": _text(metadata.get("snippet"), 1200),
+                    "evidence_type": evidence_type,
+                }
+                (contradicting_sources if evidence_type == "contradicting" else supporting_sources).append(source_record)
+            primary_metadata = grounding_by_key.get(primary_key or "", {})
             facts.append({
                 "category": category,
                 "fact": fact,
                 "source_url": source_url,
+                "source_title": _text(primary_metadata.get("title"), 300),
+                "source_snippet": _text(primary_metadata.get("snippet"), 1200),
+                "supporting_sources": supporting_sources,
+                "contradicting_sources": contradicting_sources,
             })
 
     pain_hypotheses: list[dict[str, Any]] = []
