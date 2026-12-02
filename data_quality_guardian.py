@@ -16,7 +16,7 @@ import re
 
 import streamlit as st
 
-from jarvis_visual_system import render_page_header
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 MAX_ROWS = 5000
@@ -466,11 +466,16 @@ def render_data_quality_guardian_page(db: Any) -> None:
     st.session_state["_jarvis_data_quality_report"] = report
 
     counts = report["counts"]
-    cols = st.columns(4)
-    cols[0].metric("Kritikus", counts["critical"])
-    cols[1].metric("Magas", counts["high"])
-    cols[2].metric("Közepes", counts["medium"])
-    cols[3].metric("Vizsgált sor", report["rows_scanned"])
+    render_summary_metrics(
+        [
+            ("Kritikus", counts["critical"]),
+            ("Magas", counts["high"]),
+            ("Közepes", counts["medium"]),
+            ("Vizsgált sor", report["rows_scanned"]),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     st.caption(
         f"Utolsó vizsgálat: {report['scanned_at']} · "
         f"Elérhető táblák: {report['tables_available']}/{report['tables_total']}"
