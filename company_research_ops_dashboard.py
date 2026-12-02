@@ -10,7 +10,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header
 
 
 def _rpc_payload(response: Any, *, operation: str) -> dict[str, Any]:
@@ -118,9 +118,7 @@ def set_worker_paused(db: Any, *, paused: bool, note: str) -> dict[str, Any]:
 
 
 def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
-    render_workspace_eyebrow("SYSTEM OPERATIONS / RESEARCH WORKERS", st)
-    st.title("Kutatási műveletek")
-    st.caption("A cégkutatási worker állapota, feladatai és napi költségkerete.")
+    render_page_header("Kutatási műveletek", "A cégkutatási worker állapota, feladatai és napi költségkerete.", "SYSTEM OPERATIONS / RESEARCH WORKERS", streamlit_api=st)
     if not auth_enabled or role not in {"admin", "operator", "reader"}:
         st.error("Ehhez az oldalhoz ellenőrzött Supabase Auth-fiók szükséges.")
         return
