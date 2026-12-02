@@ -888,7 +888,7 @@ jobs:
           # Versioned memory corrections are additive, atomic and Auth/RLS guarded.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202113000_versioned_jarvis_memory.sql
           memory_version_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/jarvis_memory_versioning.test.sql)"
-          printf '%s\\n' "$memory_version_output"
+          printf '%s\n' "$memory_version_output"
           if grep -q '^not ok ' <<< "$memory_version_output"; then
             echo "pgTAP reported failed versioned JARVIS memory assertions."
             exit 1
