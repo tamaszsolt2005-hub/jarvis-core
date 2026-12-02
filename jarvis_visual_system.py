@@ -74,6 +74,21 @@ def status_pill(text: str, tone: str = "info") -> str:
 
 
 def render_empty_state(title: str, hint: str = "", streamlit_api=None) -> None:
-    """Üres állapot és rövid útmutatás."""
+    """Üres állapot és rövid útmutatás.
+/* Additional retained component classes used by the home and analytics views. */
+.jarvis-home-kicker{color:var(--j-accent);font-size:.8rem;font-weight:500;margin-bottom:8px}
+.jarvis-home-hero-subline{max-width:760px;margin:14px 0 0;color:var(--j-muted);font-size:.92rem;line-height:1.6}
+.jarvis-home-stage-copy{min-width:0;flex:1}
+.jarvis-home-activity-mark{width:7px;height:7px;flex:0 0 7px;margin-top:7px;border-radius:50%;background:var(--j-accent)}
+.jarvis-home-activity-main{flex:1;min-width:0}
+.jarvis-home-status{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1px solid rgba(63,207,155,.3);background:rgba(63,207,155,.08);color:var(--j-ok);font-size:.76rem;font-weight:500}
+.jarvis-home-status-dot{width:6px;height:6px;border-radius:50%;background:var(--j-ok)}
+.jarvis-evidence-label{color:var(--j-accent);font-size:.78rem;font-weight:500;margin-bottom:5px}
+.jarvis-kpi-top{display:flex;align-items:center;gap:13px;position:relative;z-index:1}
+.jarvis-kpi-icon{font-size:1.8rem;color:var(--j-accent)}
+.jarvis-kpi-spark{position:absolute;left:14px;right:14px;bottom:6px;height:30px;opacity:.9}
+.jarvis-kpi-spark svg{width:100%;height:100%}
+.jarvis-panel-title{font-size:1.05rem;font-weight:600;color:var(--j-text);margin:0 0 3px}
+"""
     ui = streamlit_api if streamlit_api is not None else st
     ui.markdown(f'<div class="jarvis-empty-state"><strong>{escape(title)}</strong>{escape(hint)}</div>', unsafe_allow_html=True)
