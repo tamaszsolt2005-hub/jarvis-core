@@ -101,7 +101,7 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 .jarvis-sidebar-status{position:static;width:auto;margin:18px 0 4px}
 .jarvis-home-stage{gap:9px;padding:12px}.jarvis-home-stage-index{flex:0 0 30px}
 .jarvis-home-stage-value{font-size:1rem}.jarvis-module-card{min-height:0;padding:14px}
-.jarvis-analytics-head{gap:10px}.jarvis-kpi{min-height:128px}
+.jarvis-analytics-head{gap:10px}.jarvis-home-hero{padding:18px 16px}.jarvis-kpi{min-height:128px}
 [data-testid="stMetricValue"]{font-size:clamp(1.25rem,5vw,1.65rem)!important}
 [data-testid="stTabs"] button[role="tab"]{padding:.45rem .7rem!important}
 [data-testid="stDataFrame"]{overflow-x:auto!important}
