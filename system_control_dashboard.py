@@ -17,7 +17,7 @@ from company_research_ops_dashboard import (
     load_worker_control_state,
     set_worker_paused,
 )
-from jarvis_visual_system import render_page_header, render_workspace_eyebrow  # legacy test seam
+from jarvis_visual_system import render_page_header, render_summary_metrics, render_workspace_eyebrow  # legacy test seam
 
 
 def _render_automation_card(
@@ -172,9 +172,10 @@ def render_system_control_page(
     counts = state.get("counts") if isinstance(state.get("counts"), dict) else {}
     labels = (("Várakozik", "queued"), ("Fut", "running"), ("Újrapróbálás", "retry_wait"),
               ("Sikeres", "succeeded"), ("Hibazsák", "dead_letter"))
-    metrics = st.columns(len(labels))
-    for column, (label, key) in zip(metrics, labels):
-        column.metric(label, _nonnegative_int(counts.get(key, 0)))
+    render_summary_metrics(
+        [(label, _nonnegative_int(counts.get(key, 0))) for label, key in labels],
+        streamlit_api=st,
+    )
 
     budget = state.get("budget_today") if isinstance(state.get("budget_today"), dict) else {}
     reserved = _nonnegative_int(budget.get("reserved_microusd", 0)) / 1_000_000
