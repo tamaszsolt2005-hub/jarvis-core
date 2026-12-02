@@ -10,7 +10,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 def _rpc_payload(response: Any, *, operation: str) -> dict[str, Any]:
@@ -118,9 +118,7 @@ def set_worker_paused(db: Any, *, paused: bool, note: str) -> dict[str, Any]:
 
 
 def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
-    render_workspace_eyebrow("SYSTEM OPERATIONS / RESEARCH WORKERS", st)
-    st.title("Kutatási műveletek")
-    st.caption("A cégkutatási worker állapota, feladatai és napi költségkerete.")
+    render_page_header("Kutatási műveletek", "A cégkutatási worker állapota, feladatai és napi költségkerete.", "SYSTEM OPERATIONS / RESEARCH WORKERS", streamlit_api=st)
     if not auth_enabled or role not in {"admin", "operator", "reader"}:
         st.error("Ehhez az oldalhoz ellenőrzött Supabase Auth-fiók szükséges.")
         return
@@ -149,9 +147,10 @@ def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str |
         ("Sikeres", "succeeded"),
         ("Hibazsák", "dead_letter"),
     )
-    columns = st.columns(len(labels))
-    for column, (label, key) in zip(columns, labels):
-        column.metric(label, _nonnegative_int(counts.get(key, 0)))
+    render_summary_metrics(
+        [(label, _nonnegative_int(counts.get(key, 0))) for label, key in labels],
+        streamlit_api=st,
+    )
 
     budget = state.get("budget_today") if isinstance(state.get("budget_today"), dict) else {}
     reserved = _nonnegative_int(budget.get("reserved_microusd", 0)) / 1_000_000
