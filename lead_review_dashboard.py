@@ -793,10 +793,10 @@ def render_lead_review_page(
                                 "company_size": str(dossier.get("company_size") or ""),
                                 "business_model": str(dossier.get("business_model") or ""),
                             }
-                            prior_lead_ids = sorted({
+                            prior_lead_ids = list(dict.fromkeys(
                                 str(item.get("lead_id")) for item in prior_cases
                                 if item.get("lead_id") and str(item.get("lead_id")) != str(lead_id)
-                            })
+                            ))[:200]
                             prior_confidence_calibration = []
                             if prior_lead_ids:
                                 try:
