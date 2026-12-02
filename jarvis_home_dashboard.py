@@ -137,8 +137,9 @@ def _render_module_groups(show_research_ops: bool) -> None:
             f'<div class="jarvis-home-section-title">{escape(group_title)}</div>',
             unsafe_allow_html=True,
         )
-        for start in range(0, len(modules), 3):
-            columns = st.columns(3, gap="large")
+        # Two balanced columns avoid the isolated fourth card on wide screens.
+        for start in range(0, len(modules), 2):
+            columns = st.columns(2, gap="large")
             for column, item in zip(columns, modules[start:start + 3]):
                 icon, title, description, page_key = item
                 with column:
