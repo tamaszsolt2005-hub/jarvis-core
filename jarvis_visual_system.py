@@ -384,16 +384,32 @@ def inject_jarvis_visual_system() -> None:
           background:rgba(46,156,137,.09);color:#84dec8;font-size:.74rem;font-weight:700;
         }
         .jarvis-home-status-dot { width:7px;height:7px;border-radius:50%;background:#65d5b4; }
-        .jarvis-module-card {
-          min-height:174px !important;padding:20px !important;
-          border:1px solid var(--j-border) !important;border-radius:18px !important;
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.jarvis-module-card) {
+          min-height:100% !important;
+          border:1px solid var(--j-border) !important;
+          border-radius:18px !important;
           background:linear-gradient(145deg,rgba(19,43,68,.93),rgba(9,25,42,.97)) !important;
           box-shadow:0 13px 30px rgba(0,0,0,.16) !important;
           transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+          padding:2px !important;
         }
-        .jarvis-module-card:hover {
-          transform:translateY(-2px);border-color:var(--j-border-strong) !important;
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.jarvis-module-card):hover {
+          transform:translateY(-2px);
+          border-color:var(--j-border-strong) !important;
           box-shadow:0 18px 34px rgba(0,0,0,.21) !important;
+        }
+        .jarvis-module-card {
+          min-height:132px !important;padding:15px 16px 8px !important;
+          display:flex;flex-direction:column;gap:8px;
+        }
+        .jarvis-module-card .jarvis-module-icon { margin-bottom:2px !important; }
+        .jarvis-module-card .jarvis-module-title { line-height:1.35 !important; }
+        .jarvis-module-card .jarvis-module-description { line-height:1.5 !important; }
+        [data-testid="stVerticalBlockBorderWrapper"]:has(.jarvis-module-card) div.stButton > button {
+          margin:0 14px 14px !important;
+          width:calc(100% - 28px) !important;
+          min-height:42px !important;
+          border-radius:11px !important;
         }
         .jarvis-module-icon {
           width:42px !important;height:42px !important;border-radius:13px !important;
