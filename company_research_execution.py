@@ -27,6 +27,41 @@ class CompanyResearchProvider(Protocol):
 
 
 
+def _candidate_url_context_urls(prompt: str) -> list[str]:
+    """Build a small, public-only URL list for free URL Context retrieval."""
+    candidates: list[str] = []
+    domain_match = re.search(
+        r'Company website domain \\(JSON string\\):\\s*("(?:\\\\.|[^"\\\\])*")',
+        prompt,
+    )
+    if domain_match:
+        try:
+            raw_domain = json.loads(domain_match.group(1))
+            domain = _normalize_domain(raw_domain)
+        except (TypeError, ValueError, UnicodeError):
+            domain = ""
+        if domain:
+            candidates.extend(
+                f"https://{domain}{path}"
+                for path in (
+                    "/", "/about", "/about-us", "/company", "/services",
+                    "/products", "/solutions", "/news",
+                )
+            )
+    for match in re.findall(r"https?://[^\\s<>\\\"')]+", prompt):
+        if _grounded_domain(match):
+            candidates.append(match.rstrip(".,;:"))
+    unique: list[str] = []
+    seen: set[str] = set()
+    for url in candidates:
+        if url not in seen:
+            seen.add(url)
+            unique.append(url)
+        if len(unique) >= 12:
+            break
+    return unique
+
+
 class GeminiGoogleSearchCompanyResearchProvider:
     """Google Gemini adapter using Search grounding; client and model are injected."""
 
@@ -55,8 +90,16 @@ class GeminiGoogleSearchCompanyResearchProvider:
 
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 12000:
             raise CompanyResearchExecutionError("invalid_provider_prompt_size")
+        urls = _candidate_url_context_urls(prompt)
+        provider_prompt = prompt
+        if urls:
+            provider_prompt += (
+                "\n\nPublic URLs available through free URL Context retrieval "
+                "(use only pages successfully retrieved):\n"
+                + "\n".join(urls)
+            )
         config = types.GenerateContentConfig(
-            tools=[types.Tool(google_search=types.GoogleSearch())],
+            tools=[{"url_context": {}}] if urls else [],
             max_output_tokens=self._max_output_tokens,
             response_mime_type="application/json",
         )
@@ -86,7 +129,7 @@ class GeminiGoogleSearchCompanyResearchProvider:
                 if lease_lost.is_set():
                     raise CompanyResearchLeaseLost("Research job lease was lost during provider execution.")
                 try:
-                    response = self._client.models.generate_content(model=self._model, contents=prompt, config=config)
+                    response = self._client.models.generate_content(model=self._model, contents=provider_prompt, config=config)
                     break
                 except Exception as exc:
                     status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
@@ -132,32 +175,38 @@ class GeminiGoogleSearchCompanyResearchProvider:
         search_query_count = 0
         search_query_metadata_seen = False
         for candidate in getattr(response, "candidates", None) or []:
+            url_context = getattr(candidate, "url_context_metadata", None)
+            for item in getattr(url_context, "url_metadata", None) or []:
+                uri = getattr(item, "retrieved_url", None)
+                status = getattr(item, "url_retrieval_status", None)
+                status_text = str(getattr(status, "name", None) or status or "").upper()
+                if isinstance(uri, str) and (not status_text or "SUCCESS" in status_text):
+                    grounded_sources.append({
+                        "source_url": uri,
+                        "title": "",
+                        "snippet": "",
+                    })
+            # Some SDK/API revisions also expose URL Context citations as
+            # grounding chunks. Keep only URLs actually returned by metadata.
             metadata = getattr(candidate, "grounding_metadata", None)
-            search_queries = getattr(metadata, "web_search_queries", None)
-            if isinstance(search_queries, list):
-                search_query_count += len(search_queries)
-                search_query_metadata_seen = True
-                grounded_search_queries.extend(
-                    query for query in search_queries if isinstance(query, str) and query.strip()
-                )
-            search_entry_point = getattr(metadata, "search_entry_point", None)
-            rendered_suggestions = getattr(search_entry_point, "rendered_content", None)
-            if isinstance(rendered_suggestions, str) and rendered_suggestions.strip():
-                search_suggestions_html.append(rendered_suggestions[:20000])
             for chunk in getattr(metadata, "grounding_chunks", None) or []:
                 web_source = getattr(chunk, "web", None)
                 uri = getattr(web_source, "uri", None)
                 if isinstance(uri, str):
-                    grounded_sources.append({"source_url": uri, "title": getattr(web_source, "title", None) or "",
-                                              "snippet": getattr(web_source, "snippet", None) or ""})
+                    grounded_sources.append({
+                        "source_url": uri,
+                        "title": getattr(web_source, "title", None) or "",
+                        "snippet": getattr(web_source, "snippet", None) or "",
+                    })
         usage_metadata = getattr(response, "usage_metadata", None)
         usage: dict[str, int] = {}
         for source_name, target_name in (("prompt_token_count", "prompt_tokens"), ("candidates_token_count", "output_tokens"), ("total_token_count", "total_tokens")):
             value = getattr(usage_metadata, source_name, None)
             if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
                 usage[target_name] = value
-        if search_query_metadata_seen:
-            usage["search_queries"] = search_query_count
+        # URL Context is free in the Gemini API Free Tier; it does not issue
+        # Google Search queries and therefore has no grounding-query fee.
+        usage["search_queries"] = 0
         return {
             "research": getattr(response, "text", None),
             "grounded_sources": grounded_sources,
@@ -165,6 +214,11 @@ class GeminiGoogleSearchCompanyResearchProvider:
             "search_suggestions_html": search_suggestions_html[:3],
             "provider_usage": usage,
         }
+
+
+# Backwards-compatible name retained for existing imports. The implementation
+# now uses URL Context only; it never enables Google Search grounding.
+GeminiUrlContextCompanyResearchProvider = GeminiGoogleSearchCompanyResearchProvider
 
 
 class CompanyResearchExecutionError(ValueError):
@@ -260,7 +314,7 @@ and lead_fit_assessment. The assessment object must contain assessment_version "
 fit_score (number 0-100), confidence (number 0-1), rationale, fit_signals (string array),
 risk_signals (string array), recommended_next_step, and evidence (array of
 {{source_url,claim,evidence_type}}). evidence_type must be fact, hypothesis, or assessment.
-Every evidence source_url must be an exact page URL present in Google grounding metadata. Actively look for independent corroborating sources and credible contradictory information. Add only exact grounded URLs to supporting_source_urls or contradicting_source_urls; do not infer contradiction from silence or missing data. Keep first-party company sources separate from independent third-party sources.
+Every evidence source_url must be an exact page URL successfully retrieved by Gemini URL Context metadata. Actively look for independent corroborating sources and credible contradictory information. Add only exact grounded URLs to supporting_source_urls or contradicting_source_urls; do not infer contradiction from silence or missing data. Keep first-party company sources separate from independent third-party sources.
 Do not invent URLs, titles, snippets, or sources. If there is insufficient grounded evidence,
 set fit_score and confidence to null and evidence to []; do not guess. Facts, hypotheses,
 and AI assessments must remain distinct. Pain hypotheses are not established facts.
