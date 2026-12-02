@@ -466,8 +466,21 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                         f"server log={server_log.read_text(encoding='utf-8')[-3000:]}"
                     )
                 page.get_by_text("7 nap", exact=True).click()
-                page.wait_for_timeout(500)
-                assert page.locator('[data-testid="stPlotlyChart"]').count() == 4
+                try:
+                    page.wait_for_function(
+                        "document.querySelectorAll('[data-testid=stPlotlyChart]').length === 4",
+                        timeout=20000,
+                    )
+                except Exception as exc:
+                    chart_count = page.locator('[data-testid="stPlotlyChart"]').count()
+                    testids = page.locator("[data-testid]").evaluate_all(
+                        "(nodes) => nodes.map(node => node.getAttribute('data-testid')).filter(value => /chart|plot/i.test(value || ''))"
+                    )
+                    raise AssertionError(
+                        f"Expected 4 Plotly charts after changing the range, got {chart_count}; "
+                        f"chart testids={testids}; body={page.locator('body').inner_text()[-3000:]}; "
+                        f"server log={server_log.read_text(encoding='utf-8')[-3000:]}"
+                    ) from exc
 
                 viewports = [
                     ("desktop", 1440, 960),
