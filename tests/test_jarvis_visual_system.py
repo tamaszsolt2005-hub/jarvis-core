@@ -207,7 +207,7 @@ def test_all_ui_html_classes_have_a_shared_css_rule():
         "data_quality_guardian.py",
         "jarvis_analytics.py",
     )
-    css_classes = set(re.findall(r"\\.([a-zA-Z_][\\w-]*)", _visual_css()))
+    css_classes = set(re.findall(r"\.([a-zA-Z_][\w-]*)", _visual_css()))
     missing = {}
     for path in ui_files:
         source = (ROOT / path).read_text(encoding="utf-8")
@@ -215,7 +215,7 @@ def test_all_ui_html_classes_have_a_shared_css_rule():
             token
             for raw in re.findall(r'class=["\']([^"\']+)["\']', source)
             for token in raw.split()
-            if re.fullmatch(r"[a-zA-Z_][\\w-]*", token)
+            if re.fullmatch(r"[a-zA-Z_][\w-]*", token)
         }
         absent = sorted(classes - css_classes)
         if absent:
