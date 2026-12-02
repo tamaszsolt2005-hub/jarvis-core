@@ -137,8 +137,13 @@ def evidence_records_from_dossier(dossier: dict[str, Any]) -> list[dict[str, str
     for fact in facts if isinstance(facts, list) else []:
         if not isinstance(fact, dict):
             continue
+        # Only index an actual provider-supplied grounding snippet as source evidence.
+        # The model-generated claim text is not itself an independent source excerpt.
+        source_excerpt = str(fact.get("source_snippet") or "").strip()
+        if not source_excerpt:
+            continue
         record = EvidenceRecord.from_dict(
-            {"source_url": fact.get("source_url"), "excerpt": fact.get("fact"),
+            {"source_url": fact.get("source_url"), "excerpt": source_excerpt,
              "source_kind": "company_dossier_fact"},
             default_observed_at=researched_at, default_source_kind="company_dossier_fact",
             entity_type="company", snapshot_id=snapshot_id,
