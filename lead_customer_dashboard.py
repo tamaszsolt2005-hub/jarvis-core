@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header
 
 
 _STAGES = {
@@ -151,12 +151,7 @@ def _parse_due_date(value: str) -> str | None:
 
 def render_lead_customer_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
     """Render a read-first CRM pipeline with explicit authenticated event writes."""
-    render_workspace_eyebrow("CUSTOMER OPERATIONS / CRM", st)
-    st.title("Ügyfélkapcsolatok")
-    st.caption(
-        "A jóváhagyott leadek ügyfél-életciklusát és kézzel rögzített interakcióit követi. "
-        "Egyetlen művelet sem küld e-mailt vagy automatikus választ."
-    )
+    render_page_header("Ügyfélkapcsolatok", "A jóváhagyott leadek ügyfél-életciklusát és kézzel rögzített interakcióit követi. Egyetlen művelet sem küld e-mailt vagy automatikus választ.", "CUSTOMER OPERATIONS / CRM", streamlit_api=st))
     can_manage = auth_enabled and str(role or "") in {"admin", "operator"}
     if not auth_enabled:
         st.info("A CRM megtekinthető, de módosítani csak egyéni Supabase Auth + RBAC munkamenetben lehet.")
