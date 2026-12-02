@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from company_identity import normalize_company_domain, normalize_company_name
+
 
 def upsert_company_lead(
     db: Any,
@@ -21,11 +23,18 @@ def upsert_company_lead(
     The database RPC serializes name/domain aliases and chooses the highest
     priority eligible contact. The caller must never write directly to leads.
     """
+    canonical_name = normalize_company_name(company_name)
+    canonical_domain = normalize_company_domain(website)
+    if not canonical_name:
+        raise ValueError("A company name is required.")
+    if website and not canonical_domain:
+        raise ValueError("The company website must be a valid hostname or HTTP(S) URL.")
+
     response = db.rpc(
         "upsert_company_lead",
         {
-            "p_company_name": company_name,
-            "p_website": website,
+            "p_company_name": canonical_name,
+            "p_website": canonical_domain or None,
             "p_email": email,
             "p_notes": notes,
             "p_source": source,
