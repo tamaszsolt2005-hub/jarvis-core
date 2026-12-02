@@ -314,7 +314,7 @@ and lead_fit_assessment. The assessment object must contain assessment_version "
 fit_score (number 0-100), confidence (number 0-1), rationale, fit_signals (string array),
 risk_signals (string array), recommended_next_step, and evidence (array of
 {{source_url,claim,evidence_type}}). evidence_type must be fact, hypothesis, or assessment.
-Every evidence source_url must be an exact page URL successfully retrieved by Gemini URL Context metadata. Actively look for independent corroborating sources and credible contradictory information. Add only exact grounded URLs to supporting_source_urls or contradicting_source_urls; do not infer contradiction from silence or missing data. Keep first-party company sources separate from independent third-party sources.
+Every evidence source_url must be an exact page URL successfully retrieved by Gemini URL Context metadata. Use only pages successfully retrieved through URL Context. Do not claim independent corroboration or contradictory evidence unless a retrieved URL provides it; do not invent URLs or infer contradiction from silence or missing data. If only first-party company pages are retrieved, explicitly mark independent corroboration as unavailable and keep confidence conservative.
 Do not invent URLs, titles, snippets, or sources. If there is insufficient grounded evidence,
 set fit_score and confidence to null and evidence to []; do not guess. Facts, hypotheses,
 and AI assessments must remain distinct. Pain hypotheses are not established facts.
