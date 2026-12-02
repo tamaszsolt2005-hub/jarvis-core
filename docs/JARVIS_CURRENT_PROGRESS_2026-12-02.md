@@ -203,3 +203,21 @@ A production adatbázison egy teljes, mesterséges adatokkal végzett SQL-útvon
 A production adatbázisban tehát a séma és a review/assessment tranzakciós útvonal igazolt, de még nincs benne valós cégkutatási eredmény, amiből tényleges Opportunity-folyamat indulhatna. A következő valódi hiány a valós providerrel végzett, korlátozott költségű cégkutatási smoke és annak ellenőrzése, hogy a mentett dossier/pain rekordok automatikusan megjelennek-e az Opportunity Engine-ben.
 
 **Nem maradt production tesztadat. Nem indult worker, scheduler vagy automatizálás; nem történt e-mail-küldés, hosting deploy vagy titokmódosítás.**
+
+## 11. One-shot élő Gemini/Google Search provider smoke előkészítése (2026-12-02)
+
+Létrejött a `company_research_provider_smoke.py` és a hozzá tartozó tesztfájl. A futtató pontosan egy Gemini-provider kísérletet végez, ellenőrzi a prompt tokenkorlátot, a Google Search grounding metaadatát, a dosszié-validációt és a tényleges token-/keresési költség elszámolhatóságát.
+
+**Biztonsági tulajdonságok:**
+- Nem használ Supabase-klienst, nem ír adatbázist, nem hoz létre leadet vagy queue jobot.
+- Nem indít workert, schedulert vagy automatizálást; nem küld e-mailt.
+- Egyetlen provider próbálkozásra korlátozott; a konfigurált input/output tokenlimitet előzetesen ellenőrzi.
+- A konfigurált egykéréses költségfoglalási plafonnak bele kell férnie a beállított napi budgetbe.
+- Ha a Google Search grounding külön díjköteles, a CLI explicit `--acknowledge-variable-search-cost` kapcsolót követel meg, mert a szolgáltatói keresésszámnak nincs igazolt kérésenkénti hard limitje.
+- A kimenet csak összesített, nem tartalmi metrikákat mutat; nem írja ki a promptot, a dossziét, a forráskivonatokat vagy a titkokat.
+
+A kézi indítású GitHub Actions workflow: [JARVIS One-shot Company Research Provider Smoke](../.github/workflows/company-research-provider-smoke.yml). Alapértelmezett tesztcég: MOL Group (`molgroup.info`). A workflow nem ütemezett, csak kézi `workflow_dispatch` indítással fut.
+
+**Fontos:** az élő provider smoke még nincs lefuttatva. A GitHub Actions futtatáshoz szükséges Gemini-kulcs és árazási/budget titkok a repository beállításaiban maradnak; értéküket nem olvastuk ki. A workflow-t a csatlakoztatott GitHub eszköz nem tudja elindítani, ezért a tényleges fizetős teszt egy kézi Run workflow műveletet igényel. A keresési költség változékonyságát a checkboxszal csak akkor kell elfogadni, ha a konfigurált Search-díj pozitív.
+
+A script és a workflow mainre kerülése önmagában nem szolgáltatói tesztbizonyíték. A futás eredményét és költségét csak a workflow sikeres befejezése után szabad igazoltnak tekinteni.
