@@ -66,7 +66,7 @@ def search_public_web(
         raise FreeWebSearchError("missing_free_search_api_key")
     if not isinstance(query, str):
         raise ValueError("invalid_search_query")
-    normalized_query = re.sub(r"\\s+", " ", query).strip()
+    normalized_query = re.sub(r"\s+", " ", query).strip()
     if not normalized_query or len(normalized_query) > MAX_QUERY_CHARS:
         raise ValueError("invalid_search_query")
     if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= 20:
@@ -108,8 +108,8 @@ def search_public_web(
         if not url or url in seen:
             continue
         seen.add(url)
-        title = re.sub(r"\\s+", " ", str(item.get("title") or "")).strip()[:300]
-        content = re.sub(r"\\s+", " ", str(item.get("content") or "")).strip()
+        title = re.sub(r"\s+", " ", str(item.get("title") or "")).strip()[:300]
+        content = re.sub(r"\s+", " ", str(item.get("content") or "")).strip()
         results.append({
             "url": url,
             "title": title,
