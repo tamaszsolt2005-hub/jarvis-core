@@ -109,3 +109,32 @@ def test_provider_smoke_rejects_reservation_above_daily_budget_before_call():
         )
 
     assert provider.calls == 0
+
+
+
+def test_token_count_provider_error_exposes_only_safe_phase_and_status():
+    import pytest
+    from company_research_config import ProviderCallDiagnosticError, TokenBoundedGeminiProvider
+
+    class FailingModels:
+        def count_tokens(self, **kwargs):
+            error = RuntimeError("sensitive provider message must not escape")
+            error.status_code = 429
+            raise error
+
+    class FakeClient:
+        models = FailingModels()
+
+    provider = TokenBoundedGeminiProvider(
+        client=FakeClient(),
+        model="gemini-smoke-test",
+        config=make_config(),
+    )
+
+    with pytest.raises(ProviderCallDiagnosticError) as caught:
+        provider.research_company(prompt="safe test prompt", heartbeat=None)
+
+    assert caught.value.phase == "token_count"
+    assert caught.value.status_code == 429
+    assert caught.value.original_error_type == "RuntimeError"
+    assert "sensitive provider message" not in str(caught.value)
