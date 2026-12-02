@@ -67,13 +67,6 @@ def test_environment_loads_one_explicit_shared_configuration():
     }
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"input_price_microusd_per_million_tokens": 0},
-    {"max_daily_cost_microusd": 0},
-    {"max_attempts": 2},
-    {"max_output_tokens_per_attempt": 4097},
-    {"max_age_days": True},
-])
 def test_environment_forces_zero_search_grounding_budget_in_free_tier():
     env = {
         "JARVIS_COMPANY_RESEARCH_INPUT_PRICE_MICROUSD_PER_MILLION_TOKENS": "2000000",
@@ -91,6 +84,13 @@ def test_environment_forces_zero_search_grounding_budget_in_free_tier():
     assert loaded.max_search_queries_per_attempt == 0
 
 
+@pytest.mark.parametrize("kwargs", [
+    {"input_price_microusd_per_million_tokens": 0},
+    {"max_daily_cost_microusd": 0},
+    {"max_attempts": 2},
+    {"max_output_tokens_per_attempt": 4097},
+    {"max_age_days": True},
+])
 def test_config_rejects_unsafe_limits(kwargs):
     with pytest.raises(ValueError):
         config(**kwargs)
