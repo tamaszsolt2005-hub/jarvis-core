@@ -166,4 +166,4 @@ A teljes verziólánc megtekintése:
 Mutasd a memória történetét
 ```
 
-A normál memória-visszakeresés továbbra is csak az aktív verziókat adja át a modellnek. A régi verziók kizárólag az előzmény-áttekintésben láthatók, így az elavult utasítások nem szivárognak vissza a válaszok kontextusába. A memória továbbra sem tanul automatikusan beszélgetésekből: új emlék mentése és javítása explicit felhasználói parancsot igényel.
+A normál memória-visszakeresés továbbra is csak az aktív verziókat adja át a modellnek. A régi verziók kizárólag az előzmény-áttekintésben láthatók, így az elavult utasítások nem szivárognak vissza a válaszok kontextusába. A memória továbbra sem tanul automatikusan beszélgetésekből: új emlék mentése és javítása explicit felhasználói parancsot igényel. A funkció telepítési sorrendje migráció-első: a `20261202113000_versioned_jarvis_memory.sql` migrációt az alkalmazásverzió élesítése előtt kell alkalmazni; a migrációt tartalmazó PR önmagában nem módosít éles adatbázist.
