@@ -198,7 +198,7 @@ def replace_memory(
     if not _valid_memory(new_content):
         return {"status": "invalid"}
     terms = _tokens(old_phrase)
-    if not terms:
+    if len(terms) < 2:
         return {"status": "not_found"}
     rows = db.table("jarvis_memory").select(
         "id,category,content,created_at"
