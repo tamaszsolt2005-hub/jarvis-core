@@ -2238,8 +2238,9 @@ def authenticated() -> bool:
         session = st.session_state.get("_jarvis_auth_session")
         if isinstance(session, dict):
             try:
-                # Validate database access without retaining a client in the home-page session.
-                _get_dashboard_supabase()
+                # Verify once per rerun and cache only inside authenticated workspaces.
+                dashboard_db = _get_dashboard_supabase()
+                st.session_state["_jarvis_db"] = dashboard_db
                 st.session_state["authenticated"] = True
                 return True
             except Exception:
@@ -3137,7 +3138,8 @@ home_db = st.session_state.get("_jarvis_db")
 if home_db is None:
     try:
         home_db = _get_dashboard_supabase()
-        st.session_state["_jarvis_db"] = home_db
+        if _auth_login_enabled():
+            st.session_state["_jarvis_db"] = home_db
     except Exception as exc:
         report_error(exc, module="dashboard", operation="load_home_overview_client", severity="warning")
         home_db = None
