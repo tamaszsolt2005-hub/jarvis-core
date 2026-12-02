@@ -141,7 +141,12 @@ def classify_dossier_claims(
         fact = dict(raw)
         url = str(fact.get("source_url") or "")
         source = by_url.get(url.split("#", 1)[0])
-        evidence = [source] if source else []
+        evidence = [
+            *[item for item in fact.get("supporting_sources", []) if isinstance(item, dict)],
+            *[item for item in fact.get("contradicting_sources", []) if isinstance(item, dict)],
+        ]
+        if not evidence and source:
+            evidence = [source]
         fact["claim_type"] = "fact"
         fact["verification"] = verify_claim(
             str(fact.get("fact") or ""), claim_type="fact",
