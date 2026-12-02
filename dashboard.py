@@ -126,6 +126,69 @@ inject_jarvis_visual_system()
 
 
 
+def _build_crm_task_bridge_rows(
+    lifecycle_rows: list[dict[str, Any]],
+    approved_lead_ids: set[str],
+    lead_rows: list[dict[str, Any]],
+    task_rows: list[dict[str, Any]],
+    *,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """Build a read-only CRM next-action view joined only to approved, known leads."""
+    today_value = today if isinstance(today, date) else date.today()
+    approved_ids = {str(value) for value in approved_lead_ids if value}
+    leads_by_id = {
+        str(lead.get("id")): lead
+        for lead in lead_rows
+        if isinstance(lead, dict) and lead.get("id")
+    }
+    closed_statuses = {
+        "done", "completed", "complete", "closed", "cancelled", "canceled",
+        "kész", "befejezett", "archived",
+    }
+    open_tasks_by_lead: dict[str, list[dict[str, Any]]] = {}
+    for task in task_rows:
+        if not isinstance(task, dict):
+            continue
+        lead_id = str(task.get("lead_id") or "")
+        status = str(task.get("status") or "open").strip().casefold()
+        if lead_id and status not in closed_statuses:
+            open_tasks_by_lead.setdefault(lead_id, []).append(task)
+
+    rows: list[dict[str, Any]] = []
+    for state in lifecycle_rows:
+        if not isinstance(state, dict):
+            continue
+        lead_id = str(state.get("lead_id") or "")
+        lead = leads_by_id.get(lead_id)
+        action = str(state.get("next_action") or "").strip()
+        if not lead_id or lead_id not in approved_ids or not lead or not action:
+            continue
+        raw_due = str(state.get("next_action_due") or "").strip()
+        due_date = None
+        if raw_due:
+            try:
+                due_date = date.fromisoformat(raw_due[:10])
+            except (TypeError, ValueError):
+                due_date = None
+        overdue = due_date is not None and due_date < today_value
+        linked_tasks = open_tasks_by_lead.get(lead_id, [])
+        first_task_title = next(
+            (str(task.get("title") or "").strip() for task in linked_tasks if str(task.get("title") or "").strip()),
+            "—",
+        )
+        rows.append({
+            "Cég": str(lead.get("company_name") or "Névtelen cég"),
+            "Következő teendő": action[:240],
+            "Határidő": due_date.isoformat() if due_date else (raw_due[:32] or "—"),
+            "Állapot": "LEJÁRT" if overdue else "Aktív",
+            "Kapcsolt nyitott feladat": len(linked_tasks),
+            "Feladatcím": first_task_title,
+            "Leadazonosító": lead_id,
+        })
+    return rows
+
+
 def render_tasks_page(db: Any) -> None:
     """Render a read-only task workspace; all mutations remain in chat approval flow."""
     render_page_header("Feladatközpont", "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás a chatben, külön jóváhagyással történik.", "NAPI MŰKÖDÉS / FELADATKÖZPONT", streamlit_api=st)
@@ -506,30 +569,6 @@ def render_opportunity_center_page(db: Any) -> None:
                 "A WTP- és pilot-kapukhoz külön bizonyíték és emberi jóváhagyás szükséges."
             )
 
-
-def _safe_research_source_url(value: Any) -> str | None:
-    """Allow only public-looking HTTP(S) source links from stored dossier data."""
-    from urllib.parse import urlparse
-
-    raw = str(value or "").strip()
-    if not raw or len(raw) > 2048:
-        return None
-    try:
-        parsed = urlparse(raw)
-        host = (parsed.hostname or "").casefold()
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not host
-            or parsed.username
-            or parsed.password
-            or host in {"localhost", "localhost.localdomain"}
-            or host.endswith(".localhost")
-            or host.endswith(".local")
-        ):
-            return None
-        return raw
-    except ValueError:
-        return None
 
     with intelligence_tab:
         st.subheader("Közös bizonyíték- és forrásnyilvántartás")
@@ -1183,6 +1222,30 @@ def _safe_research_source_url(value: Any) -> str | None:
                                 st.markdown(f"[Forrás megnyitása]({url})")
 
 
+
+def _safe_research_source_url(value: Any) -> str | None:
+    """Allow only public-looking HTTP(S) source links from stored dossier data."""
+    from urllib.parse import urlparse
+
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 2048:
+        return None
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").casefold()
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not host
+            or parsed.username
+            or parsed.password
+            or host in {"localhost", "localhost.localdomain"}
+            or host.endswith(".localhost")
+            or host.endswith(".local")
+        ):
+            return None
+        return raw
+    except ValueError:
+        return None
 def render_settings_page() -> None:
     """Render safe, read-only runtime settings and explicitly triggered diagnostics."""
     render_page_header("Beállítások", "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat.", "RENDSZER / KONFIGURÁCIÓ ÉS HOZZÁFÉRÉS", streamlit_api=st)
