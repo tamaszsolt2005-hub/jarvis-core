@@ -55,6 +55,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .jarvis-home-section-title{margin:1.45rem 0 .25rem;font-size:1.02rem;letter-spacing:-.01em}
 .jarvis-home-section-note{margin:0 0 .7rem}
 .jarvis-home-stage{display:flex;align-items:center;gap:12px;min-height:84px;overflow:hidden}
+.jarvis-home-stage-grid{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:4px}
+@media(max-width:1100px){.jarvis-home-stage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.jarvis-home-stage-grid{grid-template-columns:minmax(0,1fr)}}
 .jarvis-home-stage-copy{min-width:0;flex:1}
 .jarvis-home-stage-label{font-weight:600;line-height:1.35}
 .jarvis-home-stage-detail{line-height:1.4;overflow-wrap:anywhere}
@@ -113,6 +116,7 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 .jarvis-kpi-grid>.jarvis-kpi{width:100%;min-width:0;max-width:none;min-height:146px;margin:0;box-sizing:border-box}
 /* Compact, responsive summary metrics used by operational workspaces. */
 .jarvis-summary-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:stretch}
+.jarvis-summary-grid-compact{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
 .jarvis-summary-metric{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:96px;padding:14px 16px;background:var(--j-surface);border:1px solid var(--j-line);border-radius:var(--j-r-panel);box-sizing:border-box}
 .jarvis-summary-label{color:var(--j-muted);font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
 .jarvis-summary-value{color:var(--j-text);font-size:clamp(1.35rem,2vw,1.8rem);font-weight:650;line-height:1.1;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -186,9 +190,14 @@ def render_empty_state(title: str, hint: str = "", streamlit_api=None) -> None:
 
 
 
-def render_summary_metrics(metrics, streamlit_api=None) -> None:
+def render_summary_metrics(metrics, streamlit_api=None, min_card_width: int = 180) -> None:
     """Render accessible, responsive summary cards with consistent spacing."""
     ui = streamlit_api if streamlit_api is not None else st
+    try:
+        compact = not isinstance(min_card_width, bool) and int(min_card_width) < 180
+    except (TypeError, ValueError):
+        compact = False
+    grid_class = "jarvis-summary-grid jarvis-summary-grid-compact" if compact else "jarvis-summary-grid"
     cards = []
     for item in metrics or []:
         if not isinstance(item, (tuple, list)) or len(item) < 2:
@@ -204,7 +213,7 @@ def render_summary_metrics(metrics, streamlit_api=None) -> None:
         )
     if cards:
         ui.markdown(
-            '<section class="jarvis-summary-grid" role="group" aria-label="Összefoglaló mutatók">'
+            f'<section class="{grid_class}" role="group" aria-label="Összefoglaló mutatók">'
             + "".join(cards)
             + '</section>',
             unsafe_allow_html=True,
