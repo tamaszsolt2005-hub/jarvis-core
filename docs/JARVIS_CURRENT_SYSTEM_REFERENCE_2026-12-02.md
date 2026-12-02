@@ -1,11 +1,11 @@
 # JARVIS – teljes, aktuális rendszerkézikönyv
 
 **Frissítve:** 2026-12-02  
-**Alap:** `main` HEAD `434087ae0f7e152fdb04966bcc3f6ca43bdc9e9f`  
-**Dokumentációs ág:** `docs/jarvis-complete-documentation-2026-12-02`  
-**Kapcsolódó fejlesztési PR-ek:** [#53 Rendszervezérlő](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/53), [#55 verziózott memória](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/55)
+**Kódteszttel ellenőrzött main commit:** `55356e177b54cb7f49b3adc6551fc52a4c63d450`  
+**Aktuális dokumentációs állapot:** `main` ág  
+**Elsődleges állapotnapló:** [JARVIS_CURRENT_PROGRESS_2026-12-02.md](JARVIS_CURRENT_PROGRESS_2026-12-02.md)
 
-> Ez a dokumentum a jelenlegi kódállapotot és a külön fejlesztési ágakon lévő, még be nem olvasztott funkciókat szétválasztja. A `main`-be merge-ölt kód, egy nyitott PR, a CI-ben ellenőrzött kód és a productionben aktív szolgáltatás nem ugyanaz. A PR-ekben szereplő funkciók nem tekinthetők a main részének.
+> **Állapotfrissítés:** ez a rendszerkézikönyv korábbi pillanatfelvételből indult. A production migrációk, a mainre merge-ölt fejlesztések és a rollback-only smoke tesztek legfrissebb állapotát az elsődleges állapotnapló tartalmazza. A GitHub mainre merge-elés nem jelent hosting deployt; a hosting, a worker/scheduler és a kimenő e-mail továbbra sincs aktiválva.
 
 ## 1. Vezetői összefoglaló
 
@@ -26,21 +26,19 @@ A JARVIS egy magyar nyelvű, Streamlit-alapú B2B üzleti intelligencia-munkaté
 
 ### Main
 
-- A legutóbb ellenőrzött `main` HEAD: `434087ae0f7e152fdb04966bcc3f6ca43bdc9e9f`.
-- [PR #52](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/52) merge-ölve: prémium dashboard/home, közös vizuális rendszer, dosszié-bizonyítékok és SaaS-ajánlati UI.
-- A PR #52 merge nem jelent hosting deployt.
-- A main jelenlegi fájltartalmában a PR #55 memória-verziózás migrációja és pgTAP tesztje nem szerepel.
+- A JARVIS fejlesztése közvetlenül a `main` ágon történik.
+- A legutóbb teljesen tesztelt kódcommit: `55356e177b54cb7f49b3adc6551fc52a4c63d450`.
+- A teljes Python tesztcsomag ezen a kódállapoton: **1563 passed, 3 skipped**.
+- A production Supabase migrációs naplója 48 alkalmazott migrációt tartalmaz; a két Task/Lead írási jogosultság-szűkítő migráció is alkalmazva és ellenőrizve.
+- A production adatbázis RPC és jogosultsági smoke tesztjei rollbackkel futottak; a részletes eredményeket az elsődleges állapotnapló rögzíti.
 
-### Nyitott fejlesztések – nem main
+### Release-korlátok
 
-| PR | Állapot | Tartalom | Release-korlát |
-|---|---|---|---|
-| [#53](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/53) | Open, Draft, nem merge-ölt; legutóbbi ellenőrzéskor mergeable=false | DB-alapú Rendszervezérlő, öt automatizmus-kapcsoló, audit, worker-vezérlés | Main alapja elavult; újra kell alapozni/ütközéseket rendezni, friss CI kell |
-| [#55](https://github.com/tamaszsolt2005-hub/jarvis-core/pull/55) | Open, Draft, mergeable=true; nem merge-ölt | Verziózott, auditálható memória-helyesbítés | A migráció csak a PR ágban van; production DB-re nincs alkalmazva |
-
-A PR #53 legutóbb olvasott headje: `07f398a77b6808c161341188c420890ba0bcac8a`; base SHA-ja `56c692719e67ec8106bbde0d0c60fe5cb3f827a1`, ezért a jelenlegi mainhez képest újraellenőrzés szükséges. A PR #55 headje: `f8ccc511414c41c7a775d7a6e90d8325e4bf9a88`, base SHA-ja a jelenlegi main `434087a...`.
-
-**Nincs jóváhagyott production deploy, production migráció, worker/scheduler aktiválás vagy outbound e-mail küldés.** Ezeket ez a dokumentációs munka sem hajtja végre.
+- Nincs hosting deploy vagy saját webcím.
+- Nincs elindított worker, scheduler vagy automatikus kutatási ciklus.
+- Nincs outbound e-mail-küldés.
+- A Codespaces preview a fejlesztési ellenőrzésre szolgál; a felhasználó maga végzi a felület vizuális ellenőrzését.
+- A valós Supabase Auth-felhasználóval végzett teljes bejelentkezési teszt még hiányzik.
 
 ## 3. Funkcionális térkép
 
@@ -93,7 +91,7 @@ A PR #53 legutóbb olvasott headje: `07f398a77b6808c161341188c420890ba0bcac8a`; 
 - A fizetési hajlandóság nem következtethető ki pusztán AI-becslésből; valós ügyfélinterjú vagy más hiteles piaci bizonyíték kell.
 - Az Opportunity Evidence Audit és Intelligence Graph a forráslánc olvashatóságát segíti.
 - Az assessment preview önmagában nem ment; az érdemi döntés emberi jóváhagyáshoz kötött.
-- A PR-ekben lévő újabb migrációk productionre nincsenek alkalmazva.
+- A production Opportunity-séma és review/assessment objektumok a 48 migrációs ledgerben szerepelnek. A 2026-12-02-i rollback-only production E2E-ben a két cégből származó pain → pattern review → SaaS shortlist → assessment útvonal sikeres volt; minden tesztadat visszagörgetve. Productionben jelenleg 0 snapshot, 0 pain, 0 pattern, 0 SaaS-jelölt és 0 assessment rekord van, ezért valós üzleti adatokkal végzett kutatási folyamat még nincs igazolva.
 
 ### 3.7 Task Engine és jóváhagyás
 
@@ -121,15 +119,15 @@ A PR #53 legutóbb olvasott headje: `07f398a77b6808c161341188c420890ba0bcac8a`; 
 
 **Main állapot:** explicit mentés, listázás és felejtés a `jarvis_memory.py` funkcióin keresztül; a dashboard a releváns aktív emlékeket a chat kontextusába illesztheti. Az emlékek érzékeny adatainak kizárása és a felhasználói explicit parancs alapelve fontos.
 
-**PR #55 – még nem main:** verziózott helyesbítés és memória-előzmény:
+**Main állapot:** verziózott helyesbítés és memória-előzmény (a `20261202113000_versioned_jarvis_memory` migráció a production ledgerben is szerepel):
 - `Frissítsd a memóriát: [régi emlék egyedi szövege] => [új emlék]`
 - `Mutasd a memória történetét`
 - A régi rekord inaktívvá válik, de megmarad; az új rekord `supersedes_id` mezővel hivatkozik rá.
 - A normál visszakeresés csak aktív emlékeket ad.
 - Két vagy több érdemi tokenből álló, teljes egyezést követel; hiányzó vagy többértelmű találatnál nem ír.
 - Az adatbázis-módosítás egy tranzakciós, SECURITY INVOKER RPC-n keresztül történik; admin/operator szerepkör szükséges.
-- A migráció: `20261202113000_versioned_jarvis_memory.sql`; kizárólag a PR #55 branch része, productionre nem futott le.
-- A funkciót addig nem szabad mainben elérhetőként dokumentálni, amíg PR #55 nincs merge-ölve és a migráció nincs biztonságosan rolloutolva.
+- A migráció: `20261202113000_versioned_jarvis_memory.sql`; a main része és a production migrációs naplóban is szerepel.
+- A funkció kódbeli és sémabeli jelenléte nem jelenti azt, hogy hosting deploy vagy folyamatos háttérfolyamat történt.
 
 ### 3.11 Analitika, briefing, audit és adatminőség
 
