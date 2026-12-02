@@ -5,12 +5,15 @@ on:
     branches:
       - main
     paths:
+      - "free_web_search.py"
+      - "global_lead_research.py"
       - "company_research_config.py"
       - "company_research_execution.py"
       - "company_research_provider_smoke.py"
       - "tests/test_company_research_provider_smoke.py"
       - "tests/test_company_research_execution.py"
       - "tests/test_company_research_config.py"
+      - "tests/test_free_web_search.py"
       - "tests/test_global_lead_research.py"
       - "tests/test_global_lead_research_edges.py"
       - "requirements.txt"
@@ -35,4 +38,4 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Run non-billable provider smoke tests
-        run: python -m pytest -q tests/test_company_research_provider_smoke.py tests/test_company_research_execution.py tests/test_company_research_config.py tests/test_global_lead_research.py tests/test_global_lead_research_edges.py
+        run: python -m pytest -q tests/test_company_research_provider_smoke.py tests/test_company_research_execution.py tests/test_company_research_config.py tests/test_free_web_search.py tests/test_global_lead_research.py tests/test_global_lead_research_edges.py
