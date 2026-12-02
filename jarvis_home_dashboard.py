@@ -168,6 +168,14 @@ def render_dashboard_home(
     cache_scope: str,
 ) -> None:
     """Render a read-only, data-backed intelligence overview and module launcher."""
+    st.markdown(
+        '<section class="jarvis-home-hero">'
+        '<div class="jarvis-home-kicker">PRIVATE BUSINESS INTELLIGENCE</div>'
+        '<h1>Üdvözöllek!</h1>'
+        '<p>Vállalati bizonyítékok, piaci lehetőségek és következő üzleti lépések egyetlen munkaterületen.</p>'
+        '</section>',
+        unsafe_allow_html=True,
+    )
     refresh_col, freshness_col = st.columns([1, 4])
     with refresh_col:
         refresh = st.button("↻  Adatok frissítése", key="jarvis_home_refresh", width="stretch")
