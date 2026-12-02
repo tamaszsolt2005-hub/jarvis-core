@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header
 
 
 _FEEDBACK_LABELS = {
@@ -257,12 +257,7 @@ def render_email_center(
     model_name_fn: Any,
 ) -> None:
     """Render the email drafting and approval workspace; delivery is never invoked."""
-    render_workspace_eyebrow("CUSTOMER OPERATIONS / COMMUNICATION", st)
-    st.title("E-mail központ")
-    st.caption(
-        "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; "
-        "a jóváhagyás nem indít küldést."
-    )
+    render_page_header("E-mail központ", "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; a jóváhagyás nem indít küldést.", "ÜGYFÉLMŰKÖDÉS / KOMMUNIKÁCIÓ", streamlit_api=st))
     can_edit = auth_enabled and str(role or "") in {"admin", "operator"}
     if not can_edit:
         st.info("Olvasási mód. Szerkesztéshez és döntéshez egyéni Supabase Auth admin/operator jogosultság kell.")
