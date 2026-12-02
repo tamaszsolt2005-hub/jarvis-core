@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from jarvis_visual_system import render_page_header
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 _STAGES = {
@@ -224,12 +224,16 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool, role: str | None) 
         for lead in approved_leads
         if _is_overdue(state_by_lead.get(str(lead["id"]), {}), today=today)
     }
-    metric_columns = st.columns(5)
-    metric_columns[0].metric("Jóváhagyott lead", len(approved_leads))
-    metric_columns[1].metric("Lejárt teendő", len(overdue_ids))
-    metric_columns[2].metric("Minősített", counts["qualified"])
-    metric_columns[3].metric("Ajánlat / pilot", counts["proposal"] + counts["pilot"])
-    metric_columns[4].metric("Ügyfél", counts["customer"])
+    render_summary_metrics(
+        [
+            ("Jóváhagyott lead", len(approved_leads)),
+            ("Lejárt teendő", len(overdue_ids)),
+            ("Minősített", counts["qualified"]),
+            ("Ajánlat / pilot", counts["proposal"] + counts["pilot"]),
+            ("Ügyfél", counts["customer"]),
+        ],
+        streamlit_api=st,
+    )
 
     st.markdown("#### Értékesítési konverziós tölcsér")
     funnel_rows = _build_crm_conversion_funnel(
