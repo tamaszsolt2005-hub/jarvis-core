@@ -14,7 +14,7 @@ def normalize_company_name(value: str | None) -> str:
     """Return the comparison key used for company-name aliases."""
     if value is None:
         return ""
-    return re.sub(r"\s+", " ", str(value)).strip().casefold()
+    return re.sub(r"\s+", " ", str(value)).strip().lower()
 
 
 def normalize_company_domain(value: str | None) -> str:
