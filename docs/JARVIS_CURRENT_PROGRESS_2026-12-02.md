@@ -41,7 +41,12 @@ A tesztek zöld állapota a tesztkörnyezetben ellenőrzött kódot igazolja. Ne
 
 ## 3. Production adatbázis állapota
 
-A production Supabase migrációs listáját 2026-12-02-án újra lekérdeztem. **46 migrációs bejegyzés** szerepel benne. A következő hét, a mainben szereplő migráció verziója és neve megtalálható a ledgerben:
+A production Supabase projekt migrációs naplója a 2026-12-02-i ellenőrzéskor **48 alkalmazott migrációt** tartalmazott. A korábban függőben lévő két jogosultság-szűkítő migrációt azóta sikeresen alkalmaztuk:
+
+- `20261125170000_enforce_atomic_task_write_privileges.sql`
+- `20261126130000_enforce_atomic_company_lead_writes.sql`
+
+A hét korábban egyeztetett migráció verziója és neve szintén szerepel a production ledgerben:
 
 1. `20261201000524_fix_worker_control_auth_and_market_pattern_index`
 2. `20261201010000_capture_human_decision_prediction_snapshots`
@@ -51,16 +56,13 @@ A production Supabase migrációs listáját 2026-12-02-án újra lekérdeztem. 
 6. `20261201100000_jarvis_database_automation_controls`
 7. `20261202113000_versioned_jarvis_memory`
 
-A hét migrációhoz tartozó bejegyzések tehát jelen vannak a production migrációs listában. Ez a lista a migrációk nyilvántartását igazolja; önmagában nem helyettesít minden objektumra kiterjedő séma- és jogosultság-ellenőrzést.
+### Ellenőrzött írási jogosultságok
 
-### Szándékosan függőben hagyott migrációk
-
-Az alábbi két migráció **nincs alkalmazva**:
-
-- `20261125170000_enforce_atomic_task_write_privileges.sql`
-- `20261126130000_enforce_atomic_company_lead_writes.sql`
-
-Ezek a közvetlen táblaszintű írási jogosultságokat szűkítik, és az RPC-alapú alkalmazásútvonal éles kompatibilitásának bizonyítása előtt működési hibát okozhatnak. Csak az app–DB hívási útvonalak, Auth/RLS és smoke tesztek igazolása után szabad őket alkalmazni. Nem szabad őket vakon lefuttatni.
+- A `tasks` és `leads` táblákon az `anon`, `authenticated` és `service_role` szerepköröknek nincs táblaszintű INSERT/UPDATE/DELETE jogosultságuk.
+- A SELECT jogosultság megmaradt az `authenticated` és `service_role` szerepköröknek.
+- A `leads` táblán az engedélyezett operatív oszlopok UPDATE jogosultsága megmaradt; az érzékeny cégazonosító és hozzájárulási oszlopok közvetlen módosítása tiltott.
+- Az `execute_approved_task_action` RPC-t a `service_role` és `authenticated` használhatja, az `anon` nem.
+- Az `upsert_company_lead` RPC kizárólag a `service_role` számára végrehajtható.
 
 ### Automatizálási védőkapuk
 
@@ -74,24 +76,30 @@ A production adatbázisban ellenőrzött öt automatizálási kapcsoló mind kik
 
 Nem indult worker vagy scheduler, nem történt outbound e-mail-küldés, és nem történt alkalmazás-hosting deploy.
 
-## 4. Mi hiányzik még – csak a valódi blokkolók
+## 4. Mi hiányzik még – csak a valódi stabilizálási feladatok
 
-### P0 – az éles írási útvonal biztonságos lezárása
-- Bizonyítani kell, hogy a Task és Lead írások minden releváns útvonalon a megfelelő RPC-ken mennek, és a régi közvetlen írási jogosultságok elvétele után is működnek.
-- El kell végezni az Auth/JWT/RLS szerepkör-mátrix ellenőrzését az alkalmazás tényleges hívásaival.
-- Ezután lehet a két függőben lévő jogosultság-szűkítő migrációt kontrolláltan alkalmazni és ellenőrizni.
+### P0 – hitelesített alkalmazásútvonal lezárása
+- Az RPC-k production SQL-szintű működése és a közvetlen írások tiltása rollback-only tesztekkel igazolt.
+- Még hiányzik az `authenticated` task RPC-ág ellenőrzése valódi, bejelentkezett felhasználó JWT-jével. A production Auth korábbi ellenőrzésekor nem volt felhasználó.
+- A teljes alkalmazásból induló, end-to-end Task és Lead írási folyamatot továbbra is tesztelni kell a ténylegesen használt futtatási környezetben.
 
-### P1 – valódi üzleti folyamat igazolása
-- Egy teljes, valós adatokkal végigvitt folyamatot kell bizonyítani: cégfelderítés → forrásolt dosszié → üzleti probléma → több cégen átívelő piaci minta → SaaS-jelölt → emberi értékelés/jóváhagyás.
-- A Gemini/Google Search szolgáltatói útvonalat elkülönített tesztkörnyezetben, valós válasszal, groundinggal és költségméréssel kell ellenőrizni.
-- A pontozás és a SaaS-ötletek üzleti minőségét valós ügyfél-visszajelzéssel és fizetési hajlandósággal kell validálni. Ezt nem lehet pusztán további unit tesztekkel bizonyítani.
+### P1 – üzleti folyamat és külső szolgáltatók
+- Egy teljes folyamatot kell bizonyítani: cégfelderítés → forrásolt dosszié → üzleti probléma → több cégen átívelő piaci minta → SaaS-jelölt → emberi értékelés/jóváhagyás.
+- A Gemini/Google Search szolgáltatói útvonalat elkülönített tesztelési módban, valós válasszal, groundinggal és költségméréssel kell ellenőrizni.
+- A pontozás és a SaaS-ötletek üzleti minőségét valós ügyfél-visszajelzéssel és fizetési hajlandósággal kell validálni. Ezt nem lehet pusztán unit tesztekkel bizonyítani.
 
-### P2 – csak ha a JARVIS folyamatos szolgáltatásként indul
-- Hosting/deploy, monitorozás, riasztás és visszaállítási gyakorlat.
-- Ütemezett kutatás/briefing aktiválása külön engedéllyel, fokozatosan és költségkorláttal.
+### P2 – későbbi, most nem végzendő feladatok
+- Hosting/deploy, saját webcím, monitorozás és mobilalkalmazás csak akkor kerül napirendre, amikor a funkciófejlesztés már lezárult.
+- Ütemezett kutatás/briefing aktiválása külön döntést igényel, fokozatosan és költségkorláttal.
 - E-mail integráció vagy automatikus küldés csak külön jóváhagyott adatvédelmi, hozzájárulási és üzleti szabályok mellett.
 
 ## 5. Készültségi ítélet
+
+**A JARVIS kód- és tesztoldala jó állapotban van, a production adatbázis jogosultsági migrációi és az RPC-k rollback-only smoke tesztjei lezárultak.** A rendszer teljes üzleti és hitelesített alkalmazásfolyamata még nincs end-to-end igazolva; jelenleg ez a stabilizálás fő hátraléka. Új hosting vagy mobilalkalmazás fejlesztése most nem cél.
+
+A felület vizuális és használhatósági ellenőrzését a tulajdonos végzi; ez a dokumentáció nem állítja, hogy az asszisztens manuálisan átvizsgálta a felületet.
+
+
 
 **A JARVIS kód- és tesztoldala jelenleg jó állapotban van, de még nem minősíthető teljesen kész, éles üzemben igazolt rendszernek.** A lényegi hátralék nem újabb dashboard-elemek vagy funkciók gyártása, hanem a P0 éles jogosultsági/DB-kompatibilitási kapu, a valós szolgáltatói smoke és a teljes üzleti folyamat bizonyítása.
 
