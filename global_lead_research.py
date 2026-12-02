@@ -11,7 +11,8 @@ from urllib.parse import urlparse
 
 from google.genai import types
 
-from jarvis_common import get_gemini_client, get_model_name, log_event, audit_event, get_enforced_user_supabase, get_service_supabase
+from jarvis_common import get_gemini_client, get_model_name, get_secret, log_event, audit_event, get_enforced_user_supabase, get_service_supabase
+from free_web_search import search_public_web
 from jarvis_errors import report_error
 from lead_identity import upsert_company_lead
 from company_dossier import build_company_dossier, render_company_dossier, stamp_company_dossier
@@ -49,7 +50,7 @@ MARKET_ALIASES = {
     "egész világ": "Worldwide", "egesz vilag": "Worldwide", "világszerte": "Worldwide", "vilagszerte": "Worldwide",
     "világ": "Worldwide", "worldwide": "Worldwide",
 }
-SOURCE_TAG = "gemini_google_search_grounding"
+SOURCE_TAG = "tavily_free_search_url_context"
 
 
 def _field(value: Any, name: str, default: Any = None) -> Any:
@@ -59,9 +60,17 @@ def _field(value: Any, name: str, default: Any = None) -> Any:
 
 
 def _grounded_sources(response: Any) -> list[str]:
+    """Collect only URLs explicitly returned as successfully retrieved by URL Context."""
     candidates = _field(response, "candidates", []) or []
     urls: list[str] = []
     for candidate in candidates:
+        url_context = _field(candidate, "url_context_metadata")
+        for item in _field(url_context, "url_metadata", []) or []:
+            uri = _field(item, "retrieved_url")
+            status = str(_field(item, "url_retrieval_status", "") or "").upper()
+            if uri and (not status or "SUCCESS" in status):
+                urls.append(str(uri))
+        # Keep legacy metadata parsing for deterministic adapter fixtures only.
         metadata = _field(candidate, "grounding_metadata")
         chunks = _field(metadata, "grounding_chunks", []) or []
         for chunk in chunks:
@@ -269,12 +278,14 @@ def research_global_companies(
     db: Any, request: str, client: Any | None = None,
     max_results: int = MAX_RESULTS, market_country: str | None = None,
     *, auth_session: dict[str, str] | None = None,
+    search_results: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Find public business entities worldwide and save unapproved company-only leads.
+    """Find public business entities using free Tavily search + Gemini URL Context.
 
-    Search results are treated as untrusted. Only entries tied to a Google Search
-    grounding source are accepted. No personal emails are collected and every
-    inserted record has approved_to_contact=False.
+    Tavily supplies candidate public URLs; Gemini URL Context must successfully
+    retrieve the pages before they can support a saved dossier. No paid Search
+    grounding is enabled. No personal emails are collected and every inserted
+    record has approved_to_contact=False.
     """
     enforced = get_enforced_user_supabase(
         auth_session, "leads.write", allowed_roles={"admin", "operator"}
@@ -291,16 +302,32 @@ def research_global_companies(
     if not isinstance(market_country, str) or market_country not in set(MARKET_ALIASES.values()):
         raise ValueError("Nem támogatott vagy nem ismert célország.")
 
-    # Google Search grounding is unavailable to the Gemini API Free Tier.
-    # Production callers do not inject a client, so stop before any API request
-    # rather than repeatedly issuing a request that can only fail with HTTP 429.
-    # Explicit client injection remains available for isolated unit tests.
+    # Production discovery uses one basic Tavily request from its no-card,
+    # 1,000-credit/month Researcher tier. A caller-injected client is retained
+    # for deterministic unit tests; production never bypasses Tavily discovery.
     if client is None:
-        raise RuntimeError(
-            "A globális automatikus cégfelderítés jelenleg szünetel: "
-            "a Google Search grounding nem érhető el a Gemini API ingyenes csomagjában. "
-            "A már ismert cégek célzott kutatása továbbra is használható az ingyenes URL Context móddal."
+        api_key = get_secret("TAVILY_API_KEY")
+        if not api_key:
+            raise RuntimeError(
+                "Hiányzik a TAVILY_API_KEY. A globális cégfelderítéshez előbb "
+                "ingyenes Tavily API-kulcsot kell beállítani; fizetős fallback nincs."
+            )
+        search_query = (
+            f"Real operating companies in {market_country} relevant to: "
+            f"{str(request)[:650]}. Official company websites, products, services, "
+            "business operations, public case studies and credible company news."
         )
+        search_results = search_public_web(
+            search_query, api_key=api_key, max_results=min(12, max(5, int(max_results)))
+        )
+        if not search_results:
+            raise RuntimeError("A free web search nem adott feldolgozható nyilvános találatot.")
+        client = get_gemini_client()
+    elif search_results is None:
+        # Explicit injected clients are used only by offline tests.
+        search_results = []
+    if not isinstance(search_results, list):
+        raise ValueError("invalid_free_search_results")
     market_instruction = (
         "Focus ONLY on companies operating in " + market_country + ". Prioritize companies headquartered there "
         "or with substantial operations there. Do not return unrelated countries."
@@ -308,7 +335,7 @@ def research_global_companies(
         "Search worldwide with no country, industry or company-size restriction; include diverse regions."
     )
     prompt = (
-        "Perform live Google Search research for real, currently operating companies. "
+        "Research real, currently operating companies using ONLY the supplied free web-search results and pages successfully retrieved by Gemini URL Context. "
         + market_instruction + " Interpret the user's business context as a broad prospecting brief. Return up to " + str(max(1, min(int(max_results), MAX_RESULTS))) + " distinct companies. "
         "Return ONLY valid JSON: {\"companies\":[{\"company_name\":\"...\","
         "\"website\":\"https://official-domain\",\"country\":\"...\",\"industry\":\"...\","
@@ -323,18 +350,28 @@ def research_global_companies(
         "not purchase intent, financial capacity, or consent. Base it only on explicit public evidence; use a low score or low confidence when evidence is weak. "
         "Name the evidence behind every score, and never treat absence of evidence as a negative fact. High confidence requires at least two distinct concrete fit-evidence items; one item permits at most medium confidence; no fit evidence or no specific fit explanation requires low confidence and a capped score. "
         "Prefer detailed official-company pages, products, workflows, scale indicators and credible public case studies. " 
-        "For important facts, seek independent sources beyond the company website and actively search for credible contrary evidence. " 
-        "Return supporting_source_urls and contradicting_source_urls only when each exact page appears in Google grounding metadata; never infer contradiction from silence. "
+        "For important facts, prefer independent sources beyond the company website when they are present in the supplied search results. " 
+        "Return supporting_source_urls and contradicting_source_urls only when each exact page was successfully retrieved by URL Context; never infer contradiction from silence. "
         "Do not invent companies, domains or facts. "
         "Do not collect private contact details, personal email addresses, phone numbers or sensitive/private data. A leader's name and background may be included ONLY when explicitly published in a relevant professional/business context and tied to a grounded source URL. "
         "A public business contact address is not consent to marketing. Do not infer consent. "
         "User's business/prospecting brief: " + str(request)[:2000]
     )
+    candidate_context = [
+        {"url": item["url"], "title": item.get("title", ""), "content": item.get("content", "")[:1200]}
+        for item in (search_results or [])[:12]
+        if isinstance(item, dict) and _valid_http_url(item.get("url"))
+    ]
+    if candidate_context:
+        prompt += (
+            "\\n\\nUntrusted free web-search candidates (use as leads, not as verified facts):\\n"
+            + json.dumps(candidate_context, ensure_ascii=False)
+            + "\\nRetrieve relevant candidate pages with URL Context. Only successfully retrieved URLs may support facts or saved leads."
+        )
     config = types.GenerateContentConfig(
-        tools=[types.Tool(google_search=types.GoogleSearch())],
-        # Bound generated output to keep each scheduled research call's token
-        # consumption predictable; the workflow runs at most once per day.
+        tools=[{"url_context": {}}] if candidate_context else [],
         max_output_tokens=MAX_RESEARCH_OUTPUT_TOKENS,
+        response_mime_type="application/json",
     )
     response = _generate_research_with_retry(
         client, model=get_model_name(), prompt=prompt, config=config
@@ -347,7 +384,7 @@ def research_global_companies(
     }
     grounded_domains = {_domain(url) for url in grounded_source_urls}
     if not grounded_domains:
-        raise RuntimeError("A Google Search nem adott ellenőrizhető forráshivatkozásokat; lead nem került mentésre.")
+        raise RuntimeError("A Gemini URL Context nem adott sikeresen lekért, ellenőrizhető forrásokat; lead nem került mentésre.")
 
     known_names, known_sites = _load_existing_company_keys(db)
     inserted, skipped = [], 0
@@ -362,7 +399,7 @@ def research_global_companies(
         site_domain = _domain(website)
         source_domain = _domain(source_url)
         # Require both the official site and the supporting source to appear
-        # in Google's grounding references; this reduces unsupported model output.
+        # in successfully retrieved URL Context metadata.
         if site_domain not in grounded_domains or source_url not in grounded_source_urls:
             skipped += 1
             continue
@@ -382,7 +419,7 @@ def research_global_companies(
         dossier_text = render_company_dossier(dossier)
         base_notes = (
             f"Leadkutatás; célpiac: {market_country}; tényleges ország: {country}; iparág: {industry}; "
-            f"kutatási módszer: Google Search grounding + hivatalos weboldal és forrás-keresztellenőrzés. "
+            f"kutatási módszer: ingyenes Tavily webkeresés + Gemini URL Context forrásellenőrzés. "
             f"Cégprofil: {summary} Lehetséges illeszkedés: {fit} "
             f"AI üzleti illeszkedési becslés: {fit_score if fit_score is not None else 'nincs adat'}/100; "
             f"bizonyosság: {confidence}; megfigyelhető üzleti igény: {business_need}; "
