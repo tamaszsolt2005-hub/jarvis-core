@@ -99,7 +99,9 @@ class FakeModels:
     def __init__(self, response):
         self.response = response
 
-    def generate_content(self, **_kwargs):
+    def generate_content(self, **kwargs):
+        self.last_contents = kwargs.get("contents", "")
+        self.last_config = kwargs.get("config")
         return self.response
 
 
@@ -375,15 +377,51 @@ def test_research_quality_requires_evidence_and_specific_fit():
 
 
 
-def test_global_research_pauses_without_free_tier_search_grounding(monkeypatch):
+def test_global_research_requires_free_search_key_before_creating_gemini_client(monkeypatch):
     import pytest
 
+    monkeypatch.setattr(research, "get_secret", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(
         research, "get_gemini_client",
-        lambda: pytest.fail("Free-tier global discovery must stop before creating a Gemini client"),
+        lambda: pytest.fail("Missing Tavily key must stop before creating a Gemini client"),
     )
-    with pytest.raises(RuntimeError, match="Google Search grounding"):
+    with pytest.raises(RuntimeError, match="TAVILY_API_KEY"):
         research.research_global_companies(FakeDB(), "teszt leadkutatás")
+
+
+def test_global_research_uses_tavily_candidates_and_free_url_context(monkeypatch):
+    captured = {}
+    response = {
+        "text": json.dumps({"companies": []}),
+        "candidates": [{
+            "url_context_metadata": {
+                "url_metadata": [{
+                    "retrieved_url": "https://example.com/about",
+                    "url_retrieval_status": "URL_RETRIEVAL_STATUS_SUCCESS",
+                }]
+            }
+        }],
+    }
+    monkeypatch.setattr(research.types, "GenerateContentConfig", lambda **kwargs: captured.update(kwargs) or kwargs)
+    monkeypatch.setattr(research, "get_model_name", lambda: "test-model")
+    monkeypatch.setattr(research, "log_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(research, "audit_event", lambda *_args, **_kwargs: True)
+    client = FakeClient(response)
+    results = [{
+        "url": "https://example.com/about",
+        "title": "Example company",
+        "content": "Public business profile",
+    }]
+
+    result = research.research_global_companies(
+        FakeDB(), "automation companies", client,
+        search_results=results,
+    )
+
+    assert result["saved_count"] == 0
+    assert captured["tools"] == [{"url_context": {}}]
+    assert captured["response_mime_type"] == "application/json"
+    assert "https://example.com/about" in client.models.last_contents
 
 
 def test_lead_research_and_market_write_deny_missing_auth_session_when_enforced(monkeypatch):
