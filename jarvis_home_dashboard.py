@@ -140,7 +140,7 @@ def _render_module_groups(show_research_ops: bool) -> None:
         # Two balanced columns avoid the isolated fourth card on wide screens.
         for start in range(0, len(modules), 2):
             columns = st.columns(2, gap="large")
-            for column, item in zip(columns, modules[start:start + 3]):
+            for column, item in zip(columns, modules[start:start + 2]):
                 icon, title, description, page_key = item
                 with column:
                     with st.container(border=True):
