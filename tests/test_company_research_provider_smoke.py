@@ -71,7 +71,7 @@ def test_provider_smoke_returns_sanitized_usage_and_never_persists():
     assert result["status"] == "provider_smoke_succeeded"
     assert result["grounded_source_count"] == 1
     assert result["accepted_fact_count"] == 1
-    assert result["actual_cost_microusd"] == 1
+    assert result["actual_cost_microusd"] == 400
     assert result["database_writes"] == 0
     assert result["provider_attempts"] == 1
     assert provider.calls == 1
