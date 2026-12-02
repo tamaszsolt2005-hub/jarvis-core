@@ -2238,8 +2238,8 @@ def authenticated() -> bool:
         session = st.session_state.get("_jarvis_auth_session")
         if isinstance(session, dict):
             try:
-                dashboard_db = _get_dashboard_supabase()
-                st.session_state["_jarvis_db"] = dashboard_db
+                # Validate database access without retaining a client in the home-page session.
+                _get_dashboard_supabase()
                 st.session_state["authenticated"] = True
                 return True
             except Exception:
