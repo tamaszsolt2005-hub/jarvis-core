@@ -64,7 +64,7 @@ BEGIN
     FROM public.lead_company_aliases
     WHERE alias_type = 'domain'
     GROUP BY public.normalize_lead_company_domain(alias_value)
-    HAVING count(DISTINCT lead_id) > 1
+    HAVING count(*) > 1
   ) collisions;
 
   IF duplicate_names > 0 OR duplicate_domains > 0 THEN
