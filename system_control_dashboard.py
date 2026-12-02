@@ -17,7 +17,7 @@ from company_research_ops_dashboard import (
     load_worker_control_state,
     set_worker_paused,
 )
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header
 
 
 def _render_automation_card(
@@ -47,12 +47,7 @@ def render_system_control_page(
     role: str | None,
 ) -> None:
     """Render the central automation and safety-control page."""
-    render_workspace_eyebrow("SYSTEM CONTROL / AUTOMATION GOVERNANCE", st)
-    st.title("Rendszervezérlő")
-    st.caption(
-        "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk "
-        "egyetlen felügyeleti nézetben."
-    )
+    render_page_header("Rendszervezérlő", "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk egyetlen felügyeleti nézetben.", "SYSTEM CONTROL / AUTOMATION GOVERNANCE", streamlit_api=st))
 
     if not auth_enabled or not has_permission(role, "research.manage"):
         st.error("A Rendszervezérlő használatához adminisztrátori vagy operátori jogosultság szükséges.")
