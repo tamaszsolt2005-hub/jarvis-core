@@ -142,3 +142,41 @@ def test_analytics_kpi_cards_use_a_responsive_minimum_width_grid():
     assert '<div class="jarvis-kpi-grid">' in analytics
     assert "st.columns(5)" not in analytics
 
+def test_summary_metric_cards_are_responsive_and_escape_untrusted_values():
+    from jarvis_visual_system import render_summary_metrics
+
+    class FakeStreamlit:
+        def __init__(self):
+            self.markdowns = []
+
+        def markdown(self, value, **_kwargs):
+            self.markdowns.append(value)
+
+    ui = FakeStreamlit()
+    render_summary_metrics([
+        ("Várakozik", 12),
+        ("Ügyfél", "<script>alert(1)</script>"),
+    ], streamlit_api=ui)
+
+    assert len(ui.markdowns) == 1
+    assert ui.markdowns[0].count('class="jarvis-summary-metric"') == 2
+    assert "<script>" not in ui.markdowns[0]
+    assert "&lt;script&gt;" in ui.markdowns[0]
+    assert "grid" in ui.markdowns[0]
+
+
+def test_five_metric_workspaces_use_the_shared_responsive_summary_grid():
+    for path in (
+        "company_research_ops_dashboard.py",
+        "system_control_dashboard.py",
+        "lead_review_dashboard.py",
+        "lead_customer_dashboard.py",
+    ):
+        source = (ROOT / path).read_text(encoding="utf-8")
+        assert "render_summary_metrics(" in source, path
+        assert "st.columns(5)" not in source, path
+
+    css = _visual_css()
+    assert ".jarvis-summary-grid" in css
+    assert "repeat(auto-fit,minmax(min(100%,180px),1fr))" in css
+
