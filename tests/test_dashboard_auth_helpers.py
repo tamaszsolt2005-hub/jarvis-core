@@ -42,6 +42,9 @@ class FakeStreamlit:
     def form_submit_button(self, *_args, **_kwargs):
         return False
 
+    def button(self, *_args, **_kwargs):
+        return False
+
 
 class FakeDB:
     def __init__(self):
