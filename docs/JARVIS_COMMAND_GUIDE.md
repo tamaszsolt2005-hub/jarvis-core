@@ -1,3 +1,5 @@
+> **FRISS, felülíró állapot – 2026-12-02:** a mainben ténylegesen támogatott parancsok és a PR #55-ben csak tervezett memória-verziózó parancsok különbségét lásd a [teljes JARVIS rendszerkézikönyvben](JARVIS_CURRENT_SYSTEM_REFERENCE_2026-12-02.md). A PR #55 még nem merge-ölt.
+
 > **Központi, aktuális funkcióleltár – 2026-12-01:** a JARVIS valamennyi fő alrendszerének készültségi állapota, a PR #48 aktuális CI-bizonyítékai, a production korlátok és az új intelligencia-fejlesztési javaslatok a [Teljes funkcióleltár és Intelligence roadmap](JARVIS_COMPLETE_FEATURE_INVENTORY_AND_INTELLIGENCE_ROADMAP.md) dokumentumban találhatók. Ez a központi leltár az adott dokumentum korábbi dátumozott státuszait felülírja; az alábbi részletes leírások továbbra is az adott alrendszer specifikációi és történeti naplói.
 
 # JARVIS – parancs- és kifejezéskalauz
