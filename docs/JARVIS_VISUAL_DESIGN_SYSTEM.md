@@ -18,12 +18,12 @@ A `dashboard.py` közös stílusrétege egységesíti:
 - a sidebar aktív állapotát és mobilnézeti térközeit;
 - a mozgáscsökkentési beállítást tiszteletben tartó hover-viselkedést.
 
-A mutatók egységes, reszponzív CSS Grid-alapú kártyákat használnak. A rács legalább
-180 px-es kártyaszélességet tart, és a rendelkezésre álló hely szerint automatikusan
-tördel; az analitika külön, öt elemes KPI-rácsot használ trendvonalakkal. A Leadkezelő,
-Ügyfélkapcsolatok, Kutatási műveletek és Rendszervezérlő operatív összesítői ugyanazt
-a megosztott kártyakomponenst használják, így a mutatók nem szorulnak öt keskeny
-oszlopba laptopnézetben.
+A mutatók egységes, reszponzív CSS Grid-alapú kártyákat használnak. A kártyák
+165–180 px közötti minimális szélességgel, automatikus tördeléssel alkalmazkodnak
+a rendelkezésre álló helyhez; az analitika külön, öt elemes KPI-rácsot használ
+trendvonalakkal. A Leadkezelő, Ügyfélkapcsolatok, Kutatási műveletek, Rendszervezérlő,
+e-mail, adatminőségi, feladat- és cégkutatási összesítők ugyanazt a megosztott
+kártyakomponenst használják, így nem szorulnak keskeny oszlopokba.
 
 A dinamikus címkék és értékek HTML-escapinggel kerülnek a kártyákba. A fő- és
 másodlagos képernyők osztályneveinek CSS-lefedettségét, a mobilnézeti tördelést,
