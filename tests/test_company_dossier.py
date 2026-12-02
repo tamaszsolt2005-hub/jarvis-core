@@ -187,7 +187,7 @@ def test_company_dossier_keeps_only_exact_grounded_pain_hypotheses():
                 "excerpt": "Grounded excerpt",
             },
         ]
-    }, {source})
+    }, [{"source_url": source, "snippet": "Invoices are reconciled manually and can take several days."}])
 
     assert len(dossier["pain_hypotheses"]) == 1
     pain = dossier["pain_hypotheses"][0]
@@ -230,3 +230,18 @@ def test_company_dossier_exposes_claim_types_and_verification_gaps():
     assert "TÉNYJELÖLT" in rendered
     assert "FELTÉTELEZÉS" in rendered
     assert "független megerősítés nélkül" in rendered
+
+
+
+def test_company_dossier_drops_pain_hypothesis_when_grounding_has_no_real_snippet():
+    source = "https://example.com/operations"
+    dossier = build_company_dossier({
+        "pain_hypotheses": [{
+            "statement": "Manual dispatch may cause delays.",
+            "category": "operational_process",
+            "confidence": 0.6,
+            "source_url": source,
+            "excerpt": "This is model-written and must not be treated as a source quote.",
+        }]
+    }, [{"source_url": source, "title": "Operations", "snippet": ""}])
+    assert dossier.get("pain_hypotheses", []) == []
