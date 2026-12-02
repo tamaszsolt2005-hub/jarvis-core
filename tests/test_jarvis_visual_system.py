@@ -194,3 +194,31 @@ def test_home_dashboard_uses_breakpoint_aware_process_grid_and_two_column_module
     assert "@media(max-width:480px){.jarvis-home-stage-grid{grid-template-columns:minmax(0,1fr)}}" in css
     assert "min_card_width=165" in home
     assert ".jarvis-summary-grid-compact" in css
+
+def test_all_ui_html_classes_have_a_shared_css_rule():
+    ui_files = (
+        "dashboard.py",
+        "jarvis_home_dashboard.py",
+        "company_research_ops_dashboard.py",
+        "system_control_dashboard.py",
+        "lead_review_dashboard.py",
+        "lead_customer_dashboard.py",
+        "lead_email_dashboard.py",
+        "data_quality_guardian.py",
+        "jarvis_analytics.py",
+    )
+    css_classes = set(re.findall(r"\\.([a-zA-Z_][\\w-]*)", _visual_css()))
+    missing = {}
+    for path in ui_files:
+        source = (ROOT / path).read_text(encoding="utf-8")
+        classes = {
+            token
+            for raw in re.findall(r'class=["\']([^"\']+)["\']', source)
+            for token in raw.split()
+            if re.fullmatch(r"[a-zA-Z_][\\w-]*", token)
+        }
+        absent = sorted(classes - css_classes)
+        if absent:
+            missing[path] = absent
+    assert not missing, f"UI classes missing from shared CSS: {missing}"
+
