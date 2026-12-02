@@ -308,3 +308,12 @@ A `main` legutóbbi vizsgált CI futása `46872116642` hibával zárult a „Run
 5. A GitHub workflow YAML-ok és a cron konfigurációk megléte önmagában nem bizonyítja, hogy a schedule engedélyezett vagy külső szolgáltatás ténylegesen fut.
 
 **Audit következtetés:** a JARVIS fő architekturális összekötései a kódban jelen vannak, és a legfrissebb preview commit CI-je erős izolált tesztbizonyítékot ad. A legnagyobb fennmaradó feladat nem új modulok létrehozása, hanem a production schema/Auth állapot read-only egyeztetése, majd a teljes üzleti útvonal kontrollált staging E2E igazolása.
+
+
+### 3.8 Operációs és adminisztratív scriptek
+
+| Modul | Bemenet → kimenet | Adat/kapcsolat | Teszt | Élő bizonyíték / rés |
+|---|---|---|---|---|
+| `scripts/supabase_auth_rls_smoke.py` | staging Supabase URL/JWT → Auth/RLS smoke eredmény | Supabase Auth + RLS; csak explicit, elkülönített tesztkörnyezetben | `test_live_supabase_auth_rls_contract.py`, auth contract tests | a script megléte nem bizonyít production smoke futást; production ellenőrzés nem történt |
+| `scripts/supabase_backup.py` | DB backup/restore parancs → titkosított backup/restore művelet | Supabase/PostgreSQL backup útvonal, lokális artifact | `test_supabase_backup.py`, backup/restore integration | CI-ben izolált roundtrip sikeres; production backup futás és restore próba nincs igazolva |
+| `scripts/__init__.py` | Python package marker | nincs | közvetetten script/import tesztek | nincs önálló üzleti funkció |
