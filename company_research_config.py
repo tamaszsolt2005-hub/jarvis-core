@@ -109,6 +109,21 @@ class CompanyResearchRuntimeConfig:
         )
 
 
+class ProviderCallDiagnosticError(RuntimeError):
+    """Sanitized provider-call failure with a safe phase and optional HTTP status."""
+
+    def __init__(self, phase: str, original: Exception):
+        self.phase = phase
+        raw_status = getattr(original, "status_code", None) or getattr(original, "code", None)
+        try:
+            parsed_status = int(raw_status)
+        except (TypeError, ValueError):
+            parsed_status = None
+        self.status_code = parsed_status if parsed_status is not None and 100 <= parsed_status <= 599 else None
+        self.original_error_type = type(original).__name__
+        super().__init__("provider_call_failed")
+
+
 class TokenBoundedGeminiProvider:
     """Fail-closed input-token guard around the existing grounded Gemini adapter."""
 
@@ -131,13 +146,21 @@ class TokenBoundedGeminiProvider:
     def research_company(self, *, prompt: str, heartbeat: Any) -> dict[str, Any]:
         from company_research_execution import CompanyResearchExecutionError
 
-        counted = self._client.models.count_tokens(model=self._model, contents=prompt)
+        try:
+            counted = self._client.models.count_tokens(model=self._model, contents=prompt)
+        except Exception as exc:
+            raise ProviderCallDiagnosticError("token_count", exc) from None
         token_count = getattr(counted, "total_tokens", None)
         if isinstance(token_count, bool) or not isinstance(token_count, int) or token_count < 0:
             raise CompanyResearchExecutionError("invalid_prompt_token_count")
         if token_count > self._max_input_tokens:
             raise CompanyResearchExecutionError("provider_input_token_limit_exceeded")
-        return self._provider.research_company(prompt=prompt, heartbeat=heartbeat)
+        try:
+            return self._provider.research_company(prompt=prompt, heartbeat=heartbeat)
+        except ProviderCallDiagnosticError:
+            raise
+        except Exception as exc:
+            raise ProviderCallDiagnosticError("grounded_generate", exc) from None
 
 
 def enqueue_company_research_refreshes_with_config(
