@@ -44,6 +44,9 @@ def _load_authenticated(*, session_state, now, expected_password=None, submitted
         def form_submit_button(self, *_args, **_kwargs):
             return submitted
 
+        def button(self, *_args, **_kwargs):
+            return submitted
+
         def rerun(self):
             self.rerun_called = True
 
@@ -137,7 +140,7 @@ def test_correct_dashboard_password_sets_timestamped_session():
 
 def test_dashboard_stops_before_rendering_private_workspace_without_authentication():
     gate = next(
-        node for node in DASHBOARD_TREE.body
+        node for node in ast.walk(DASHBOARD_TREE)
         if isinstance(node, ast.If)
         and isinstance(node.test, ast.UnaryOp)
         and isinstance(node.test.op, ast.Not)
