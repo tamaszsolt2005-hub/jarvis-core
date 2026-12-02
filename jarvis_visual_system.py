@@ -108,6 +108,10 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 [data-testid="stDataFrame"]{overflow-x:auto!important}
 }
 @media(prefers-reduced-motion:reduce){[data-testid="stButton"] button{transition:none!important}}
+/* KPI cards stay readable at laptop and phone widths without horizontal overflow. */
+.jarvis-kpi-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:stretch}
+.jarvis-kpi-grid>.jarvis-kpi{width:100%;min-width:0;max-width:none;min-height:146px;margin:0;box-sizing:border-box}
+@media(max-width:760px){.jarvis-kpi-grid{gap:12px}.jarvis-kpi-grid>.jarvis-kpi{min-height:128px}}
 
 """
 
