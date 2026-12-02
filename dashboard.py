@@ -3516,8 +3516,8 @@ if prompt:
         elif memory_action == "history":
             stage = "JARVIS memória verziótörténete"
             history = get_memory_history(db, limit=100, **_auth_session_kwargs())
-            memory_notice = "JARVIS MEMÓRIAELŐZMÉNYEK (az inaktív verziók is megmaradnak):\\n" + (
-                "\\n".join(
+            memory_notice = "JARVIS MEMÓRIAELŐZMÉNYEK (az inaktív verziók is megmaradnak):\n" + (
+                "\n".join(
                     f"- [{'aktív' if item.get('active') else 'archivált'}] "
                     f"[{item.get('category', 'business_preference')}] {item.get('content', '')}"
                     for item in history[:50]
