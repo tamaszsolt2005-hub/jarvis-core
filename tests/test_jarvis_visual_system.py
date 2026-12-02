@@ -53,7 +53,7 @@ def test_sidebar_navigation_is_grouped_without_removing_existing_routes():
 def test_non_chat_pages_use_one_shared_chat_composer_helper():
     source = (ROOT / "dashboard.py").read_text(encoding="utf-8")
     assert '<style>[data-testid="stBottom"]' not in source
-    assert source.count("hide_chat_composer()") == 11
+    assert source.count("hide_chat_composer()") == 14
 
 
 def test_secondary_pages_share_the_standard_page_header():
