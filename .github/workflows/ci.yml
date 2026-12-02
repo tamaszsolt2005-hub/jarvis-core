@@ -857,7 +857,7 @@ jobs:
           test "$remaining" = "2"
           index_count="$(PGPASSWORD=postgres psql "$preflight_url" --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='leads' AND indexname='leads_email_normalized_uidx'")"
           test "$index_count" = "0"
-      - name: Replay remaining production-ledger migrations and verify all 46 files
+      - name: Replay remaining production-ledger migrations and verify all 47 files
         shell: bash
         run: |
           set -euo pipefail
@@ -885,6 +885,17 @@ jobs:
           # RLS optimization rebuilds command-specific policies, including lead INSERT/DELETE.
           # Reapply the final lead lockdown after all policy-rebuilding migrations.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
+          # Versioned memory corrections are additive, atomic and Auth/RLS guarded.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202113000_versioned_jarvis_memory.sql
+          memory_version_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/jarvis_memory_versioning.test.sql)"
+          printf '%s\n' "$memory_version_output"
+          if grep -q '^not ok ' <<< "$memory_version_output"; then
+            echo "pgTAP reported failed versioned JARVIS memory assertions."
+            exit 1
+          fi
+          grep -q '1..11' <<< "$memory_version_output"
+          # Replaying the additive migration must preserve its FK and guarded RPC.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202113000_versioned_jarvis_memory.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 <<'SQL'
           DO $complete_migration_replay$
           DECLARE
