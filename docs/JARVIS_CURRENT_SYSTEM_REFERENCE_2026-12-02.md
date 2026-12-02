@@ -56,7 +56,7 @@ A JARVIS egy magyar nyelvű, Streamlit-alapú B2B üzleti intelligencia-munkaté
 - A kutatási folyamat strukturált vállalati tényeket és forráshivatkozásokat dolgoz fel.
 - A domain- és URL-ellenőrzés célja, hogy a dossziéba csak ellenőrizhető forrás kerüljön.
 - A kutatás nem jelent kapcsolatfelvételi engedélyt, és önmagában nem küld e-mailt.
-- Élő Gemini/provider smoke és folyamatos production kutatás nincs e dokumentum alapján igazolva.
+- Élő Gemini/provider smoke még nincs lefuttatva. A kézi, egyetlen kéréses, adatbázis-írás nélküli futtatás elő van készítve a `company_research_provider_smoke.py` és a [kézi GitHub Actions workflow](../.github/workflows/company-research-provider-smoke.yml) segítségével.
 
 ### 3.3 Cégdosszié és kutatási előzmények
 
@@ -71,8 +71,9 @@ A JARVIS egy magyar nyelvű, Streamlit-alapú B2B üzleti intelligencia-munkaté
 - Queue/job lifecycle: claim, lease, heartbeat, retry és dead-letter állapotok.
 - A provider → dossier → snapshot → lead adatútvonalat a kutatási execution/runtime modulok kapcsolják össze.
 - Idempotencia és tranzakciós költségfoglalás/elszámolás kódbeli elemei léteznek.
-- A worker pause/resume és a napi költségkorlát külön biztonsági kapuk.
-- A kód megléte nem bizonyítja a scheduler folyamatos futását; nincs jóváhagyott worker-aktiválás.
+- A worker pause/resume és a napi költségkorlát production DB-ben alkalmazott biztonsági kapuk.
+- A production worker-control állapot jelenleg nincs szüneteltetve, de workert vagy schedulert nem indítottunk; a folyamatos kutatás nincs aktiválva.
+- A production queue/snapshot/worker-ops migrációk a 48-as ledger részei.
 
 ### 3.5 Lead scoring és emberi review
 
@@ -137,16 +138,16 @@ A JARVIS egy magyar nyelvű, Streamlit-alapú B2B üzleti intelligencia-munkaté
 - Data Quality Guardian és diagnosztikai elemek.
 - A confidence/benchmark jellegű mutatók csak a megfelelő forrásadatokkal értelmezhetők; a nyers rangsorpont nem kalibrált valószínűség.
 
-### 3.12 Rendszervezérlő – PR #53
+### 3.12 Rendszervezérlő és automatizálási kapcsolók
 
-A PR #53 egy külön Rendszervezérlő oldalt ad hozzá, de még nyitott Draft PR, nem része a mainnek. A tervezett öt DB-alapú automatizmus-kapcsoló:
+A Rendszervezérlő oldal a main része. A production adatbázisban öt DB-alapú automatizmus-kapcsoló van, mind az öt kikapcsolt állapotban:
 1. `company_research_schedule` – automatikus cégkutatás
 2. `email_inbox_monitor` – bejövő e-mail figyelése
 3. `daily_briefing` – napi briefing
 4. `proactive_monitor` – proaktív monitorozás
 5. `global_lead_research` – globális cégkutatás
 
-A kapcsolók admin/operator jogosultsággal, kötelező indoklással és auditnaplóval módosíthatók. Hiányzó rekord vagy DB-hiba esetén fail-closed viselkedés a cél. A kapcsoló mentése nem indít azonnali munkát; a következő workflow-futásnál érvényesül. A worker pause/resume és a napi budget ettől független kapu. A PR #53 nem engedélyezi a kimenő e-mailt.
+A kapcsolók admin/operator jogosultsággal, kötelező indoklással és auditnaplóval módosíthatók. Hiányzó rekord vagy DB-hiba esetén fail-closed viselkedés érvényesül. A kapcsolók jelenleg mind false értékűek; a módosításuk önmagában nem indít azonnali munkát. A worker pause/resume és a napi budget ettől független kapu. Kimenő e-mail nincs engedélyezve.
 
 ## 4. Fő architektúra és modulok
 
@@ -175,7 +176,7 @@ A kapcsolók admin/operator jogosultsággal, kötelező indoklással és auditna
 | `daily_briefing.py`, `jarvis_analytics.py` | Briefing és analitika |
 | `audit_admin.py`, `data_quality_guardian.py` | Audit és adatminőség |
 | `company_research_ops_dashboard.py` | Kutatási worker operációs nézet |
-| `automation_control.py` | PR #53 DB-alapú automatizmus-kapuk; nem main |
+| `automation_control.py` | Mainen lévő DB-alapú automatizmus-kapuk |
 
 A fájllista funkcionális térkép, nem teljes importgráf. A pontos implementációhoz mindig az adott commit forráskódját és migrációit kell megvizsgálni.
 
@@ -230,29 +231,29 @@ A parser és az aktuális main kód alapján a fő parancscsoportok:
 - **Cégkutatás:** természetes nyelvű, egyértelmű kutatási kérés; a pontos parserfeltételeket a [parancs kalauz](JARVIS_COMMAND_GUIDE.md) tartalmazza.
 - **Analitika/briefing:** természetes nyelvű kérés a vezetői vagy napi összefoglalóhoz.
 
-A pontos mezőket, elfogadott kifejezéseket és jóváhagyási folyamatot a [JARVIS_COMMAND_GUIDE.md](JARVIS_COMMAND_GUIDE.md) részletezi. A PR #55 új memória-helyesbítő és előzmény-parancsai még nem main funkciók.
+A pontos mezőket, elfogadott kifejezéseket és jóváhagyási folyamatot a [JARVIS_COMMAND_GUIDE.md](JARVIS_COMMAND_GUIDE.md) részletezi. A verziózott memória-helyesbítés és memória-előzmény parancsai a main részei; a migráció productionben is alkalmazva van.
 
 ## 8. Működtetési és release-korlátok
 
 Jelenlegi dokumentált határ:
 - JARVIS alkalmazás production hosting/deploy nincs igazolva.
-- Production Supabase migrációt nem szabad automatikusan alkalmazottnak tekinteni.
-- A PR #55 és #53 migrációi csak a saját feature águkban találhatók.
-- Nincs jóváhagyott scheduler/worker aktiválás.
+- A production Supabase migrációs ledger 48 alkalmazott migrációt tartalmaz, beleértve a worker-ops, automatizmus-kapuk, verziózott memória és jogosultsági migrációkat.
+- Nincs hosting deploy vagy saját webcím.
+- Nincs elindított worker, scheduler vagy automatikus kutatási ciklus.
+- A kézi, egyetlen Gemini/Google Search provider smoke elő van készítve, de még nincs lefuttatva; nem ír adatbázist.
+- A teljes Auth-útvonalat valódi bejelentkezett Supabase felhasználóval még nem teszteltük.
 - Kimenő e-mail és automatikus válasz tiltott.
 - PR merge, production DB módosítás, secret/variable módosítás, deploy, worker indítás és külső e-mail külön, konkrét jóváhagyást igényel.
 - CI siker kizárólag az adott commit izolált tesztjeit igazolja.
 
 ## 9. Következő prioritások
 
-1. **PR #53 újraalapozása és felülvizsgálata:** a mainhez képesti base/head eltérés rendezése, migráció és CI újbóli ellenőrzése.
-2. **PR #55 teljes CI lezárása és kódreview:** verziózott memória parser, RPC, RLS és migráció idempotencia.
-3. **Dokumentáció és migrációs sorrend összehangolása:** main vs feature PR külön kezelése.
-4. **Staging Auth/JWT/RLS smoke:** kizárólag elkülönített környezetben.
-5. **Valós end-to-end üzleti folyamat:** cégkutatás → dosszié → pain → cross-company pattern → SaaS-jelölt → emberi döntés.
-6. **Külső szolgáltatói smoke és költségmérés:** Gemini/grounding, retry, usage és költség.
-7. **Üzemeltetés:** hosting, scheduler, riasztás, backup/restore runbook – csak külön release-döntéssel.
-8. **Valós ügyfél-visszajelzés és kalibráció:** fizetési hajlandóság, konverzió és döntési minőség mérésével.
+1. **Élő provider smoke:** a kézi, egyetlen kéréses Gemini/Google Search futás elindítása, grounding és tényleges költség ellenőrzése.
+2. **Cégkutatás és mentés összekötése:** a provider-válasz után a dossier snapshot, pain hipotézis és market-pattern discovery adatútvonalának igazolása; a DB-oldali rollback-only teszt már sikeres.
+3. **Hitelesített alkalmazásfolyamat:** valódi Supabase Auth felhasználó JWT-jével ellenőrizni a lead/task/review műveleteket.
+4. **Opportunity minőség:** a forrásolt mintázatok és SaaS-jelöltek emberi review-ja, később valós ügyfél-visszajelzéssel és fizetési hajlandósággal.
+5. **Hosting és mobilalkalmazás:** csak a funkcionális stabilizálás lezárása után, külön release-döntéssel.
+6. **Scheduler és automatikus kutatás:** külön jóváhagyás, költségkorlát és monitoring után; most nincs aktiválva.
 
 ## 10. Kapcsolódó dokumentumok
 
