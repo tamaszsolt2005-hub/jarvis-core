@@ -153,13 +153,30 @@ def classify_dossier_claims(
     pains = []
     for raw in dossier.get("pain_hypotheses", []):
         pain = dict(raw)
+        # A model-written excerpt is not a source quotation. Replace it with
+        # the provider's grounding snippet and fail closed when none exists.
+        verified_evidence = []
+        matched_sources = []
+        for item in pain.get("evidence", []):
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("source_url") or "").split("#", 1)[0]
+            source = by_url.get(url)
+            snippet = str((source or {}).get("snippet") or "").strip()
+            if source and snippet:
+                verified_evidence.append({
+                    "source_url": source["source_url"],
+                    "excerpt": snippet[:1200],
+                    "evidence_type": "supporting",
+                })
+                matched_sources.append(source)
+        if not verified_evidence:
+            continue
+        pain["evidence"] = verified_evidence
         pain["claim_type"] = "assumption"
         pain["verification"] = verify_claim(
             str(pain.get("statement") or ""), claim_type="assumption",
-            source_records=[by_url[url] for url in [
-                str(item.get("source_url") or "").split("#", 1)[0]
-                for item in pain.get("evidence", []) if isinstance(item, dict)
-            ] if url in by_url],
+            source_records=matched_sources,
             company_domain=company_domain, now=now,
         )
         pains.append(pain)
