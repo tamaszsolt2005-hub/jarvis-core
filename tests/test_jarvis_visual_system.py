@@ -32,6 +32,8 @@ def test_visual_system_keeps_mobile_and_reduced_motion_support():
     css = _visual_css()
     assert "@media(max-width:760px)" in css
     assert "@media(prefers-reduced-motion:reduce)" in css
+    assert '[data-testid="stToolbar"]{visibility:visible!important;height:auto!important;display:flex!important;}' in css
+    assert '[data-testid="stAppDeployButton"]{display:none!important}' in css
 
 
 def test_sidebar_navigation_is_grouped_without_removing_existing_routes():
