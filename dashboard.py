@@ -12,7 +12,7 @@ import json
 import secrets
 import time
 from uuid import uuid4
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from html import escape as html_escape
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -88,7 +88,13 @@ from company_research_ops_dashboard import render_company_research_ops_page
 from system_control_dashboard import render_system_control_page
 from lead_research_actions import enqueue_single_lead_research
 from jarvis_home_dashboard import render_dashboard_home
-from jarvis_visual_system import inject_jarvis_visual_system, render_workspace_eyebrow
+from jarvis_visual_system import (
+    hide_chat_composer,
+    inject_jarvis_visual_system,
+    render_nav_label,
+    render_page_header,
+    render_summary_metrics,
+)
 
 
 def audit_event(*args: Any, **kwargs: Any) -> bool:
@@ -108,436 +114,85 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
-st.markdown(
-    """
-    <style>
-    :root {
-        color-scheme: dark;
-        --jarvis-bg: #050b18;
-        --jarvis-sidebar: #071326;
-        --jarvis-panel: #111e35;
-        --jarvis-border: #203957;
-        --jarvis-text: #f4f7ff;
-        --jarvis-muted: #9aaac5;
-        --jarvis-accent: #168bff;
-        --jarvis-cyan: #00cfff;
-    }
-    html, body, [data-testid="stAppViewContainer"], [data-testid="stApp"],
-    [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
-        background: var(--jarvis-bg) !important;
-        color: var(--jarvis-text) !important;
-        font-size: 16px !important;
-    }
-    [data-testid="stHeader"] { background: rgba(5,11,24,.96) !important; }
-    [data-testid="stMainBlockContainer"] { max-width:none !important; }
-    .block-container { max-width:1440px !important; padding:24px clamp(22px,4vw,64px) 7rem !important; }
-    h1,h2,h3,h4,p,label,li { color:var(--jarvis-text); }
-    [data-testid="stMarkdownContainer"] p,[data-testid="stChatMessage"] p,[data-testid="stChatMessage"] li {
-        color:#eaf0fc !important; font-size:1rem !important; line-height:1.75 !important;
-    }
-    [data-testid="stCaptionContainer"] p { color:var(--jarvis-muted) !important; font-size:.78rem !important; }
-
-    [data-testid="stSidebar"] {
-        background:var(--jarvis-sidebar) !important; border-right:1px solid #142b49 !important;
-    }
-    @media(min-width:761px) {
-        [data-testid="stSidebar"] { min-width:274px !important; width:274px !important; }
-    }
-    [data-testid="stSidebar"] > div:first-child { background:var(--jarvis-sidebar) !important; padding:22px 18px 24px !important; }
-    .jarvis-sidebar-brand { text-align:center; padding:14px 0 24px; border-bottom:1px solid #18304d; margin-bottom:20px; }
-    .jarvis-sidebar-logo {
-        width:94px; height:94px; margin:0 auto 15px; display:grid; place-items:center; border-radius:50%;
-        color:#dff8ff; font-size:42px; font-weight:700;
-        background:radial-gradient(circle,#155a9b 0%,#092448 58%,#071326 72%);
-        border:2px solid #168bff; box-shadow:0 0 13px rgba(22,139,255,.8),inset 0 0 18px rgba(0,207,255,.22);
-    }
-    .jarvis-sidebar-name { color:#f4f7ff; font-size:1.55rem; font-weight:800; letter-spacing:.12em; }
-    .jarvis-sidebar-subtitle { color:#aabbd4; font-size:.78rem; margin-top:4px; }
-    .jarvis-nav { display:flex; flex-direction:column; gap:9px; margin-top:7px; }
-    .jarvis-nav-item {
-        display:flex; align-items:center; gap:14px; min-height:54px; padding:0 15px;
-        border-radius:15px; color:#c3d0e4; font-size:1rem; font-weight:500;
-        background:transparent; border:1px solid transparent;
-    }
-    .jarvis-nav-icon { display:inline-grid; place-items:center; width:25px; min-width:25px; color:#9eb6d7; font-size:1.23rem; }
-    .jarvis-nav-item.is-active {
-        color:#fff; font-weight:700; background:linear-gradient(105deg,#1056a8,#103b75);
-        border-color:#1769c3; box-shadow:0 5px 22px rgba(0,92,190,.22);
-    }
-    .jarvis-nav-item.is-active .jarvis-nav-icon { color:#79dfff; }
-    .jarvis-sidebar-status {
-        position:fixed; left:20px; bottom:24px; width:232px; box-sizing:border-box; padding:13px 15px;
-        border:1px solid #1d4269; border-radius:15px; background:rgba(4,17,35,.97); color:#e4f0ff; font-size:.88rem;
-    }
-    .jarvis-status-dot { display:inline-block; width:10px; height:10px; margin-right:9px; vertical-align:1px; border-radius:50%; background:#24df70; box-shadow:0 0 11px rgba(36,223,112,.75); }
-    .jarvis-sidebar-status strong { color:#44e99a; font-weight:700; }
-    .jarvis-sidebar-version { margin:5px 0 0 19px; color:#9aaac5; font-size:.76rem; }
-
-    .jarvis-topbar { display:flex; justify-content:flex-end; align-items:center; gap:17px; width:100%; margin:0 auto; padding:5px 0 0; color:#dce8fa; font-size:.92rem; }
-    .jarvis-live { display:inline-flex; align-items:center; gap:9px; color:#dce8fa; }
-    .jarvis-live-dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#25df70; box-shadow:0 0 10px rgba(37,223,112,.7); }
-    .jarvis-top-divider { height:23px; width:1px; background:#263a56; }
-    .jarvis-clock { color:#c4d2e8; }
-    .jarvis-profile { display:grid; place-items:center; width:42px; height:42px; border-radius:50%; color:white; font-size:1.1rem; font-weight:700; background:linear-gradient(145deg,#176ec4,#0b2e5a); border:1px solid #2879d0; }
-    .jarvis-welcome { text-align:center; padding:clamp(78px,11vh,132px) 0 10px; }
-    .jarvis-welcome-mobile-spacer { height:clamp(0px,calc(760px - 100vw),96px); }
-    .jarvis-welcome h1 { margin:0 0 10px; color:#f4f7ff; font-size:clamp(2.45rem,4.2vw,3.65rem); font-weight:760; letter-spacing:-.045em; line-height:1.12; }
-    .jarvis-welcome p { margin:0; color:#b9c9e2; font-size:clamp(1.25rem,2.1vw,1.8rem); line-height:1.4; }
-    .jarvis-welcome-rule { width:min(430px,60%); height:2px; margin:22px auto 0; background:linear-gradient(90deg,transparent,#168bff,#00cfff,#168bff,transparent); box-shadow:0 0 12px rgba(0,145,255,.42); }
-    .jarvis-prompts { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:13px; max-width:950px; margin:24px auto 38px; }
-    .jarvis-prompt {
-        display:inline-flex; align-items:center; gap:11px; min-height:56px; padding:0 19px;
-        border:1px solid #1f5488; border-radius:999px; background:rgba(8,22,43,.76);
-        color:#eaf2ff; font-size:.96rem; white-space:nowrap; transition:border-color .18s ease,background .18s ease,transform .18s ease;
-    }
-    .jarvis-prompt:hover { border-color:#168bff; background:#102b4d; transform:translateY(-1px); }
-    .jarvis-prompt-icon { color:#4ecbff; font-size:1.25rem; }
-
-    [data-testid="stChatMessage"] {
-        max-width:920px; margin:0 auto 1.2rem !important; padding:1.05rem 1.25rem !important;
-        border:1px solid #203958 !important; border-radius:18px !important;
-        background:#101d33 !important; box-shadow:0 8px 25px rgba(0,0,0,.12) !important;
-    }
-    [data-testid="stChatMessage"] p { color:#edf3ff !important; }
-    [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
-        background:linear-gradient(110deg,#0e56aa,#0d4389) !important; border-color:#176ac5 !important;
-    }
-    [data-testid="stBottom"] {
-        background:linear-gradient(180deg,rgba(5,11,24,0),rgba(5,11,24,.97) 30%) !important;
-        border-top:0 !important; padding:1.1rem clamp(18px,4vw,64px) 1.45rem !important;
-    }
-    [data-testid="stBottom"] > div { max-width:1040px !important; margin:0 auto !important; }
-    [data-testid="stChatInput"] {
-        background:#111e35 !important; border:1px solid #2474bb !important; border-radius:25px !important;
-        box-shadow:0 7px 26px rgba(0,0,0,.26),0 0 17px rgba(22,139,255,.09) !important;
-    }
-    [data-testid="stChatInput"] > div {
-        background:transparent !important; border:0 !important; border-radius:inherit !important;
-        box-shadow:none !important;
-    }
-    [data-testid="stChatInput"]:focus-within { border-color:#168bff !important; box-shadow:0 0 0 1px #168bff,0 0 20px rgba(22,139,255,.17) !important; }
-    [data-testid="stChatInput"] textarea { color:#f4f7ff !important; caret-color:#00cfff !important; font-size:1rem !important; }
-    [data-testid="stChatInput"] textarea::placeholder { color:#9aaac5 !important; }
-    [data-testid="stChatInput"] button { color:#5ecaff !important; }
-    div[data-testid="stTextInput"] input { min-height:3.1rem; font-size:1.05rem !important; background:#111e35 !important; border:1px solid #2474bb !important; border-radius:12px !important; }
-    div.stButton > button,div[data-testid="stFormSubmitButton"] > button { min-height:2.9rem; border-radius:12px !important; font-weight:700 !important; border:1px solid #2474bb !important; }
-    .jarvis-eyebrow { color:#8fcfff; font-size:.875rem; font-weight:800; letter-spacing:.075em; line-height:1.55; margin:1.25rem 0 .75rem; }
-
-    @media(max-width:1100px) {
-        .block-container { padding-left:20px !important; padding-right:20px !important; }
-        [data-testid="stHorizontalBlock"] {
-            display:grid !important;
-            grid-template-columns:repeat(auto-fit,minmax(180px,1fr)) !important;
-            column-gap:16px !important;
-            row-gap:16px !important;
-            align-items:stretch !important;
-        }
-        [data-testid="stHorizontalBlock"] > div {
-            width:auto !important; min-width:0 !important; flex:none !important;
-        }
-        .jarvis-kpi { height:132px; padding:14px; }
-        .jarvis-kpi-value { font-size:1.7rem; }
-    }
-    @media(max-width:760px) {
-        /* Keep the status panel inside the transformed sidebar. A fixed child
-           can escape the off-canvas transform and remain visible at 320px. */
-        [data-testid="stSidebar"] > div:first-child { position:relative; }
-        .jarvis-sidebar-status { position:absolute; left:16px; bottom:16px; width:220px; }
-        /* Let Streamlit own the mobile collapsed/overlay state. Its sidebar
-           DOM does not expose aria-expanded consistently across browsers. */
-        [data-testid="stMain"] { margin-left:0 !important; width:100% !important; }
-        .block-container { padding:112px 15px 6.5rem !important; }
-        /* Pin the compact status bar below Streamlit's mobile toolbar.
-           The app may auto-scroll its chat container; a normal-flow header
-           would then disappear above the viewport on mobile. */
-        .jarvis-topbar {
-            position:fixed; top:60px; left:15px; right:15px; width:auto;
-            z-index:1000; box-sizing:border-box; min-height:46px; flex-wrap:wrap;
-            padding:8px 12px; border:1px solid rgba(69,168,255,.2);
-            border-radius:0 0 12px 12px; background:rgba(7,16,30,.96);
-            box-shadow:0 8px 24px rgba(0,0,0,.2); backdrop-filter:blur(12px);
-        }
-        .jarvis-sidebar-logo { width:76px; height:76px; font-size:34px; }
-        .jarvis-sidebar-status { width:220px; left:16px; bottom:16px; }
-        .jarvis-topbar { gap:10px; font-size:.82rem; }
-        .jarvis-profile { width:36px; height:36px; }
-        .jarvis-welcome { padding:clamp(5.5rem,14vh,8rem) 0 10px !important; position:relative; z-index:1; }
-        .jarvis-prompts { gap:8px; margin:20px auto 28px; }
-        .jarvis-prompt { min-height:46px; padding:0 13px; font-size:.82rem; }
-        .jarvis-eyebrow { font-size:.875rem !important; letter-spacing:.045em !important; line-height:1.55 !important; text-align:center; display:block; max-width:100%; overflow-wrap:anywhere; margin-top:1.25rem !important; }
-        [data-testid="stBottom"] { padding:.7rem 12px 1rem !important; }
-        [data-testid="stChatMessage"] { padding:.9rem 1rem !important; }
-    }
-    /* Keep this rule independent of the wider mobile media query:
-       nested media queries inside the injected style block are not reliable
-       across the supported browser engines. The extra content inset places
-       the topbar's measured box below Streamlit's 60px mobile toolbar. */
-    @media(max-width:360px) {
-        .block-container { padding-top:80px !important; }
-        .jarvis-topbar { margin-bottom:40px !important; }
-    }
-    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
-    </style>
-    """,
-    unsafe_allow_html=True,
-);
-
-
-st.markdown(
-    """
-    <style>
-    [data-testid="stSidebar"] div.stButton > button {
-        width:100%; min-height:54px; justify-content:flex-start; text-align:left;
-        padding:0 15px; border-radius:15px; font-size:1rem; font-weight:600;
-        color:#c3d0e4; background:transparent; border:1px solid transparent;
-    }
-    [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-        color:#fff; background:linear-gradient(105deg,#1056a8,#103b75);
-        border:1px solid #1769c3; box-shadow:0 5px 22px rgba(0,92,190,.22);
-    }
-    [data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {
-        color:#fff; background:#102b4d; border-color:#1f5488;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-);
-
-
-
-st.markdown(
-    """
-    <style>
-    /* Unified JARVIS workspace design system */
-    :root {
-        --jarvis-bg:#07101e; --jarvis-surface:#0d1b2d; --jarvis-surface-raised:#12243a;
-        --jarvis-border:rgba(116,164,215,.19); --jarvis-border-strong:rgba(66,160,255,.42);
-        --jarvis-accent:#45a8ff; --jarvis-accent-soft:rgba(69,168,255,.12);
-        --jarvis-cyan:#55d9e8; --jarvis-success:#45d49a; --jarvis-warning:#f2bd68;
-        --jarvis-danger:#ff7f8e; --jarvis-muted:#9aacc4;
-    }
-    [data-testid="stAppViewContainer"] {
-        background:
-          radial-gradient(ellipse at 82% 0%,rgba(22,91,151,.15),transparent 36%),
-          radial-gradient(ellipse at 0% 40%,rgba(10,55,94,.12),transparent 38%),
-          var(--jarvis-bg) !important;
-    }
-    [data-testid="stMainBlockContainer"] { max-width:1540px !important; }
-    .block-container { padding-top:2rem !important; padding-bottom:6rem !important; }
-    h1 { font-size:clamp(1.8rem,3vw,2.55rem) !important; letter-spacing:-.035em !important; font-weight:780 !important; }
-    h2 { font-size:clamp(1.35rem,2.2vw,1.8rem) !important; letter-spacing:-.025em !important; }
-    h3 { font-size:1.12rem !important; letter-spacing:-.01em !important; }
-    [data-testid="stMarkdownContainer"] h1,
-    [data-testid="stMarkdownContainer"] h2,
-    [data-testid="stMarkdownContainer"] h3 { color:#f2f7ff !important; }
-    [data-testid="stCaptionContainer"] p { color:var(--jarvis-muted) !important; line-height:1.55 !important; }
-    [data-testid="stMetric"] {
-        min-height:112px; padding:17px 18px !important; border:1px solid var(--jarvis-border) !important;
-        border-radius:17px !important; background:linear-gradient(145deg,rgba(18,36,58,.96),rgba(10,25,43,.96)) !important;
-        box-shadow:0 10px 26px rgba(0,0,0,.12) !important;
-    }
-    [data-testid="stMetricLabel"] p { color:#a9bdd5 !important; font-size:.84rem !important; font-weight:650 !important; }
-    [data-testid="stMetricValue"] { color:#f5f9ff !important; font-weight:780 !important; letter-spacing:-.035em !important; }
-    [data-testid="stMetricDelta"] { font-size:.8rem !important; }
-    [data-testid="stExpander"] {
-        border:1px solid var(--jarvis-border) !important; border-radius:14px !important;
-        background:rgba(13,27,45,.62) !important; overflow:hidden;
-    }
-    [data-testid="stExpander"] summary { padding:.85rem 1rem !important; font-weight:650 !important; }
-    [data-testid="stExpander"] summary:hover { background:var(--jarvis-accent-soft) !important; }
-    [data-testid="stTabs"] [role="tablist"] {
-        gap:7px; border-bottom:1px solid var(--jarvis-border) !important;
-    }
-    [data-testid="stTabs"] button[role="tab"] {
-        min-height:43px; padding:0 15px !important; border-radius:10px 10px 0 0 !important;
-        color:#b6c8de !important; font-weight:650 !important;
-    }
-    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] {
-        color:#f4f9ff !important; background:var(--jarvis-accent-soft) !important;
-        border-bottom:2px solid var(--jarvis-accent) !important;
-    }
-    div.stButton > button, div[data-testid="stFormSubmitButton"] > button {
-        min-height:43px !important; border-radius:11px !important; padding:.55rem 1rem !important;
-        font-weight:680 !important; transition:transform .16s ease,border-color .16s ease,background .16s ease !important;
-    }
-    div.stButton > button:hover, div[data-testid="stFormSubmitButton"] > button:hover {
-        transform:translateY(-1px); border-color:var(--jarvis-accent) !important;
-    }
-    div.stButton > button[kind="primary"], div[data-testid="stFormSubmitButton"] > button[kind="primary"] {
-        background:linear-gradient(115deg,#176cc0,#1385c5) !important; border-color:#3999e9 !important;
-        color:white !important; box-shadow:0 7px 20px rgba(16,112,193,.2) !important;
-    }
-    [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea,
-    [data-testid="stNumberInput"] input, [data-testid="stDateInput"] input,
-    [data-testid="stSelectbox"] [role="combobox"], [data-testid="stMultiSelect"] [role="combobox"] {
-        background:#0b1a2c !important; border-color:var(--jarvis-border-strong) !important;
-        border-radius:11px !important; color:#f3f7ff !important;
-    }
-    [data-testid="stDataFrame"], [data-testid="stTable"] {
-        border:1px solid var(--jarvis-border) !important; border-radius:13px !important; overflow:hidden !important;
-    }
-    [data-testid="stAlert"] { border-radius:13px !important; border-width:1px !important; }
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        border:1px solid var(--jarvis-border) !important; border-radius:16px !important;
-        background:linear-gradient(145deg,rgba(16,33,54,.78),rgba(9,23,40,.76)) !important;
-        box-shadow:0 8px 22px rgba(0,0,0,.1) !important;
-    }
-    [data-testid="stForm"] {
-        padding:18px !important; border:1px solid var(--jarvis-border) !important;
-        border-radius:16px !important; background:rgba(12,27,45,.7) !important;
-    }
-    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-    [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
-    [data-testid="stDateInput"] input,
-    [data-testid="stTimeInput"] input {
-        min-height:42px !important; border-radius:10px !important;
-        border-color:var(--jarvis-border-strong) !important; background:#0b1a2c !important;
-    }
-    [data-testid="stRadio"] label, [data-testid="stCheckbox"] label {
-        color:#d5e3f5 !important; line-height:1.45 !important;
-    }
-    [data-testid="stFileUploader"] section {
-        border:1px dashed rgba(83,166,235,.45) !important; border-radius:13px !important;
-        background:rgba(14,39,65,.4) !important;
-    }
-    [data-testid="stSlider"] [role="slider"] { box-shadow:0 0 0 3px rgba(69,168,255,.13) !important; }
-    [data-testid="stProgressBar"] > div > div { border-radius:999px !important; }
-    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
-    [role="combobox"]:focus-visible, [role="slider"]:focus-visible {
-        outline:2px solid #65caff !important; outline-offset:3px !important;
-    }
-    [data-testid="stProgressBar"] > div { border-radius:999px !important; }
-    [data-testid="stSidebar"] {
-        background:linear-gradient(180deg,#09182a 0%,#071321 100%) !important;
-        border-right:1px solid rgba(98,151,207,.18) !important;
-    }
-    .jarvis-sidebar-brand { padding:8px 0 20px !important; margin-bottom:16px !important; }
-    .jarvis-sidebar-logo {
-        width:76px !important; height:76px !important; font-size:34px !important;
-        box-shadow:0 0 24px rgba(22,139,255,.28),inset 0 0 18px rgba(0,207,255,.16) !important;
-    }
-    .jarvis-sidebar-name { letter-spacing:.16em !important; font-size:1.35rem !important; }
-    [data-testid="stSidebar"] div.stButton > button {
-        min-height:48px !important; border-radius:12px !important; font-size:.93rem !important;
-        letter-spacing:.005em; border-color:transparent !important;
-    }
-    [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
-        background:linear-gradient(105deg,rgba(21,105,185,.88),rgba(14,62,111,.94)) !important;
-        border-color:rgba(79,170,255,.48) !important; box-shadow:inset 3px 0 #53c4ff,0 6px 18px rgba(0,70,140,.18) !important;
-    }
-    .jarvis-module-section-title { margin:30px 0 12px; padding-left:12px; border-left:3px solid #45a8ff; color:#dcecff; font-size:1rem; font-weight:760; letter-spacing:.015em; }
-    .jarvis-module-grid { margin:30px 0 26px; }
-    .jarvis-module-card {
-        min-height:166px; padding:18px 18px 16px; border:1px solid var(--jarvis-border);
-        border-radius:17px; background:linear-gradient(145deg,rgba(18,37,60,.94),rgba(9,24,42,.96));
-        box-shadow:0 12px 30px rgba(0,0,0,.13); transition:transform .18s ease,border-color .18s ease;
-    }
-    .jarvis-module-card:hover { transform:translateY(-2px); border-color:var(--jarvis-border-strong); }
-    .jarvis-module-icon {
-        display:grid; place-items:center; width:38px; height:38px; margin-bottom:12px;
-        border:1px solid rgba(77,179,255,.27); border-radius:12px;
-        color:#72d7ff; background:rgba(33,130,207,.13); font-size:1.15rem;
-    }
-    .jarvis-module-title { color:#f2f7ff; font-size:1rem; font-weight:760; margin-bottom:6px; }
-    .jarvis-module-description { min-height:42px; color:#a9bad0; font-size:.82rem; line-height:1.5; }
-    .jarvis-home-section {
-        display:flex; align-items:center; gap:10px; margin:34px 0 8px;
-        color:#dcecff; font-size:1.08rem; font-weight:750;
-    }
-    .jarvis-home-section:before { content:""; width:4px; height:19px; border-radius:9px; background:linear-gradient(#54d4ee,#268bdf); }
-    .jarvis-page-eyebrow { color:#68caff; font-size:.75rem; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
-    .jarvis-page-subtitle { color:#9fb3cb; font-size:.94rem; line-height:1.65; margin-top:-.55rem; margin-bottom:1.4rem; }
-    @media(max-width:760px) {
-        .block-container { padding:1.25rem 1rem 5.5rem !important; }
-        [data-testid="stMetric"] { min-height:95px; padding:13px !important; }
-        [data-testid="stTabs"] [role="tablist"] { overflow-x:auto; flex-wrap:nowrap; }
-        [data-testid="stTabs"] button[role="tab"] { white-space:nowrap; }
-        .jarvis-module-card { min-height:148px; padding:14px; }
-        .jarvis-module-description { min-height:0; }
-    }
-    @media(prefers-reduced-motion:reduce) {
-        .jarvis-module-card,div.stButton > button { transition:none !important; }
-        .jarvis-module-card:hover,div.stButton > button:hover { transform:none !important; }
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-
+# One shared design system for every JARVIS page.
 inject_jarvis_visual_system()
 
-AUTH_SESSION_TTL_SECONDS = 8 * 60 * 60
+
+
+
+
+
+
+
+
 
 
 def _build_crm_task_bridge_rows(
     lifecycle_rows: list[dict[str, Any]],
     approved_lead_ids: set[str],
-    leads: list[dict[str, Any]],
-    tasks: list[dict[str, Any]],
+    lead_rows: list[dict[str, Any]],
+    task_rows: list[dict[str, Any]],
     *,
-    today: Any = None,
+    today: date | None = None,
 ) -> list[dict[str, Any]]:
-    """Build a read-only CRM follow-up view joined to existing lead-linked tasks."""
-    reference_day = today or pd.Timestamp.now(tz="Europe/Budapest").date()
-    lead_names = {
-        str(item.get("id")): str(item.get("company_name") or "Névtelen cég")
-        for item in leads if item.get("id")
+    """Build a read-only CRM next-action view joined only to approved, known leads."""
+    today_value = today if isinstance(today, date) else date.today()
+    approved_ids = {str(value) for value in approved_lead_ids if value}
+    leads_by_id = {
+        str(lead.get("id")): lead
+        for lead in lead_rows
+        if isinstance(lead, dict) and lead.get("id")
     }
-    linked_tasks: dict[str, list[dict[str, Any]]] = {}
-    for task in tasks:
-        lead_id = str(task.get("lead_id") or "")
-        if lead_id:
-            linked_tasks.setdefault(lead_id, []).append(task)
-
-    rows = []
-    for state in lifecycle_rows:
-        lead_id = str(state.get("lead_id") or "")
-        action = str(state.get("next_action") or "").strip()
-        if not lead_id or lead_id not in approved_lead_ids or not action:
+    closed_statuses = {
+        "done", "completed", "complete", "closed", "cancelled", "canceled",
+        "kész", "befejezett", "archived",
+    }
+    open_tasks_by_lead: dict[str, list[dict[str, Any]]] = {}
+    for task in task_rows:
+        if not isinstance(task, dict):
             continue
-        due_raw = state.get("next_action_due")
-        due_day = None
-        if due_raw:
+        lead_id = str(task.get("lead_id") or "")
+        status = str(task.get("status") or "open").strip().casefold()
+        if lead_id and status not in closed_statuses:
+            open_tasks_by_lead.setdefault(lead_id, []).append(task)
+
+    rows: list[dict[str, Any]] = []
+    for state in lifecycle_rows:
+        if not isinstance(state, dict):
+            continue
+        lead_id = str(state.get("lead_id") or "")
+        lead = leads_by_id.get(lead_id)
+        action = str(state.get("next_action") or "").strip()
+        if not lead_id or lead_id not in approved_ids or not lead or not action:
+            continue
+        raw_due = str(state.get("next_action_due") or "").strip()
+        due_date = None
+        if raw_due:
             try:
-                due_day = pd.Timestamp(due_raw).date()
-            except (TypeError, ValueError, OverflowError):
-                due_day = None
-        related = linked_tasks.get(lead_id, [])
-        open_related = [
-            item for item in related
-            if str(item.get("status") or "open").strip().casefold()
-            not in {"done", "completed", "complete", "closed", "cancelled", "kész", "befejezett"}
-        ]
+                due_date = date.fromisoformat(raw_due[:10])
+            except (TypeError, ValueError):
+                due_date = None
+        overdue = due_date is not None and due_date < today_value
+        linked_tasks = open_tasks_by_lead.get(lead_id, [])
+        first_task_title = next(
+            (str(task.get("title") or "").strip() for task in linked_tasks if str(task.get("title") or "").strip()),
+            "—",
+        )
         rows.append({
-            "Cég": lead_names.get(lead_id, "Ismeretlen cég"),
-            "CRM-teendő": action,
-            "Határidő": due_day.isoformat() if due_day else "Nincs",
-            "Állapot": "LEJÁRT" if due_day and due_day < reference_day else "Aktív",
-            "Kapcsolt nyitott feladat": len(open_related),
-            "Feladatcím": " · ".join(
-                str(item.get("title") or "Névtelen feladat") for item in open_related[:3]
-            ) or "Nincs",
+            "Cég": str(lead.get("company_name") or "Névtelen cég"),
+            "Következő teendő": action[:240],
+            "Határidő": due_date.isoformat() if due_date else (raw_due[:32] or "—"),
+            "Állapot": "LEJÁRT" if overdue else "Aktív",
+            "Kapcsolt nyitott feladat": len(linked_tasks),
+            "Feladatcím": first_task_title,
             "Leadazonosító": lead_id,
         })
-    return sorted(
-        rows,
-        key=lambda item: (
-            0 if item["Állapot"] == "LEJÁRT" else 1,
-            item["Határidő"] if item["Határidő"] != "Nincs" else "9999-12-31",
-            item["Cég"].casefold(),
-        ),
-    )
+    return rows
 
 
 def render_tasks_page(db: Any) -> None:
     """Render a read-only task workspace; all mutations remain in chat approval flow."""
-    render_workspace_eyebrow("DAILY OPERATIONS / TASK MANAGEMENT", st)
-    st.title("Feladatközpont")
-    st.caption(
-        "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás "
-        "a chatben, külön jóváhagyással történik."
-    )
+    render_page_header("Feladatközpont", "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás a chatben, külön jóváhagyással történik.", "NAPI MŰKÖDÉS / FELADATKÖZPONT", streamlit_api=st)
     task_status: dict[str, Any] = {}
     tasks = _safe_rows(
         db, "tasks",
@@ -565,11 +220,16 @@ def render_tasks_page(db: Any) -> None:
     overdue_tasks = [item for item in open_tasks if item["_overdue"]]
     urgent_tasks = [item for item in open_tasks if str(item.get("priority") or "").casefold() == "urgent"]
 
-    metric_cols = st.columns(4)
-    metric_cols[0].metric("Összes feladat", len(normalized))
-    metric_cols[1].metric("Nyitott", len(open_tasks))
-    metric_cols[2].metric("Lejárt", len(overdue_tasks))
-    metric_cols[3].metric("Sürgős", len(urgent_tasks))
+    render_summary_metrics(
+        [
+            ("Összes feladat", len(normalized)),
+            ("Nyitott", len(open_tasks)),
+            ("Lejárt", len(overdue_tasks)),
+            ("Sürgős", len(urgent_tasks)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     if overdue_tasks:
         st.warning(f"LEJÁRT FELADATOK: {len(overdue_tasks)} nyitott feladat határideje lejárt.")
 
@@ -735,96 +395,10 @@ def render_tasks_page(db: Any) -> None:
         )
 
 
-    with validation_tab:
-        st.subheader("Ügyfélvalidáció · interjúk, WTP és pilot")
-        st.caption(
-            "A nyilvános desk research nem ügyfélbizonyíték. Ez a nézet kizárólag "
-            "first-party, anonimizált validációs rekordokat jelenít meg; ezen az oldalon "
-            "külső kapcsolatfelvétel vagy e-mailküldés nem történik."
-        )
-        validation_tables = {}
-        for table_name, columns, limit in (
-            ("opportunity_validation_cycles", "id,opportunity_id,market_pattern_id,target_segment,hypothesis,status,created_at", 100),
-            ("opportunity_customer_interviews", "id,validation_cycle_id,company_id,occurred_on,participant_role,problem_summary,impact_summary,consent_status,created_at", 300),
-            ("opportunity_commercial_signals", "id,validation_cycle_id,company_id,wtp_tier,amount,currency,billing_period,budget_status,evidence_summary,created_at", 300),
-            ("opportunity_pilot_proposals", "id,validation_cycle_id,company_id,status,commercial_type,starts_on,ends_on,created_at", 100),
-        ):
-            table_status: dict[str, Any] = {}
-            rows = _safe_rows(db, table_name, columns, limit, status=table_status)
-            validation_tables[table_name] = (rows, table_status)
-
-        unavailable = [
-            name for name, (_, table_status) in validation_tables.items()
-            if table_status.get("error")
-        ]
-        if unavailable:
-            st.info(
-                "Az ügyfélvalidációs adattáblák még nincsenek telepítve vagy nem olvashatók. "
-                "A felület read-only marad; interjú-, WTP- vagy pilot-adatot nem tárolok "
-                "ideiglenes session state-ben. A migráció és az egyetlen admin fiókra szabott "
-                "RLS/RPC ellenőrzés után aktiválható az admin adatfelvitel."
-            )
-            st.caption("Hiányzó / nem olvasható táblák: " + ", ".join(unavailable))
-        else:
-            cycle_rows = validation_tables["opportunity_validation_cycles"][0]
-            interview_rows = validation_tables["opportunity_customer_interviews"][0]
-            commercial_rows = validation_tables["opportunity_commercial_signals"][0]
-            pilot_rows = validation_tables["opportunity_pilot_proposals"][0]
-            metrics = st.columns(4)
-            metrics[0].metric("Validációs ciklus", len(cycle_rows))
-            metrics[1].metric("Interjú", len(interview_rows))
-            metrics[2].metric("Kereskedelmi jel", len(commercial_rows))
-            metrics[3].metric("Pilot-ajánlat", len(pilot_rows))
-            for label, rows, empty in (
-                ("Validációs ciklusok", cycle_rows, "Még nincs validációs ciklus."),
-                ("Problémainterjúk · anonimizált összefoglaló", interview_rows, "Még nincs rögzített problémainterjú."),
-                ("Kereskedelmi és WTP-jelek", commercial_rows, "Még nincs rögzített kereskedelmi jel."),
-                ("Pilot-ajánlatok", pilot_rows, "Még nincs pilot-ajánlat."),
-            ):
-                st.markdown("**" + label + "**")
-                if rows:
-                    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
-                else:
-                    st.info(empty)
-            st.caption(
-                "Ez az áttekintő nem emeli automatikusan a validációs státuszt. "
-                "A WTP- és pilot-kapukhoz külön bizonyíték és emberi jóváhagyás szükséges."
-            )
-
-
-def _safe_research_source_url(value: Any) -> str | None:
-    """Allow only public-looking HTTP(S) source links from stored dossier data."""
-    from urllib.parse import urlparse
-
-    raw = str(value or "").strip()
-    if not raw or len(raw) > 2048:
-        return None
-    try:
-        parsed = urlparse(raw)
-        host = (parsed.hostname or "").casefold()
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not host
-            or parsed.username
-            or parsed.password
-            or host in {"localhost", "localhost.localdomain"}
-            or host.endswith(".localhost")
-            or host.endswith(".local")
-        ):
-            return None
-        return raw
-    except ValueError:
-        return None
-
 
 def render_opportunity_center_page(db: Any) -> None:
     """Evidence-linked opportunity browser with explicit, RBAC-protected approval."""
-    render_workspace_eyebrow("COMPANY INTELLIGENCE / MARKET OPPORTUNITIES", st)
-    st.title("Opportunity Center")
-    st.caption(
-        "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. "
-        "Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba."
-    )
+    render_page_header("Opportunity Center", "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba.", "CÉGINTELLIGENCIA / PIACI LEHETŐSÉGEK", streamlit_api=st)
     if st.button("◈  Adatminőség-figyelő megnyitása", key="jarvis_opportunity_data_quality_guardian"):
         st.session_state["_jarvis_show_data_quality_guardian"] = True
     if st.session_state.get("_jarvis_show_data_quality_guardian"):
@@ -922,11 +496,16 @@ def render_opportunity_center_page(db: Any) -> None:
         if opportunity_id:
             review_events_by_idea.setdefault(opportunity_id, []).append(event)
 
-    cols = st.columns(4)
-    cols[0].metric("Forrásolt bizonyítékok", len(intelligence_records) if not intelligence_status.get("error") else "—")
-    cols[1].metric("Cégproblémák", len(pains) if not pains_status.get("error") else "—")
-    cols[2].metric("Piaci mintázatok", len(patterns) if not patterns_status.get("error") else "—")
-    cols[3].metric("SaaS-lehetőségek", len(ideas) if not ideas_status.get("error") else "—")
+    render_summary_metrics(
+        [
+            ("Forrásolt bizonyítékok", len(intelligence_records) if not intelligence_status.get("error") else "—"),
+            ("Cégproblémák", len(pains) if not pains_status.get("error") else "—"),
+            ("Piaci mintázatok", len(patterns) if not patterns_status.get("error") else "—"),
+            ("SaaS-lehetőségek", len(ideas) if not ideas_status.get("error") else "—"),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     unavailable = [
         label for label, status in (
@@ -945,6 +524,68 @@ def render_opportunity_center_page(db: Any) -> None:
     intelligence_tab, graph_tab, pain_tab, pattern_tab, idea_tab, evaluation_tab, history_tab, dossier_tab, validation_tab = st.tabs(
         ["Intelligence áttekintő", "Intelligence Graph", "Cégproblémák", "Ismétlődő mintázatok", "SaaS-ötletek", "Értékelési előnézet", "Döntési előzmények", "Cégdossziék", "Ügyfélvalidáció"]
     )
+    with validation_tab:
+        st.subheader("Ügyfélvalidáció · interjúk, WTP és pilot")
+        st.caption(
+            "A nyilvános desk research nem ügyfélbizonyíték. Ez a nézet kizárólag "
+            "first-party, anonimizált validációs rekordokat jelenít meg; ezen az oldalon "
+            "külső kapcsolatfelvétel vagy e-mailküldés nem történik."
+        )
+        validation_tables = {}
+        for table_name, columns, limit in (
+            ("opportunity_validation_cycles", "id,opportunity_id,market_pattern_id,target_segment,hypothesis,status,created_at", 100),
+            ("opportunity_customer_interviews", "id,validation_cycle_id,company_id,occurred_on,participant_role,problem_summary,impact_summary,consent_status,created_at", 300),
+            ("opportunity_commercial_signals", "id,validation_cycle_id,company_id,wtp_tier,amount,currency,billing_period,budget_status,evidence_summary,created_at", 300),
+            ("opportunity_pilot_proposals", "id,validation_cycle_id,company_id,status,commercial_type,starts_on,ends_on,created_at", 100),
+        ):
+            table_status: dict[str, Any] = {}
+            rows = _safe_rows(db, table_name, columns, limit, status=table_status)
+            validation_tables[table_name] = (rows, table_status)
+
+        unavailable = [
+            name for name, (_, table_status) in validation_tables.items()
+            if table_status.get("error")
+        ]
+        if unavailable:
+            st.info(
+                "Az ügyfélvalidációs adattáblák még nincsenek telepítve vagy nem olvashatók. "
+                "A felület read-only marad; interjú-, WTP- vagy pilot-adatot nem tárolok "
+                "ideiglenes session state-ben. A migráció és az egyetlen admin fiókra szabott "
+                "RLS/RPC ellenőrzés után aktiválható az admin adatfelvitel."
+            )
+            st.caption("Hiányzó / nem olvasható táblák: " + ", ".join(unavailable))
+        else:
+            cycle_rows = validation_tables["opportunity_validation_cycles"][0]
+            interview_rows = validation_tables["opportunity_customer_interviews"][0]
+            commercial_rows = validation_tables["opportunity_commercial_signals"][0]
+            pilot_rows = validation_tables["opportunity_pilot_proposals"][0]
+            render_summary_metrics(
+                [
+                    ("Validációs ciklus", len(cycle_rows)),
+                    ("Interjú", len(interview_rows)),
+                    ("Kereskedelmi jel", len(commercial_rows)),
+                    ("Pilot-ajánlat", len(pilot_rows)),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
+            for label, rows, empty in (
+                ("Validációs ciklusok", cycle_rows, "Még nincs validációs ciklus."),
+                ("Problémainterjúk · anonimizált összefoglaló", interview_rows, "Még nincs rögzített problémainterjú."),
+                ("Kereskedelmi és WTP-jelek", commercial_rows, "Még nincs rögzített kereskedelmi jel."),
+                ("Pilot-ajánlatok", pilot_rows, "Még nincs pilot-ajánlat."),
+            ):
+                st.markdown("**" + label + "**")
+                if rows:
+                    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+                else:
+                    st.info(empty)
+            st.caption(
+                "Ez az áttekintő nem emeli automatikusan a validációs státuszt. "
+                "A WTP- és pilot-kapukhoz külön bizonyíték és emberi jóváhagyás szükséges."
+            )
+
+
     with intelligence_tab:
         st.subheader("Közös bizonyíték- és forrásnyilvántartás")
         st.caption(
@@ -1012,10 +653,15 @@ def render_opportunity_center_page(db: Any) -> None:
         elif not graph_snapshot["nodes"]:
             st.info("Még nincs indexelt gráf-entitás. A migráció után az új és meglévő üzleti rekordok automatikusan megjelennek.")
         else:
-            metric_cols = st.columns(3)
-            metric_cols[0].metric("Entitások", graph_snapshot["node_count"])
-            metric_cols[1].metric("Kapcsolatok", graph_snapshot["edge_count"])
-            metric_cols[2].metric("Megjelenítési korlát", "80 entitás")
+            render_summary_metrics(
+                [
+                    ("Entitások", graph_snapshot["node_count"]),
+                    ("Kapcsolatok", graph_snapshot["edge_count"]),
+                    ("Megjelenítési korlát", "80 entitás"),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
             st.graphviz_chart(to_graphviz_dot(graph_snapshot), use_container_width=True)
             if graph_snapshot["truncated"]:
                 st.caption("A nézet legfeljebb 80 entitást és 180 kapcsolatot jelenít meg; a gráf teljes adatait nem törli vagy korlátozza.")
@@ -1597,14 +1243,33 @@ def render_opportunity_center_page(db: Any) -> None:
                                 st.markdown(f"[Forrás megnyitása]({url})")
 
 
+
+def _safe_research_source_url(value: Any) -> str | None:
+    """Allow only public-looking HTTP(S) source links from stored dossier data."""
+    from urllib.parse import urlparse
+
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 2048:
+        return None
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").casefold()
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not host
+            or parsed.username
+            or parsed.password
+            or host in {"localhost", "localhost.localdomain"}
+            or host.endswith(".localhost")
+            or host.endswith(".local")
+        ):
+            return None
+        return raw
+    except ValueError:
+        return None
 def render_settings_page() -> None:
     """Render safe, read-only runtime settings and explicitly triggered diagnostics."""
-    render_workspace_eyebrow("SYSTEM / CONFIGURATION & ACCESS", st)
-    st.title("Beállítások")
-    st.caption(
-        "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, "
-        "és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat."
-    )
+    render_page_header("Beállítások", "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat.", "RENDSZER / KONFIGURÁCIÓ ÉS HOZZÁFÉRÉS", streamlit_api=st)
 
     auth_mode = _auth_login_enabled()
     role = str(st.session_state.get("_jarvis_user_role") or "legacy dashboard")
@@ -1706,16 +1371,7 @@ def render_settings_page() -> None:
 
 def render_company_research_page(db: Any) -> None:
     """Render a read-only, evidence-first company dossier workspace."""
-    st.markdown(
-        '<div class="jarvis-page-eyebrow">COMPANY INTELLIGENCE / RESEARCH</div>',
-        unsafe_allow_html=True,
-    )
-    st.title("Cégkutatási előzmények")
-    st.caption(
-        "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és "
-        "bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást "
-        "és nem módosít üzleti rekordot."
-    )
+    render_page_header("Cégkutatási előzmények", "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást és nem módosít üzleti rekord.", "CÉGINTELLIGENCIA / KUTATÁSI ELŐZMÉNYEK", streamlit_api=st)
     if _auth_login_enabled():
         st.info(
             "Az egyéni Supabase Auth-munkamenetekhez a cégkutatási előzménytábla "
@@ -1842,11 +1498,16 @@ def render_company_research_page(db: Any) -> None:
         f'<div class="jarvis-page-subtitle">{html_escape(domain[:240])} · kiválasztott kutatási verzió: {html_escape(snapshot_date(snapshot))}</div>',
         unsafe_allow_html=True,
     )
-    metrics = st.columns(4, gap="medium")
-    metrics[0].metric("Mentett verzió", f"{selected_version + 1}/{len(history)}")
-    metrics[1].metric("Forrásolt tény", len(facts))
-    metrics[2].metric("Üzleti igényhipotézis", len(pains))
-    metrics[3].metric("Egyedi forrás", len(source_urls))
+    render_summary_metrics(
+        [
+            ("Mentett verzió", f"{selected_version + 1}/{len(history)}"),
+            ("Forrásolt tény", len(facts)),
+            ("Üzleti igényhipotézis", len(pains)),
+            ("Egyedi forrás", len(source_urls)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     overview_tab, facts_tab, pains_tab, leader_tab, provenance_tab = st.tabs(
         ["Vezetői áttekintés", "Cégadatok és tények", "Üzleti igények", "Döntéshozó", "Bizonyítékok és verzió"]
@@ -1855,20 +1516,16 @@ def render_company_research_page(db: Any) -> None:
         st.markdown("#### A vállalat kutatási képe")
         assessment = dossier.get("lead_fit_assessment")
         if isinstance(assessment, dict):
-            assessment_cols = st.columns(3)
             fit = assessment.get("fit_score")
             confidence = assessment.get("confidence")
-            assessment_cols[0].metric(
-                "Üzleti illeszkedés",
-                f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—",
-            )
-            assessment_cols[1].metric(
-                "Modell által jelzett bizonyosság",
-                f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—",
-            )
-            assessment_cols[2].metric(
-                "Értékelés állapota",
-                str(assessment.get("status") or "nincs adat").replace("_", " "),
+            render_summary_metrics(
+                [
+                    ("Üzleti illeszkedés", f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—"),
+                    ("Modell által jelzett bizonyosság", f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—"),
+                    ("Értékelés állapota", str(assessment.get("status") or "nincs adat").replace("_", " ")),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
             )
             if assessment.get("rationale"):
                 st.write(assessment["rationale"])
@@ -2050,12 +1707,7 @@ def render_company_research_page(db: Any) -> None:
 
 def render_audit_admin_page() -> None:
     """Render the audit viewer only after a separately verified Supabase admin login."""
-    render_workspace_eyebrow("GOVERNANCE / AUDIT & COMPLIANCE", st)
-    st.title("Központi auditnapló")
-    st.caption(
-        "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó "
-        "nem ad hozzáférést az auditbejegyzésekhez."
-    )
+    render_page_header("Központi auditnapló", "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó nem ad hozzáférést az auditbejegyzésekhez.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st)
     session_key = "_jarvis_audit_admin_session"
     session = st.session_state.get(session_key)
 
@@ -2335,6 +1987,7 @@ def _auth_session_kwargs() -> dict[str, Any]:
     return {"auth_session": st.session_state.get("_jarvis_auth_session")}
 
 
+AUTH_SESSION_TTL_SECONDS = 8 * 60 * 60  # 8 órás dashboard munkamenet
 PENDING_APPROVAL_TTL_SECONDS = 5 * 60
 
 
@@ -2607,6 +2260,7 @@ def authenticated() -> bool:
         session = st.session_state.get("_jarvis_auth_session")
         if isinstance(session, dict):
             try:
+                # Verify once per rerun and cache only inside authenticated workspaces.
                 dashboard_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = dashboard_db
                 st.session_state["authenticated"] = True
@@ -3145,48 +2799,68 @@ with st.sidebar:
                 st.session_state.pop(key, None)
             st.rerun()
 
+    render_nav_label("MUNKATERÜLET")
+
     chat_clicked = st.button(
         "◉   Chat",
         key="jarvis_nav_chat",
         type="primary" if current_page == "chat" else "secondary",
         width="stretch",
     )
+
     leads_clicked = st.button(
         "▣   Leadkezelő",
         key="jarvis_nav_leads",
         type="primary" if current_page == "leads" else "secondary",
         width="stretch",
     )
-    email_center_clicked = st.button(
-        "✉   E-mail központ",
-        key="jarvis_nav_email_center",
-        type="primary" if current_page == "email_center" else "secondary",
-        width="stretch",
-    )
-    customer_clicked = st.button(
-        "♧   Ügyfélkapcsolatok",
-        key="jarvis_nav_customers",
-        type="primary" if current_page == "customers" else "secondary",
-        width="stretch",
-    )
-    tasks_clicked = st.button(
-        "☑   Feladatok",
-        key="jarvis_nav_tasks",
-        type="primary" if current_page == "tasks" else "secondary",
-        width="stretch",
-    )
-    analytics_clicked = st.button(
-        "▥   Analitika",
-        key="jarvis_nav_analytics",
-        type="primary" if current_page == "analytics" else "secondary",
-        width="stretch",
-    )
+
     research_clicked = st.button(
         "⌕   Cégkutatás",
         key="jarvis_nav_research",
         type="primary" if current_page == "research" else "secondary",
         width="stretch",
     )
+
+    opportunity_clicked = st.button(
+        "✧   Opportunity Center",
+        key="jarvis_nav_opportunities",
+        type="primary" if current_page == "opportunities" else "secondary",
+        width="stretch",
+    )
+
+    render_nav_label("ÜGYFÉLKEZELÉS")
+
+    customer_clicked = st.button(
+        "♧   Ügyfélkapcsolatok",
+        key="jarvis_nav_customers",
+        type="primary" if current_page == "customers" else "secondary",
+        width="stretch",
+    )
+
+    email_center_clicked = st.button(
+        "✉   E-mail központ",
+        key="jarvis_nav_email_center",
+        type="primary" if current_page == "email_center" else "secondary",
+        width="stretch",
+    )
+
+    tasks_clicked = st.button(
+        "☑   Feladatok",
+        key="jarvis_nav_tasks",
+        type="primary" if current_page == "tasks" else "secondary",
+        width="stretch",
+    )
+
+    render_nav_label("FELÜGYELET ÉS ELEMZÉS")
+
+    analytics_clicked = st.button(
+        "▥   Analitika",
+        key="jarvis_nav_analytics",
+        type="primary" if current_page == "analytics" else "secondary",
+        width="stretch",
+    )
+
     research_ops_clicked = False
     if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"):
         research_ops_clicked = st.button(
@@ -3195,6 +2869,7 @@ with st.sidebar:
             type="primary" if current_page == "research_ops" else "secondary",
             width="stretch",
         )
+
     system_control_clicked = False
     if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.manage"):
         system_control_clicked = st.button(
@@ -3203,24 +2878,23 @@ with st.sidebar:
             type="primary" if current_page == "system_control" else "secondary",
             width="stretch",
         )
-    opportunity_clicked = st.button(
-        "✧   Opportunity Center",
-        key="jarvis_nav_opportunities",
-        type="primary" if current_page == "opportunities" else "secondary",
-        width="stretch",
-    )
+
+    render_nav_label("ADMINISZTRÁCIÓ")
+
     audit_clicked = st.button(
         "▤   Audit napló",
         key="jarvis_nav_audit",
         type="primary" if current_page == "audit" else "secondary",
         width="stretch",
     )
+
     settings_clicked = st.button(
         "⚙   Beállítások",
         key="jarvis_nav_settings",
         type="primary" if current_page == "settings" else "secondary",
         width="stretch",
     )
+
     st.markdown(
         '<div class="jarvis-sidebar-status">'
         '<span class="jarvis-status-dot"></span><strong>Munkamenet aktív</strong>'
@@ -3267,12 +2941,12 @@ if settings_clicked:
     st.rerun()
 
 if st.session_state.get("jarvis_page") == "settings":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     render_settings_page()
     st.stop()
 
 if st.session_state.get("jarvis_page") == "leads":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         lead_db = st.session_state.get("_jarvis_db")
         if lead_db is None:
@@ -3307,7 +2981,7 @@ if st.session_state.get("jarvis_page") == "leads":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "email_center":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         email_db = st.session_state.get("_jarvis_db")
         if email_db is None:
@@ -3331,7 +3005,7 @@ if st.session_state.get("jarvis_page") == "email_center":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "customers":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         customer_db = st.session_state.get("_jarvis_db")
         if customer_db is None:
@@ -3353,7 +3027,7 @@ if st.session_state.get("jarvis_page") == "customers":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "opportunities":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         opportunity_db = st.session_state.get("_jarvis_db")
         if opportunity_db is None:
@@ -3367,12 +3041,22 @@ if st.session_state.get("jarvis_page") == "opportunities":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "audit":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
+    # Keep the ordinary workspace client available, but never use it for audit rows.
+    # Audit access remains gated by the independent, verified Supabase Auth admin session.
+    if "_jarvis_db" not in st.session_state:
+        try:
+            st.session_state["_jarvis_db"] = _get_dashboard_supabase()
+        except Exception as exc:
+            report_error(
+                exc, module="dashboard", operation="audit_workspace_client",
+                severity="warning",
+            )
     render_audit_admin_page()
     st.stop()
 
 if st.session_state.get("jarvis_page") == "tasks":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         tasks_db = st.session_state.get("_jarvis_db")
         if tasks_db is None:
@@ -3397,7 +3081,7 @@ if st.session_state.get("jarvis_page") == "analytics":
         st.error("Az analitika megtekintéséhez admin jogosultság szükséges.")
         st.stop()
     # st.chat_input is anchored in Streamlit's global bottom container; hide it on this page.
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         analytics_db = st.session_state.get("_jarvis_db")
         if analytics_db is None:
@@ -3411,7 +3095,7 @@ if st.session_state.get("jarvis_page") == "analytics":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "system_control":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     system_role = st.session_state.get("_jarvis_user_role")
     try:
         system_db = st.session_state.get("_jarvis_db")
@@ -3428,7 +3112,7 @@ if st.session_state.get("jarvis_page") == "system_control":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "research_ops":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     ops_role = st.session_state.get("_jarvis_user_role")
     if not _auth_login_enabled() or not has_permission(ops_role, "research.read"):
         st.error("A kutatási műveletek megtekintéséhez ellenőrzött Auth-fiók szükséges.")
@@ -3448,7 +3132,7 @@ if st.session_state.get("jarvis_page") == "research_ops":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "research":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         research_db = st.session_state.get("_jarvis_db")
         if research_db is None:
@@ -3486,7 +3170,8 @@ home_db = st.session_state.get("_jarvis_db")
 if home_db is None:
     try:
         home_db = _get_dashboard_supabase()
-        st.session_state["_jarvis_db"] = home_db
+        if _auth_login_enabled():
+            st.session_state["_jarvis_db"] = home_db
     except Exception as exc:
         report_error(exc, module="dashboard", operation="load_home_overview_client", severity="warning")
         home_db = None
