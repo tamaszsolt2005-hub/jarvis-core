@@ -122,8 +122,12 @@ def test_token_count_provider_error_exposes_only_safe_phase_and_status():
             error.status_code = 429
             raise error
 
+    class FailingModelsWithGenerate(FailingModels):
+        def generate_content(self, **kwargs):
+            raise AssertionError("generate_content must not run when token counting fails")
+
     class FakeClient:
-        models = FailingModels()
+        models = FailingModelsWithGenerate()
 
     provider = TokenBoundedGeminiProvider(
         client=FakeClient(),
