@@ -202,6 +202,20 @@ def render_company_dossier(dossier: dict[str, Any], max_chars: int = 1250) -> st
             f"[{fact['category']}] {fact['fact']} (forrás: {fact['source_url']})"
         )
         lines.append(line)
+    for pain in dossier.get("pain_hypotheses", []):
+        verification = pain.get("verification") or {}
+        status = str(verification.get("status") or "not_assessed")
+        lines.append(
+            f"[FELTÉTELEZÉS · {status}] {pain.get('statement') or ''} "
+            f"(forrásolt kivonat: {bool((pain.get('evidence') or [{}])[0].get('excerpt'))})"
+        )
+    assessment = dossier.get("lead_fit_assessment") or {}
+    if assessment:
+        verification = assessment.get("verification") or {}
+        lines.append(
+            f"[KÖVETKEZTETÉS · {verification.get('status') or 'not_assessed'}] "
+            f"{assessment.get('rationale') or 'Lead-fit értékelés'}"
+        )
     selected: list[str] = []
     remaining = max(0, int(max_chars))
     for line in lines:
