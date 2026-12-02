@@ -291,7 +291,16 @@ def research_global_companies(
     if not isinstance(market_country, str) or market_country not in set(MARKET_ALIASES.values()):
         raise ValueError("Nem támogatott vagy nem ismert célország.")
 
-    client = client or get_gemini_client()
+    # Google Search grounding is unavailable to the Gemini API Free Tier.
+    # Production callers do not inject a client, so stop before any API request
+    # rather than repeatedly issuing a request that can only fail with HTTP 429.
+    # Explicit client injection remains available for isolated unit tests.
+    if client is None:
+        raise RuntimeError(
+            "A globális automatikus cégfelderítés jelenleg szünetel: "
+            "a Google Search grounding nem érhető el a Gemini API ingyenes csomagjában. "
+            "A már ismert cégek célzott kutatása továbbra is használható az ingyenes URL Context móddal."
+        )
     market_instruction = (
         "Focus ONLY on companies operating in " + market_country + ". Prioritize companies headquartered there "
         "or with substantial operations there. Do not return unrelated countries."
