@@ -88,7 +88,12 @@ from company_research_ops_dashboard import render_company_research_ops_page
 from system_control_dashboard import render_system_control_page
 from lead_research_actions import enqueue_single_lead_research
 from jarvis_home_dashboard import render_dashboard_home
-from jarvis_visual_system import inject_jarvis_visual_system, render_workspace_eyebrow
+from jarvis_visual_system import (
+    hide_chat_composer,
+    inject_jarvis_visual_system,
+    render_nav_label,
+    render_page_header,
+)
 
 
 def audit_event(*args: Any, **kwargs: Any) -> bool:
@@ -123,12 +128,7 @@ inject_jarvis_visual_system()
 
 def render_tasks_page(db: Any) -> None:
     """Render a read-only task workspace; all mutations remain in chat approval flow."""
-    render_workspace_eyebrow("DAILY OPERATIONS / TASK MANAGEMENT", st)
-    st.title("Feladatközpont")
-    st.caption(
-        "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás "
-        "a chatben, külön jóváhagyással történik."
-    )
+    render_page_header("Feladatközpont", "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás a chatben, külön jóváhagyással történik.", "NAPI MŰKÖDÉS / FELADATKÖZPONT", streamlit_api=st))
     task_status: dict[str, Any] = {}
     tasks = _safe_rows(
         db, "tasks",
@@ -329,12 +329,7 @@ def render_tasks_page(db: Any) -> None:
 
 def render_opportunity_center_page(db: Any) -> None:
     """Evidence-linked opportunity browser with explicit, RBAC-protected approval."""
-    render_workspace_eyebrow("COMPANY INTELLIGENCE / MARKET OPPORTUNITIES", st)
-    st.title("Opportunity Center")
-    st.caption(
-        "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. "
-        "Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba."
-    )
+    render_page_header("Opportunity Center", "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba.", "CÉGINTELLIGENCIA / PIACI LEHETŐSÉGEK", streamlit_api=st))
     if st.button("◈  Adatminőség-figyelő megnyitása", key="jarvis_opportunity_data_quality_guardian"):
         st.session_state["_jarvis_show_data_quality_guardian"] = True
     if st.session_state.get("_jarvis_show_data_quality_guardian"):
@@ -1190,12 +1185,7 @@ def _safe_research_source_url(value: Any) -> str | None:
 
 def render_settings_page() -> None:
     """Render safe, read-only runtime settings and explicitly triggered diagnostics."""
-    render_workspace_eyebrow("SYSTEM / CONFIGURATION & ACCESS", st)
-    st.title("Beállítások")
-    st.caption(
-        "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, "
-        "és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat."
-    )
+    render_page_header("Beállítások", "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat.", "RENDSZER / KONFIGURÁCIÓ ÉS HOZZÁFÉRÉS", streamlit_api=st))
 
     auth_mode = _auth_login_enabled()
     role = str(st.session_state.get("_jarvis_user_role") or "legacy dashboard")
@@ -1297,16 +1287,7 @@ def render_settings_page() -> None:
 
 def render_company_research_page(db: Any) -> None:
     """Render a read-only, evidence-first company dossier workspace."""
-    st.markdown(
-        '<div class="jarvis-page-eyebrow">COMPANY INTELLIGENCE / RESEARCH</div>',
-        unsafe_allow_html=True,
-    )
-    st.title("Cégkutatási előzmények")
-    st.caption(
-        "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és "
-        "bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást "
-        "és nem módosít üzleti rekordot."
-    )
+    render_page_header("Cégkutatási előzmények", "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást és nem módosít üzleti rekord.", "CÉGINTELLIGENCIA / KUTATÁSI ELŐZMÉNYEK", streamlit_api=st)
     if _auth_login_enabled():
         st.info(
             "Az egyéni Supabase Auth-munkamenetekhez a cégkutatási előzménytábla "
@@ -1641,12 +1622,7 @@ def render_company_research_page(db: Any) -> None:
 
 def render_audit_admin_page() -> None:
     """Render the audit viewer only after a separately verified Supabase admin login."""
-    render_workspace_eyebrow("GOVERNANCE / AUDIT & COMPLIANCE", st)
-    st.title("Központi auditnapló")
-    st.caption(
-        "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó "
-        "nem ad hozzáférést az auditbejegyzésekhez."
-    )
+    render_page_header("Központi auditnapló", "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó nem ad hozzáférést az auditbejegyzésekhez.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st))
     session_key = "_jarvis_audit_admin_session"
     session = st.session_state.get(session_key)
 
@@ -2737,48 +2713,68 @@ with st.sidebar:
                 st.session_state.pop(key, None)
             st.rerun()
 
+    render_nav_label("MUNKATERÜLET")
+
     chat_clicked = st.button(
         "◉   Chat",
         key="jarvis_nav_chat",
         type="primary" if current_page == "chat" else "secondary",
         width="stretch",
     )
+
     leads_clicked = st.button(
         "▣   Leadkezelő",
         key="jarvis_nav_leads",
         type="primary" if current_page == "leads" else "secondary",
         width="stretch",
     )
-    email_center_clicked = st.button(
-        "✉   E-mail központ",
-        key="jarvis_nav_email_center",
-        type="primary" if current_page == "email_center" else "secondary",
-        width="stretch",
-    )
-    customer_clicked = st.button(
-        "♧   Ügyfélkapcsolatok",
-        key="jarvis_nav_customers",
-        type="primary" if current_page == "customers" else "secondary",
-        width="stretch",
-    )
-    tasks_clicked = st.button(
-        "☑   Feladatok",
-        key="jarvis_nav_tasks",
-        type="primary" if current_page == "tasks" else "secondary",
-        width="stretch",
-    )
-    analytics_clicked = st.button(
-        "▥   Analitika",
-        key="jarvis_nav_analytics",
-        type="primary" if current_page == "analytics" else "secondary",
-        width="stretch",
-    )
+
     research_clicked = st.button(
         "⌕   Cégkutatás",
         key="jarvis_nav_research",
         type="primary" if current_page == "research" else "secondary",
         width="stretch",
     )
+
+    opportunity_clicked = st.button(
+        "✧   Opportunity Center",
+        key="jarvis_nav_opportunities",
+        type="primary" if current_page == "opportunities" else "secondary",
+        width="stretch",
+    )
+
+    render_nav_label("ÜGYFÉLKEZELÉS")
+
+    customer_clicked = st.button(
+        "♧   Ügyfélkapcsolatok",
+        key="jarvis_nav_customers",
+        type="primary" if current_page == "customers" else "secondary",
+        width="stretch",
+    )
+
+    email_center_clicked = st.button(
+        "✉   E-mail központ",
+        key="jarvis_nav_email_center",
+        type="primary" if current_page == "email_center" else "secondary",
+        width="stretch",
+    )
+
+    tasks_clicked = st.button(
+        "☑   Feladatok",
+        key="jarvis_nav_tasks",
+        type="primary" if current_page == "tasks" else "secondary",
+        width="stretch",
+    )
+
+    render_nav_label("FELÜGYELET ÉS ELEMZÉS")
+
+    analytics_clicked = st.button(
+        "▥   Analitika",
+        key="jarvis_nav_analytics",
+        type="primary" if current_page == "analytics" else "secondary",
+        width="stretch",
+    )
+
     research_ops_clicked = False
     if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"):
         research_ops_clicked = st.button(
@@ -2787,6 +2783,7 @@ with st.sidebar:
             type="primary" if current_page == "research_ops" else "secondary",
             width="stretch",
         )
+
     system_control_clicked = False
     if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.manage"):
         system_control_clicked = st.button(
@@ -2795,24 +2792,23 @@ with st.sidebar:
             type="primary" if current_page == "system_control" else "secondary",
             width="stretch",
         )
-    opportunity_clicked = st.button(
-        "✧   Opportunity Center",
-        key="jarvis_nav_opportunities",
-        type="primary" if current_page == "opportunities" else "secondary",
-        width="stretch",
-    )
+
+    render_nav_label("ADMINISZTRÁCIÓ")
+
     audit_clicked = st.button(
         "▤   Audit napló",
         key="jarvis_nav_audit",
         type="primary" if current_page == "audit" else "secondary",
         width="stretch",
     )
+
     settings_clicked = st.button(
         "⚙   Beállítások",
         key="jarvis_nav_settings",
         type="primary" if current_page == "settings" else "secondary",
         width="stretch",
     )
+
     st.markdown(
         '<div class="jarvis-sidebar-status">'
         '<span class="jarvis-status-dot"></span><strong>Munkamenet aktív</strong>'
@@ -2859,12 +2855,12 @@ if settings_clicked:
     st.rerun()
 
 if st.session_state.get("jarvis_page") == "settings":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     render_settings_page()
     st.stop()
 
 if st.session_state.get("jarvis_page") == "leads":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         lead_db = st.session_state.get("_jarvis_db")
         if lead_db is None:
@@ -2899,7 +2895,7 @@ if st.session_state.get("jarvis_page") == "leads":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "email_center":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         email_db = st.session_state.get("_jarvis_db")
         if email_db is None:
@@ -2923,7 +2919,7 @@ if st.session_state.get("jarvis_page") == "email_center":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "customers":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         customer_db = st.session_state.get("_jarvis_db")
         if customer_db is None:
@@ -2945,7 +2941,7 @@ if st.session_state.get("jarvis_page") == "customers":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "opportunities":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         opportunity_db = st.session_state.get("_jarvis_db")
         if opportunity_db is None:
@@ -2959,12 +2955,12 @@ if st.session_state.get("jarvis_page") == "opportunities":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "audit":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     render_audit_admin_page()
     st.stop()
 
 if st.session_state.get("jarvis_page") == "tasks":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         tasks_db = st.session_state.get("_jarvis_db")
         if tasks_db is None:
@@ -2989,7 +2985,7 @@ if st.session_state.get("jarvis_page") == "analytics":
         st.error("Az analitika megtekintéséhez admin jogosultság szükséges.")
         st.stop()
     # st.chat_input is anchored in Streamlit's global bottom container; hide it on this page.
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         analytics_db = st.session_state.get("_jarvis_db")
         if analytics_db is None:
@@ -3003,7 +2999,7 @@ if st.session_state.get("jarvis_page") == "analytics":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "system_control":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     system_role = st.session_state.get("_jarvis_user_role")
     try:
         system_db = st.session_state.get("_jarvis_db")
@@ -3020,7 +3016,7 @@ if st.session_state.get("jarvis_page") == "system_control":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "research_ops":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     ops_role = st.session_state.get("_jarvis_user_role")
     if not _auth_login_enabled() or not has_permission(ops_role, "research.read"):
         st.error("A kutatási műveletek megtekintéséhez ellenőrzött Auth-fiók szükséges.")
@@ -3040,7 +3036,7 @@ if st.session_state.get("jarvis_page") == "research_ops":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "research":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         research_db = st.session_state.get("_jarvis_db")
         if research_db is None:
