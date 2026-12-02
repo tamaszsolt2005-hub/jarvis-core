@@ -63,8 +63,7 @@ VALID_LIFECYCLE_STAGES = {"approved_lead", "contacted", "responded", "qualified"
 
 
 def _normal_name(value: Any) -> str:
-    return re.sub(r"\s+", " ", str(value or "").strip().casefold()) or ""
-
+    return normalize_company_name(value)
 
 def _normal_domain(value: Any) -> str:
     return normalize_company_domain(value)
