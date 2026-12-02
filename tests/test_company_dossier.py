@@ -245,3 +245,37 @@ def test_company_dossier_drops_pain_hypothesis_when_grounding_has_no_real_snippe
         }]
     }, [{"source_url": source, "title": "Operations", "snippet": ""}])
     assert dossier.get("pain_hypotheses", []) == []
+
+
+def test_company_dossier_detects_grounded_contradictions_and_independent_sources():
+    from company_dossier import build_company_dossier, stamp_company_dossier
+
+    primary = "https://example.com/company"
+    independent = "https://industry.example.org/profile"
+    contrary = "https://registry.example.net/status"
+    dossier = build_company_dossier(
+        {"company_facts": [{
+            "category": "public_news",
+            "fact": "The company is currently operating.",
+            "source_url": primary,
+            "supporting_source_urls": [independent],
+            "contradicting_source_urls": [contrary],
+        }]},
+        [
+            {"source_url": primary, "title": "Company", "snippet": "Current company profile"},
+            {"source_url": independent, "title": "Industry profile", "snippet": "Company operations"},
+            {"source_url": contrary, "title": "Registry", "snippet": "Company status: dissolved"},
+        ],
+        company_domain="example.com",
+    )
+
+    fact = dossier["facts"][0]
+    assert fact["verification"]["status"] == "conflicted"
+    assert fact["verification"]["independent_source_domains"] == 3
+    assert len(fact["supporting_sources"]) == 2
+    assert len(fact["contradicting_sources"]) == 1
+    stamped = stamp_company_dossier(dossier)
+    assert len(stamped["evidence_records"]) == 3
+    assert {item["evidence_type"] for item in stamped["evidence_records"]} == {
+        "supporting", "contradicting"
+    }
