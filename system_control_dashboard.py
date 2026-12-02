@@ -47,7 +47,7 @@ def render_system_control_page(
     role: str | None,
 ) -> None:
     """Render the central automation and safety-control page."""
-    render_page_header("Rendszervezérlő", "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk egyetlen felügyeleti nézetben.", "SYSTEM CONTROL / AUTOMATION GOVERNANCE", streamlit_api=st))
+    render_page_header("Rendszervezérlő", "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk egyetlen felügyeleti nézetben.", "SYSTEM CONTROL / AUTOMATION GOVERNANCE", streamlit_api=st)
 
     if not auth_enabled or not has_permission(role, "research.manage"):
         st.error("A Rendszervezérlő használatához adminisztrátori vagy operátori jogosultság szükséges.")
