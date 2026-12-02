@@ -74,6 +74,23 @@ def test_environment_loads_one_explicit_shared_configuration():
     {"max_output_tokens_per_attempt": 4097},
     {"max_age_days": True},
 ])
+def test_environment_forces_zero_search_grounding_budget_in_free_tier():
+    env = {
+        "JARVIS_COMPANY_RESEARCH_INPUT_PRICE_MICROUSD_PER_MILLION_TOKENS": "2000000",
+        "JARVIS_COMPANY_RESEARCH_OUTPUT_PRICE_MICROUSD_PER_MILLION_TOKENS": "4000000",
+        "JARVIS_COMPANY_RESEARCH_PRICING_MODEL": "gemini-test",
+        "JARVIS_COMPANY_RESEARCH_SEARCH_PRICE_MICROUSD_PER_THOUSAND_QUERIES": "35000000",
+        "JARVIS_COMPANY_RESEARCH_MAX_SEARCH_QUERIES_PER_ATTEMPT": "10",
+        "JARVIS_COMPANY_RESEARCH_MAX_DAILY_COST_MICROUSD": "900000",
+        "JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_HOUR": "12",
+        "JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_DOMAIN_PER_DAY": "2",
+        "JARVIS_COMPANY_RESEARCH_MAX_CONCURRENT_JOBS": "3",
+    }
+    loaded = CompanyResearchRuntimeConfig.from_env(env)
+    assert loaded.search_price_microusd_per_thousand_queries == 0
+    assert loaded.max_search_queries_per_attempt == 0
+
+
 def test_config_rejects_unsafe_limits(kwargs):
     with pytest.raises(ValueError):
         config(**kwargs)
