@@ -155,3 +155,47 @@ Korlát:
 - A tesztek közvetlenül a production PostgreSQL RPC-ket és ACL-eket ellenőrizték tranzakciós rollbackkel. Nem történt teljes böngészős Streamlit workflow teszt, mert a Codespaces UI-t a felhasználó ellenőrzi.
 - Az `authenticated` task RPC ága valós Auth-felhasználói JWT-vel nem lett végigtesztelve; a production Auth korábbi ellenőrzésekor nem volt felhasználó.
 - Nem indult automatizmus, worker, scheduler vagy e-mail küldés.
+
+## 10. Opportunity Engine production rollback-only E2E (2026-12-02)
+
+A production adatbázison egy teljes, mesterséges adatokkal végzett SQL-útvonalat ellenőriztem, kizárólag egyetlen tranzakción belül:
+
+1. Két külön tesztcég létrehozása a `upsert_company_lead` RPC-vel, `service_role` alatt.
+2. Két külön céghez kötött, forrás URL-lel és kivonattal ellátott pain hipotézis beszúrása.
+3. Közös piaci mintázat és a két pain-kapcsolat létrehozása.
+4. Mintázat validálása az `authenticated` adatbázis-szerepkör alatt, operátor app-metadata claimmel, a `review_market_pattern` RPC-n keresztül.
+5. SaaS-jelölt létrehozása, majd `under_review` és `shortlisted` emberi review átmenetek a `review_saas_opportunity` RPC-vel.
+6. Evidence-hez kötött assessment mentése az authenticated insert útvonalon. Az adatbázis a súlyozott pontszámot **76.50** értékre számolta.
+
+**Tranzakción belüli eredmény:** 2 lead, 2 pain, 1 validált market pattern, 1 shortlistelt SaaS-jelölt és 1 approved assessment. A tesztértékelés mock payloadot használt; nem történt Gemini/API-hívás.
+
+**Rollback és utóellenőrzés:** a teljes tranzakciót visszagörgettem. Külön read-only utóellenőrzés mind a tíz érintett adattípusnál 0 visszamaradt sort talált: leadek, aliasok, pain-ek, patternök, pattern-kapcsolatok, pattern review események, SaaS-jelöltek, SaaS review események, assessmentek és intelligence evidence rekordok.
+
+### A teszt bizonyító ereje és korlátai
+
+- Ez production adatbázis-szintű bizonyíték arra, hogy a két-company evidence gate, a market-pattern review, a SaaS review és az assessment mentési guard együtt működik.
+- Az `authenticated` SQL-szerepkört és az alkalmazás-metaadat claimet szintetikus JWT-claimmel állítottam be; ez **nem** valódi Supabase Auth felhasználó által kiadott JWT-s bejelentkezési teszt.
+- A cégkutatási provider, a valós Google Search grounding és a Streamlit UI nem vett részt ebben a tranzakciós tesztben.
+- A Python oldali komponált tesztek külön ellenőrzik a snapshot-persister → pain persistence → pattern discovery idempotens útvonalat, valamint a discovery → shortlist gate → nem perzisztáló evaluator preview folyamatot.
+- A GitHub main ágon a teljes Python tesztcsomag korábban **1563 passed, 3 skipped** eredményt adott; ebben a komponált Opportunity teszt is szerepelt. A production SQL teszt nem helyettesíti a valós szolgáltatói vagy UI smoke tesztet.
+
+### Friss production adatszámok (read-only, 2026-12-02)
+
+| Tábla | Sor |
+|---|---:|
+| `leads` | 11 |
+| `company_research_snapshots` | 0 |
+| `business_pain_hypotheses` | 0 |
+| `market_problem_patterns` | 0 |
+| `market_pattern_pains` | 0 |
+| `saas_opportunities` | 0 |
+| `market_pattern_review_events` | 0 |
+| `saas_opportunity_review_events` | 0 |
+| `opportunity_assessments` | 0 |
+| `intelligence_evidence` | 0 |
+| `intelligence_entities` | 11 |
+| `intelligence_relationships` | 0 |
+
+A production adatbázisban tehát a séma és a review/assessment tranzakciós útvonal igazolt, de még nincs benne valós cégkutatási eredmény, amiből tényleges Opportunity-folyamat indulhatna. A következő valódi hiány a valós providerrel végzett, korlátozott költségű cégkutatási smoke és annak ellenőrzése, hogy a mentett dossier/pain rekordok automatikusan megjelennek-e az Opportunity Engine-ben.
+
+**Nem maradt production tesztadat. Nem indult worker, scheduler vagy automatizálás; nem történt e-mail-küldés, hosting deploy vagy titokmódosítás.**
