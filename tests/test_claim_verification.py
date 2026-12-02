@@ -93,3 +93,18 @@ def test_pain_hypothesis_and_fit_assessment_are_not_labeled_as_facts():
 def test_unknown_claim_types_are_rejected(claim_type):
     with pytest.raises(ValueError):
         verify_claim("Claim", claim_type=claim_type, source_records=[], now=NOW)
+
+
+def test_url_only_contradiction_is_reported_but_not_confirmed():
+    report = verify_claim(
+        "The company is active.",
+        claim_type="fact",
+        source_records=[{
+            "source_url": "https://registry.example/status",
+            "evidence_type": "contradicting",
+            "snippet": "",
+        }],
+        now=NOW,
+    )
+    assert report["status"] == "potential_conflict_content_unavailable"
+    assert report["contradiction_status"] == "reported_content_unavailable"
