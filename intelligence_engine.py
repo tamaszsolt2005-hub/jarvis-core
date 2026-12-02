@@ -191,7 +191,7 @@ def evidence_records_from_lead(lead: dict[str, Any]) -> list[dict[str, str]]:
             raw,
             default_observed_at=lead.get("researched_at") or lead.get("updated_at"),
             default_source_kind="lead_research_note",
-            entity_type="lead",
+            entity_type="company",
             entity_id=str(lead.get("id") or ""),
         )
         records.append(record.to_dict())
