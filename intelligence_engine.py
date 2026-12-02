@@ -139,16 +139,28 @@ def evidence_records_from_dossier(dossier: dict[str, Any]) -> list[dict[str, str
             continue
         # Only index an actual provider-supplied grounding snippet as source evidence.
         # The model-generated claim text is not itself an independent source excerpt.
-        source_excerpt = str(fact.get("source_snippet") or "").strip()
-        if not source_excerpt:
-            continue
-        record = EvidenceRecord.from_dict(
-            {"source_url": fact.get("source_url"), "excerpt": source_excerpt,
-             "source_kind": "company_dossier_fact"},
-            default_observed_at=researched_at, default_source_kind="company_dossier_fact",
-            entity_type="company", snapshot_id=snapshot_id,
-        )
-        records.append(record.to_dict())
+        source_items = fact.get("supporting_sources") or [
+            {"source_url": fact.get("source_url"), "snippet": fact.get("source_snippet")}
+        ]
+        source_items = [
+            *[item for item in source_items if isinstance(item, dict)],
+            *[item for item in fact.get("contradicting_sources", []) if isinstance(item, dict)],
+        ]
+        for source in source_items:
+            source_excerpt = str(source.get("snippet") or "").strip()
+            if not source_excerpt:
+                continue
+            record = EvidenceRecord.from_dict(
+                {
+                    "source_url": source.get("source_url"),
+                    "excerpt": source_excerpt,
+                    "source_kind": "company_dossier_fact",
+                    "evidence_type": source.get("evidence_type") or "supporting",
+                },
+                default_observed_at=researched_at, default_source_kind="company_dossier_fact",
+                entity_type="company", snapshot_id=snapshot_id,
+            )
+            records.append(record.to_dict())
     leader = dossier.get("decision_maker") or {}
     if isinstance(leader, dict) and leader.get("source_url"):
         excerpt = " – ".join(str(leader.get(key) or "").strip() for key in
