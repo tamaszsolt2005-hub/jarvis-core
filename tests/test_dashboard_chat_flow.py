@@ -16,11 +16,11 @@ TREE = ast.parse(SOURCE)
 
 def _call_positions(source, fragments):
     # Compare source contracts independent of the dashboard main() indentation.
-    normalized_source = re.sub(r"\\s+", " ", source)
+    normalized_source = re.sub(r"\s+", " ", source)
     positions = []
     cursor = 0
     for fragment in fragments:
-        normalized_fragment = re.sub(r"\\s+", " ", fragment).strip()
+        normalized_fragment = re.sub(r"\s+", " ", fragment).strip()
         position = normalized_source.find(normalized_fragment, cursor)
         assert position >= 0, fragment
         positions.append(position)
