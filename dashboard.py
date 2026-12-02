@@ -108,6 +108,9 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
+# One shared design system for every JARVIS page.
+inject_jarvis_visual_system()
+
 
 
 
