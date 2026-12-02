@@ -17,7 +17,7 @@ from company_research_ops_dashboard import (
     load_worker_control_state,
     set_worker_paused,
 )
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics, render_workspace_eyebrow  # legacy test seam
 
 
 def _render_automation_card(
@@ -47,12 +47,7 @@ def render_system_control_page(
     role: str | None,
 ) -> None:
     """Render the central automation and safety-control page."""
-    render_workspace_eyebrow("SYSTEM CONTROL / AUTOMATION GOVERNANCE", st)
-    st.title("Rendszervezérlő")
-    st.caption(
-        "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk "
-        "egyetlen felügyeleti nézetben."
-    )
+    render_page_header("Rendszervezérlő", "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk egyetlen felügyeleti nézetben.", "SYSTEM CONTROL / AUTOMATION GOVERNANCE", streamlit_api=st)
 
     if not auth_enabled or not has_permission(role, "research.manage"):
         st.error("A Rendszervezérlő használatához adminisztrátori vagy operátori jogosultság szükséges.")
@@ -177,9 +172,10 @@ def render_system_control_page(
     counts = state.get("counts") if isinstance(state.get("counts"), dict) else {}
     labels = (("Várakozik", "queued"), ("Fut", "running"), ("Újrapróbálás", "retry_wait"),
               ("Sikeres", "succeeded"), ("Hibazsák", "dead_letter"))
-    metrics = st.columns(len(labels))
-    for column, (label, key) in zip(metrics, labels):
-        column.metric(label, _nonnegative_int(counts.get(key, 0)))
+    render_summary_metrics(
+        [(label, _nonnegative_int(counts.get(key, 0))) for label, key in labels],
+        streamlit_api=st,
+    )
 
     budget = state.get("budget_today") if isinstance(state.get("budget_today"), dict) else {}
     reserved = _nonnegative_int(budget.get("reserved_microusd", 0)) / 1_000_000
@@ -188,11 +184,16 @@ def render_system_control_page(
     ) / 1_000_000
     actual = _nonnegative_int(budget.get("actual_microusd", 0)) / 1_000_000
     limit = _nonnegative_int(budget.get("limit_microusd", 0)) / 1_000_000
-    b1, b2, b3, b4 = st.columns(4)
-    b1.metric("Függő foglalás", f"${reserved:,.4f}")
-    b2.metric("Lekötött költség", f"${committed:,.4f}")
-    b3.metric("Tényleges költség", f"${actual:,.4f}")
-    b4.metric("Napi keret", f"${limit:,.4f}" if limit else "Nincs beállítva")
+    render_summary_metrics(
+        [
+            ("Függő foglalás", f"${reserved:,.4f}"),
+            ("Lekötött költség", f"${committed:,.4f}"),
+            ("Tényleges költség", f"${actual:,.4f}"),
+            ("Napi keret", f"${limit:,.4f}" if limit else "Nincs beállítva"),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     with st.form("jarvis_system_worker_control"):
         note = st.text_input(
