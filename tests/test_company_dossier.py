@@ -187,7 +187,7 @@ def test_company_dossier_keeps_only_exact_grounded_pain_hypotheses():
                 "excerpt": "Grounded excerpt",
             },
         ]
-    }, {source})
+    }, [{"source_url": source, "snippet": "Invoices are reconciled manually and can take several days."}])
 
     assert len(dossier["pain_hypotheses"]) == 1
     pain = dossier["pain_hypotheses"][0]
@@ -197,3 +197,85 @@ def test_company_dossier_keeps_only_exact_grounded_pain_hypotheses():
     assert pain["evidence"][0]["excerpt"] == "Invoices are reconciled manually and can take several days."
     first = stamp_company_dossier(dossier)
     assert first["pain_hypotheses"] == dossier["pain_hypotheses"]
+
+
+def test_company_dossier_exposes_claim_types_and_verification_gaps():
+    from company_dossier import build_company_dossier
+
+    source = "https://example.com/products"
+    dossier = build_company_dossier(
+        {
+            "company_facts": [{
+                "category": "products_services",
+                "fact": "Provides logistics software.",
+                "source_url": source,
+            }],
+            "pain_hypotheses": [{
+                "statement": "Manual dispatch may cause delays.",
+                "category": "operational_process",
+                "confidence": 0.6,
+                "source_url": source,
+                "excerpt": "Dispatches are coordinated manually.",
+            }],
+        },
+        [{"source_url": source, "title": "Products", "snippet": "Logistics software"}],
+        company_domain="example.com",
+    )
+
+    assert dossier["facts"][0]["claim_type"] == "fact"
+    assert dossier["facts"][0]["verification"]["status"] == "single_source_claim_not_independently_verified"
+    assert dossier["facts"][0]["source_title"] == "Products"
+    assert dossier["pain_hypotheses"][0]["claim_type"] == "assumption"
+    rendered = render_company_dossier(dossier)
+    assert "TÉNYJELÖLT" in rendered
+    assert "FELTÉTELEZÉS" in rendered
+    assert "független megerősítés nélkül" in rendered
+
+
+
+def test_company_dossier_drops_pain_hypothesis_when_grounding_has_no_real_snippet():
+    source = "https://example.com/operations"
+    dossier = build_company_dossier({
+        "pain_hypotheses": [{
+            "statement": "Manual dispatch may cause delays.",
+            "category": "operational_process",
+            "confidence": 0.6,
+            "source_url": source,
+            "excerpt": "This is model-written and must not be treated as a source quote.",
+        }]
+    }, [{"source_url": source, "title": "Operations", "snippet": ""}])
+    assert dossier.get("pain_hypotheses", []) == []
+
+
+def test_company_dossier_detects_grounded_contradictions_and_independent_sources():
+    from company_dossier import build_company_dossier, stamp_company_dossier
+
+    primary = "https://example.com/company"
+    independent = "https://industry.example.org/profile"
+    contrary = "https://registry.example.net/status"
+    dossier = build_company_dossier(
+        {"company_facts": [{
+            "category": "public_news",
+            "fact": "The company is currently operating.",
+            "source_url": primary,
+            "supporting_source_urls": [independent],
+            "contradicting_source_urls": [contrary],
+        }]},
+        [
+            {"source_url": primary, "title": "Company", "snippet": "Current company profile"},
+            {"source_url": independent, "title": "Industry profile", "snippet": "Company operations"},
+            {"source_url": contrary, "title": "Registry", "snippet": "Company status: dissolved"},
+        ],
+        company_domain="example.com",
+    )
+
+    fact = dossier["facts"][0]
+    assert fact["verification"]["status"] == "conflicted"
+    assert fact["verification"]["independent_source_domains"] == 3
+    assert len(fact["supporting_sources"]) == 2
+    assert len(fact["contradicting_sources"]) == 1
+    stamped = stamp_company_dossier(dossier)
+    assert len(stamped["evidence_records"]) == 3
+    assert {item["evidence_type"] for item in stamped["evidence_records"]} == {
+        "supporting", "contradicting"
+    }

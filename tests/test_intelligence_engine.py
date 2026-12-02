@@ -16,11 +16,13 @@ def test_dossier_snapshot_exposes_shared_source_provenance():
             "category": "business_model",
             "fact": "Subscription-based workflow platform",
             "source_url": "https://example.com/company",
+            "source_snippet": "The company offers subscription-based workflow software.",
         }],
         "decision_maker": {},
     })
 
     assert dossier["evidence_records"][0]["source_kind"] == "company_dossier_fact"
+    assert dossier["evidence_records"][0]["excerpt"] == "The company offers subscription-based workflow software."
     assert dossier["evidence_records"][0]["snapshot_id"] == dossier["snapshot_id"]
     assert dossier["evidence_records"][0]["observed_at"] == dossier["researched_at"]
     assert len(dossier["evidence_records"][0]["evidence_id"]) == 64
@@ -104,3 +106,16 @@ def test_lead_adapter_uses_only_structured_source_records():
     assert records[0]["source_kind"] == "lead_research_note"
     assert records[0]["entity_type"] == "lead"
     assert records[0]["entity_id"] == "lead-1"
+
+
+
+def test_dossier_model_claim_is_not_indexed_as_a_source_excerpt_without_grounding_snippet():
+    dossier = stamp_company_dossier({
+        "facts": [{
+            "category": "business_model",
+            "fact": "Model-generated claim without a source excerpt",
+            "source_url": "https://example.com/company",
+        }],
+        "decision_maker": {},
+    })
+    assert dossier["evidence_records"] == []
