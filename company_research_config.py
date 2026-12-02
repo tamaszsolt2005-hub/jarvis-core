@@ -128,7 +128,7 @@ class TokenBoundedGeminiProvider:
     """Fail-closed input-token guard around the existing grounded Gemini adapter."""
 
     def __init__(self, *, client: Any, model: str, config: CompanyResearchRuntimeConfig):
-        from company_research_execution import GeminiGoogleSearchCompanyResearchProvider
+        from company_research_execution import GeminiUrlContextCompanyResearchProvider
 
         models = getattr(client, "models", None)
         if not callable(getattr(models, "count_tokens", None)):
@@ -136,7 +136,7 @@ class TokenBoundedGeminiProvider:
         self._client = client
         self._model = model
         self._max_input_tokens = config.max_input_tokens_per_attempt
-        self._provider = GeminiGoogleSearchCompanyResearchProvider(
+        self._provider = GeminiUrlContextCompanyResearchProvider(
             client=client,
             model=model,
             max_attempts=config.max_attempts,
