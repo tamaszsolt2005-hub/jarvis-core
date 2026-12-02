@@ -25,6 +25,16 @@ def _write_test_sitecustomize(path: Path) -> None:
 from datetime import datetime, timedelta, timezone
 import jarvis_common
 
+# Keep browser authentication deterministic even when a developer's local
+# Streamlit secrets.toml contains a real dashboard password. The subprocess
+# is isolated to this test and never changes production authentication.
+_original_get_secret = jarvis_common.get_secret
+def _browser_test_get_secret(name, default=None):
+    if name == "JARVIS_DASHBOARD_PASSWORD":
+        return "browser-test-password"
+    return _original_get_secret(name, default)
+jarvis_common.get_secret = _browser_test_get_secret
+
 _now = datetime.now(timezone.utc)
 _ROWS = [
     {"module": "chat", "level": "info", "message": "chat_request", "created_at": (_now - timedelta(minutes=4)).isoformat()},
