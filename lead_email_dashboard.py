@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
-from jarvis_visual_system import render_page_header
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 _FEEDBACK_LABELS = {
@@ -361,11 +361,16 @@ def render_email_center(
     for history in revisions_by_draft.values():
         history.sort(key=lambda row: str(row.get("created_at") or ""), reverse=True)
 
-    metrics = st.columns(4)
-    metrics[0].metric("Jóváhagyott lead", len(approved_ids))
-    metrics[1].metric("Elfogadott SaaS-ra váró piszkozat", len(missing))
-    metrics[2].metric("Ellenőrzésre vár", len(waiting))
-    metrics[3].metric("Jóváhagyott e-mail", len(approved_drafts))
+    render_summary_metrics(
+        [
+            ("Jóváhagyott lead", len(approved_ids)),
+            ("Elfogadott SaaS-ra váró piszkozat", len(missing)),
+            ("Ellenőrzésre vár", len(waiting)),
+            ("Jóváhagyott e-mail", len(approved_drafts)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     prefs = prefs_rows[0] if prefs_rows else {
         "formality": "neutral", "concision": "standard",
