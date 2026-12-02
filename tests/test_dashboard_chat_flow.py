@@ -5,6 +5,7 @@ or contacting external services. Side effects are verified by ordering and fail-
 contracts; they are not a substitute for browser-driven AppTest/live integration tests.
 """
 import ast
+import re
 from pathlib import Path
 
 
@@ -14,13 +15,16 @@ TREE = ast.parse(SOURCE)
 
 
 def _call_positions(source, fragments):
+    # Compare source contracts independent of the dashboard main() indentation.
+    normalized_source = re.sub(r"\\s+", " ", source)
     positions = []
     cursor = 0
     for fragment in fragments:
-        position = source.find(fragment, cursor)
+        normalized_fragment = re.sub(r"\\s+", " ", fragment).strip()
+        position = normalized_source.find(normalized_fragment, cursor)
         assert position >= 0, fragment
         positions.append(position)
-        cursor = position + len(fragment)
+        cursor = position + len(normalized_fragment)
 
 
 def _top_level_prompt_branch():
