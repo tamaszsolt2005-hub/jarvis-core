@@ -893,7 +893,7 @@ jobs:
             echo "pgTAP reported failed versioned JARVIS memory assertions."
             exit 1
           fi
-          grep -q '1..10' <<< "$memory_version_output"
+          grep -q '1..11' <<< "$memory_version_output"
           # Replaying the additive migration must preserve its FK and guarded RPC.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202113000_versioned_jarvis_memory.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 <<'SQL'
