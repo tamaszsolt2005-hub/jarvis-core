@@ -15,6 +15,7 @@ from uuid import uuid4
 from urllib.parse import urlparse
 
 from intelligence_engine import evidence_records_from_dossier
+from claim_verification import classify_dossier_claims
 
 
 _ALLOWED_FACT_CATEGORIES = {
@@ -79,7 +80,8 @@ def _grounding_key(value: str) -> str | None:
 
 
 def build_company_dossier(
-    item: dict[str, Any], grounded_sources: set[str] | list[dict[str, str]]
+    item: dict[str, Any], grounded_sources: set[str] | list[dict[str, str]],
+    *, company_domain: str = "",
 ) -> dict[str, Any]:
     """Keep only facts and assessments backed by exact Google grounding URLs."""
     grounded_keys = set()
@@ -165,7 +167,9 @@ def build_company_dossier(
         from lead_fit_assessment import validate_lead_fit_assessment
         result["lead_fit_assessment"] = validate_lead_fit_assessment(
             assessment, [x for x in grounded_sources if isinstance(x, dict)])
-    return result
+    return classify_dossier_claims(
+        result, grounded_sources, company_domain=company_domain
+    )
 
 
 def render_company_dossier(dossier: dict[str, Any], max_chars: int = 1250) -> str:
@@ -181,7 +185,22 @@ def render_company_dossier(dossier: dict[str, Any], max_chars: int = 1250) -> st
         if leader.get("source_url"):
             lines.append(f"Vezetői forrás: {leader['source_url']}")
     for fact in dossier.get("facts", []):
-        line = f"[{fact['category']}] {fact['fact']} (forrás: {fact['source_url']})"
+        verification = fact.get("verification") or {}
+        status = str(verification.get("status") or "not_assessed")
+        status_labels = {
+            "single_source_claim_not_independently_verified": "egy forrás, független megerősítés nélkül",
+            "corroborated_sources_claim_not_semantically_verified": "több forrás, tartalmi egyezés nincs automatikusan igazolva",
+            "source_linked_but_content_unavailable": "forráslink van, kivonat nincs",
+            "insufficient_evidence": "nincs elegendő bizonyíték",
+            "conflicted": "ellentmondó bizonyíték",
+        }
+        claim_label = {"fact": "TÉNYJELÖLT", "inference": "KÖVETKEZTETÉS", "assumption": "FELTÉTELEZÉS"}.get(
+            str(fact.get("claim_type") or "fact"), "ÁLLÍTÁS"
+        )
+        line = (
+            f"[{claim_label} · {status_labels.get(status, status)}] "
+            f"[{fact['category']}] {fact['fact']} (forrás: {fact['source_url']})"
+        )
         lines.append(line)
     selected: list[str] = []
     remaining = max(0, int(max_chars))
