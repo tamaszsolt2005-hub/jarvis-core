@@ -100,3 +100,21 @@ A felület vizuális és használhatósági ellenőrzését a tulajdonos végzi;
 ## 6. Működési korlátok
 
 A dokumentáció frissítése nem változtatott production adatot vagy jogosultságot. Nem módosított titkot, nem indított automatizálást, workert vagy schedulert, nem küldött e-mailt, és nem telepítette az alkalmazást.
+
+
+## 7. Jogosultság-lezáró migrációk előzetes production ellenőrzése – 2026-12-02
+
+A két függőben lévő migráció előfeltételeit read-only módon ellenőriztem a production Supabase projekten:
+
+- Projektállapot: `ACTIVE_HEALTHY`, PostgreSQL 17.11.
+- Production adatok: `leads=11`, `tasks=0`, `auth.users=0`.
+- A lead név-, domain- és normalizált e-mail duplikációs csoportjainak száma külön-külön 0; a migráció saját, táblazár alatti preflightja ettől függetlenül kötelező.
+- A productionben az `execute_approved_task_action` RPC létezik, SECURITY DEFINER, EXECUTE engedélyezett `service_role` és `authenticated` számára, `anon` számára nem.
+- A productionben az `upsert_company_lead` RPC létezik, SECURITY DEFINER, EXECUTE kizárólag `service_role` számára.
+- Jelenlegi ACL: a `tasks` táblán a `service_role` közvetlen INSERT/UPDATE/DELETE joggal rendelkezik; az `authenticated` csak SELECT-et kap. A `leads` táblán jelenleg az `authenticated` és `service_role` közvetlen DML-joggal rendelkezik.
+- A main alkalmazáskódban a task-végrehajtás az `execute_approved_task_action` RPC-t használja; a lead létrehozó kutatási útvonalak a `lead_identity.upsert_company_lead()` wrapperen keresztül az `upsert_company_lead` RPC-t hívják.
+- A lead táblán több meglévő üzleti folyamat továbbra is közvetlen, nem identitásjellegű UPDATE-et használ (küldési státusz, follow-up, bejövő válasz, kutatási bizonyíték). A migráció ezekhez a nem tiltott oszlopokra UPDATE-jogot hagy meg; az identity/consent oszlopokat tiltja.
+
+**Döntés:** egyik migráció sem lett lefuttatva. A productionben nincs Auth-felhasználó, és nincs igazolt production alkalmazás-deploy vagy a ténylegesen futó példányon végzett RPC smoke teszt. A migrációk kommentjei kifejezetten megkövetelik az RPC-kompatibilis alkalmazásverzió futását/telepítését a lockdown előtt. A DB-előellenőrzés és a kódszintű RPC-használat szükséges, de nem helyettesíti annak bizonyítását, hogy minden jelenleg futó példány a kompatibilis verziót használja.
+
+**Production változás ebben az ellenőrzésben:** nem történt DDL, DML, GRANT/REVOKE, Auth user létrehozás vagy automatizálás-indítás. Csak read-only lekérdezések futottak.
