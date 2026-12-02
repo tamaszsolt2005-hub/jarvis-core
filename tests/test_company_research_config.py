@@ -122,7 +122,7 @@ def test_queue_adapter_passes_exact_provider_cost_limits(monkeypatch):
 
 
 def test_token_bounded_provider_rejects_over_limit_before_generate(monkeypatch):
-    from company_research_execution import GeminiGoogleSearchCompanyResearchProvider
+    from company_research_execution import GeminiUrlContextCompanyResearchProvider
 
     generated = []
 
@@ -135,7 +135,7 @@ def test_token_bounded_provider_rejects_over_limit_before_generate(monkeypatch):
             return {"ok": True}
 
     monkeypatch.setattr(
-        "company_research_execution.GeminiGoogleSearchCompanyResearchProvider",
+        "company_research_execution.GeminiUrlContextCompanyResearchProvider",
         FakeProvider,
     )
     models = SimpleNamespace(
@@ -149,7 +149,7 @@ def test_token_bounded_provider_rejects_over_limit_before_generate(monkeypatch):
 
 
 def test_token_bounded_provider_passes_within_limit_and_uses_same_attempt_caps(monkeypatch):
-    from company_research_execution import GeminiGoogleSearchCompanyResearchProvider
+    from company_research_execution import GeminiUrlContextCompanyResearchProvider
 
     captured = {}
 
@@ -162,7 +162,7 @@ def test_token_bounded_provider_passes_within_limit_and_uses_same_attempt_caps(m
             return {"ok": True}
 
     monkeypatch.setattr(
-        "company_research_execution.GeminiGoogleSearchCompanyResearchProvider",
+        "company_research_execution.GeminiUrlContextCompanyResearchProvider",
         FakeProvider,
     )
     client = SimpleNamespace(models=SimpleNamespace(
