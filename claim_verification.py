@@ -39,7 +39,10 @@ def _registrable_domain(domain: str) -> str:
 def _publisher_type(domain: str, company_domain: str = "") -> str:
     if not domain:
         return "unknown"
-    if company_domain and domain == company_domain.casefold().removeprefix("www."):
+    normalized_company_domain = company_domain.casefold().removeprefix("www.")
+    if normalized_company_domain and (
+        domain == normalized_company_domain or domain.endswith("." + normalized_company_domain)
+    ):
         return "company_first_party"
     if domain.endswith(".gov") or domain.endswith(".gov.uk") or domain.endswith(".gov.hu"):
         return "public_authority"
