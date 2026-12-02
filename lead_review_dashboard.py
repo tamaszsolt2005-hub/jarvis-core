@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_page_header
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
@@ -334,12 +334,16 @@ def render_lead_review_page(
     pending = [row for row in ranked if row["_review_status"] == "pending"]
     approved = [row for row in ranked if row["_review_status"] == "approved"]
     rejected = [row for row in ranked if row["_review_status"] == "rejected"]
-    metrics = st.columns(5)
-    metrics[0].metric("Összes lead", len(ranked))
-    metrics[1].metric("Jóváhagyásra vár", len(pending))
-    metrics[2].metric("Jóváhagyott", len(approved))
-    metrics[3].metric("Elutasított", len(rejected))
-    metrics[4].metric("Pontozott", sum(1 for row in ranked if row["_score"].get("priority_score") is not None))
+    render_summary_metrics(
+        [
+            ("Összes lead", len(ranked)),
+            ("Jóváhagyásra vár", len(pending)),
+            ("Jóváhagyott", len(approved)),
+            ("Elutasított", len(rejected)),
+            ("Pontozott", sum(1 for row in ranked if row["_score"].get("priority_score") is not None)),
+        ],
+        streamlit_api=st,
+    )
 
     search_col, hint_col = st.columns([2.2, 1])
     with search_col:
