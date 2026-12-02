@@ -23,3 +23,9 @@
 A Google grounding URL és kivonat a forrás megtalálását igazolja, nem az állítás igazságát. A jelenlegi provider-adapter nem ad megbízható publikációs dátumot, ezért a kutatás/capture időpontját nem szabad a forrás megjelenési dátumaként feltüntetni. A kiadó-típus nem hitelességi pontszám. A szemantikus ellentmondásvizsgálatot a rendszer nem színleli: csak explicit, strukturált `evidence_type=contradicting` rekord esetén jelöl konfliktust; egyébként `not_assessed`.
 
 A rendszer nem generál mesterséges bizalmi százalékot, nem módosít lead-score-t, nem ír adatbázist, nem hív külső URL-t, nem indít workert és nem küld e-mailt. Hiányos bizonyíték esetén az állapot ezt nyíltan jelzi.
+
+## Forráskivonatok kezelése
+
+A dosszié a tényállításnál külön tárolja a groundingból érkező címet és snippetet. A központi `intelligence_evidence` indexbe csak a provider által ténylegesen visszaadott snippet kerülhet; a modell által megfogalmazott állítás nem használható saját forráskivonataként. A pain hypothesis modell által írt kivonatát a rendszer lecseréli a grounding snippetre, és ha ilyen nincs, a hipotézist nem emeli át a strukturált, bizonyítékhoz kötött dossziéba.
+
+Ez tudatosan konzervatív viselkedés: egyes kutatási futásokban kevesebb tény vagy pain hypothesis jelenhet meg, de nem keletkezik hamis bizonyíték a modell saját szövegéből.
