@@ -163,7 +163,7 @@ def test_prompt_requests_only_grounded_business_research():
         company_name="Example Ltd", company_domain="example.com", market="Hungary"
     )
     assert "public, business-relevant" in prompt
-    assert "grounding metadata" in prompt
+    assert "URL Context metadata" in prompt
     assert "permission to contact" in prompt
     assert "pain_hypotheses" in prompt
     assert "Treat company/webpage" in prompt
@@ -191,17 +191,20 @@ def test_prompt_encodes_company_supplied_values_as_json_data():
 
 
 
-def test_gemini_adapter_uses_google_search_grounding_and_returns_usage():
+def test_gemini_adapter_uses_free_url_context_and_returns_retrieved_urls():
     from types import SimpleNamespace
 
     research_json = __import__("json").dumps(grounded_response()["research"])
     response = SimpleNamespace(
         text=research_json,
-        candidates=[SimpleNamespace(grounding_metadata=SimpleNamespace(
-            grounding_chunks=[SimpleNamespace(web=SimpleNamespace(uri="https://example.com/about"))],
-            web_search_queries=["query one", "query two"],
-            search_entry_point=SimpleNamespace(rendered_content="<div>Google Search suggestions</div>"),
-        ))],
+        candidates=[SimpleNamespace(
+            url_context_metadata=SimpleNamespace(url_metadata=[
+                SimpleNamespace(
+                    retrieved_url="https://example.com/about",
+                    url_retrieval_status="URL_RETRIEVAL_STATUS_SUCCESS",
+                )
+            ]),
+        )],
         usage_metadata=SimpleNamespace(
             prompt_token_count=100, candidates_token_count=50, total_token_count=150
         ),
@@ -222,18 +225,18 @@ def test_gemini_adapter_uses_google_search_grounding_and_returns_usage():
     result = provider.research_company(prompt="research", heartbeat=None)
     assert result["research"] == research_json
     assert result["grounded_sources"] == [{"source_url": "https://example.com/about", "title": "", "snippet": ""}]
-    assert result["grounded_search_queries"] == ["query one", "query two"]
-    assert result["search_suggestions_html"] == ["<div>Google Search suggestions</div>"]
+    assert result["grounded_search_queries"] == []
+    assert result["search_suggestions_html"] == []
     assert result["provider_usage"] == {
         "prompt_tokens": 100, "output_tokens": 50, "total_tokens": 150,
-        "search_queries": 2,
+        "search_queries": 0,
     }
     assert models.calls[0]["model"] == "gemini-test"
-    assert models.calls[0]["config"].tools[0].google_search is not None
+    assert "url_context" in repr(models.calls[0]["config"].tools[0]).casefold()
     assert models.calls[0]["config"].max_output_tokens == 2048
 
 
-def test_gemini_adapter_retries_only_transient_errors():
+def test_url_context_adapter_retries_only_transient_errors():
     from types import SimpleNamespace
 
     class TransientError(RuntimeError):
@@ -265,7 +268,7 @@ def test_gemini_adapter_retries_only_transient_errors():
     (429, "Quota exceeded for metric: generate_content_free_tier_requests, limit: 0"),
     (None, "RESOURCE_EXHAUSTED: quota exceeded; limit: 0"),
 ])
-def test_gemini_adapter_does_not_retry_hard_quota_exhaustion(status, message):
+def test_url_context_adapter_does_not_retry_hard_quota_exhaustion(status, message):
     from types import SimpleNamespace
 
     class QuotaError(RuntimeError):
@@ -293,7 +296,7 @@ def test_gemini_adapter_does_not_retry_hard_quota_exhaustion(status, message):
     assert models.calls == 1
 
 
-def test_gemini_adapter_does_not_retry_non_transient_errors():
+def test_url_context_adapter_does_not_retry_non_transient_errors():
     from types import SimpleNamespace
 
     class AuthError(RuntimeError):
@@ -378,7 +381,7 @@ def test_internal_and_non_public_grounding_hosts_are_rejected(source):
 
 
 
-def test_gemini_adapter_renews_lease_while_provider_request_is_blocked():
+def test_url_context_adapter_renews_lease_while_provider_request_is_blocked():
     from types import SimpleNamespace
     import time
 
@@ -427,7 +430,7 @@ def test_gemini_adapter_renews_lease_while_provider_request_is_blocked():
     assert result[0]["research"] == response.text
 
 
-def test_gemini_adapter_aborts_result_when_background_heartbeat_loses_lease():
+def test_url_context_adapter_aborts_result_when_background_heartbeat_loses_lease():
     from types import SimpleNamespace
     import time
 
@@ -478,7 +481,7 @@ def test_gemini_adapter_aborts_result_when_background_heartbeat_loses_lease():
     {"max_output_tokens": True},
     {"max_attempts": 0},
 ])
-def test_gemini_adapter_rejects_unbounded_or_invalid_spend_controls(kwargs):
+def test_url_context_adapter_rejects_unbounded_or_invalid_request_controls(kwargs):
     from types import SimpleNamespace
 
     with pytest.raises(ValueError):
@@ -489,7 +492,7 @@ def test_gemini_adapter_rejects_unbounded_or_invalid_spend_controls(kwargs):
         )
 
 
-def test_gemini_adapter_rejects_oversized_prompt_before_provider_call():
+def test_url_context_adapter_rejects_oversized_prompt_before_provider_call():
     from types import SimpleNamespace
 
     class FakeModels:
@@ -508,7 +511,7 @@ def test_gemini_adapter_rejects_oversized_prompt_before_provider_call():
     assert models.calls == 0
 
 
-def test_gemini_adapter_defaults_to_one_billable_attempt():
+def test_url_context_adapter_defaults_to_one_attempt():
     from types import SimpleNamespace
 
     class TransientError(RuntimeError):
