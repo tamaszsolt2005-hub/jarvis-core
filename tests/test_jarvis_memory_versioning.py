@@ -127,6 +127,9 @@ def test_replace_memory_refuses_partial_or_missing_match_without_write():
     assert replace_memory(db, "Németország Ausztria", "Ausztria legyen a második célpiac") == {
         "status": "not_found"
     }
+    assert replace_memory(db, "Németország", "Ausztria legyen a második célpiac") == {
+        "status": "not_found"
+    }
     assert db.rpc_calls == []
 
 
