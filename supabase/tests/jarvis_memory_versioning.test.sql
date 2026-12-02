@@ -1,6 +1,6 @@
 -- Run only against an isolated PostgreSQL/Supabase test database.
 BEGIN;
-SELECT plan(10);
+SELECT plan(11);
 
 SELECT ok(
   EXISTS (
@@ -56,6 +56,10 @@ SELECT set_config(
   'request.jwt.claims',
   '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","app_metadata":{"role":"operator"}}',
   true
+);
+SELECT throws_ok(
+  $sensitive$SELECT public.replace_jarvis_memory('c0000000-0000-4000-8000-000000000001','A jelszó: supersecret123')$sensitive$,
+  '22023', NULL, 'database RPC rejects sensitive replacement content'
 );
 SELECT lives_ok(
   $operator$SELECT public.replace_jarvis_memory('c0000000-0000-4000-8000-000000000001','Az új célpiac Németország')$operator$,
