@@ -1,0 +1,102 @@
+# JARVIS – aktuális fejlesztési napló és hátralévő érdemi feladatok
+
+**Frissítve:** 2026-12-02  
+**Repository:** `tamaszsolt2005-hub/jarvis-core`  
+**Vizsgált main commit:** `55356e177b54cb7f49b3adc6551fc52a4c63d450`  
+**Állapot:** a kódtesztek zöldek; a teljes éles üzemi készültség még nincs igazolva.
+
+> Ez a dokumentum a 2026-12-02-i fejlesztési állapot elsődleges összefoglalója. A korábbi, eltérő commitra vagy release-állapotra vonatkozó dokumentumok történeti anyagok; az itt rögzített későbbi tények az irányadók.
+
+## 1. Legutóbbi változtatások
+
+### Felület és közös vizuális rendszer
+- Központi, egységes JARVIS vizuális rendszer került a Streamlit alkalmazásba: tipográfia, színek, kártyák, állapotjelzések, oldalcímek, űrlapok, táblázatok és reszponzív viselkedés.
+- A globális stílus egyetlen közös inicializálási pontból töltődik be; a korábbi modulonkénti, egymástól eltérő stílusblokkok kivezetésre kerültek.
+- A kezdőoldal, analitika, leadkezelés, kutatási műveletek, ügyfél- és e-mail modulok a közös rendszerhez igazodnak.
+- A vizuális rendszer leírása: [JARVIS Visual Design System](JARVIS_VISUAL_DESIGN_SYSTEM.md).
+
+### Dashboard és működési stabilitás
+- A dashboard induló felületi végrehajtása `main()` belépési pont mögé került, így az importálás nem indítja el önmagában az alkalmazás teljes UI-folyamatát.
+- A régi, egymásba ágyazott Streamlit login-form szerkezet helyett külön beviteli mező és gomb kezeli a belépést, a meglévő jelszóellenőrzés megtartásával.
+- A tesztkörnyezet böngészős belépési hitelesítő adatai el vannak választva a helyi secrets konfigurációtól; ez kizárólag tesztelési izoláció, nem a JARVIS hitelesítésének gyengítése.
+
+### Tesztelési javítások
+- A chat válaszszerződés tesztjeinek regex- és whitespace-ellenőrzései stabilabbak lettek.
+- A böngészős analitika-tesztek a ténylegesen látható, nem nulla méretű grafikonokat számolják, és megvárják az időszakváltás utáni újrarenderelést.
+- A böngészős tesztben a lokális secrets fájl nem írhatja felül a tesztjelszót.
+- A legutóbbi hibás Python idézőjelezés javítva lett a `tests/test_dashboard_browser.py` fájlban.
+
+## 2. Tesztbizonyíték
+
+A fejlesztő által a legutóbbi main frissítés után futtatott ellenőrzések:
+
+| Ellenőrzés | Eredmény |
+|---|---:|
+| Böngészős dashboard tesztek | 3 sikeres |
+| Analitika időszakválasztó / diagram AppTest | 1 sikeres |
+| Teljes pytest csomag | **1563 sikeres, 3 kihagyott** |
+| Python szintaktikai ellenőrzés a böngészős tesztre | sikeres |
+
+A tesztek zöld állapota a tesztkörnyezetben ellenőrzött kódot igazolja. Nem bizonyítja önmagában az élő Gemini/Search szolgáltatói kapcsolatot, a teljes production jogosultsági útvonalat vagy a telepített alkalmazás üzemi működését.
+
+## 3. Production adatbázis állapota
+
+A production Supabase migrációs listáját 2026-12-02-án újra lekérdeztem. **46 migrációs bejegyzés** szerepel benne. A következő hét, a mainben szereplő migráció verziója és neve megtalálható a ledgerben:
+
+1. `20261201000524_fix_worker_control_auth_and_market_pattern_index`
+2. `20261201010000_capture_human_decision_prediction_snapshots`
+3. `20261201020000_company_saas_recommendations`
+4. `20261201021000_company_saas_recommendation_reviews`
+5. `20261201022000_link_email_drafts_to_saas_recommendations`
+6. `20261201100000_jarvis_database_automation_controls`
+7. `20261202113000_versioned_jarvis_memory`
+
+A hét migrációhoz tartozó bejegyzések tehát jelen vannak a production migrációs listában. Ez a lista a migrációk nyilvántartását igazolja; önmagában nem helyettesít minden objektumra kiterjedő séma- és jogosultság-ellenőrzést.
+
+### Szándékosan függőben hagyott migrációk
+
+Az alábbi két migráció **nincs alkalmazva**:
+
+- `20261125170000_enforce_atomic_task_write_privileges.sql`
+- `20261126130000_enforce_atomic_company_lead_writes.sql`
+
+Ezek a közvetlen táblaszintű írási jogosultságokat szűkítik, és az RPC-alapú alkalmazásútvonal éles kompatibilitásának bizonyítása előtt működési hibát okozhatnak. Csak az app–DB hívási útvonalak, Auth/RLS és smoke tesztek igazolása után szabad őket alkalmazni. Nem szabad őket vakon lefuttatni.
+
+### Automatizálási védőkapuk
+
+A production adatbázisban ellenőrzött öt automatizálási kapcsoló mind kikapcsolt állapotú:
+
+- `company_research_schedule`
+- `daily_briefing`
+- `email_inbox_monitor`
+- `global_lead_research`
+- `proactive_monitor`
+
+Nem indult worker vagy scheduler, nem történt outbound e-mail-küldés, és nem történt alkalmazás-hosting deploy.
+
+## 4. Mi hiányzik még – csak a valódi blokkolók
+
+### P0 – az éles írási útvonal biztonságos lezárása
+- Bizonyítani kell, hogy a Task és Lead írások minden releváns útvonalon a megfelelő RPC-ken mennek, és a régi közvetlen írási jogosultságok elvétele után is működnek.
+- El kell végezni az Auth/JWT/RLS szerepkör-mátrix ellenőrzését az alkalmazás tényleges hívásaival.
+- Ezután lehet a két függőben lévő jogosultság-szűkítő migrációt kontrolláltan alkalmazni és ellenőrizni.
+
+### P1 – valódi üzleti folyamat igazolása
+- Egy teljes, valós adatokkal végigvitt folyamatot kell bizonyítani: cégfelderítés → forrásolt dosszié → üzleti probléma → több cégen átívelő piaci minta → SaaS-jelölt → emberi értékelés/jóváhagyás.
+- A Gemini/Google Search szolgáltatói útvonalat elkülönített tesztkörnyezetben, valós válasszal, groundinggal és költségméréssel kell ellenőrizni.
+- A pontozás és a SaaS-ötletek üzleti minőségét valós ügyfél-visszajelzéssel és fizetési hajlandósággal kell validálni. Ezt nem lehet pusztán további unit tesztekkel bizonyítani.
+
+### P2 – csak ha a JARVIS folyamatos szolgáltatásként indul
+- Hosting/deploy, monitorozás, riasztás és visszaállítási gyakorlat.
+- Ütemezett kutatás/briefing aktiválása külön engedéllyel, fokozatosan és költségkorláttal.
+- E-mail integráció vagy automatikus küldés csak külön jóváhagyott adatvédelmi, hozzájárulási és üzleti szabályok mellett.
+
+## 5. Készültségi ítélet
+
+**A JARVIS kód- és tesztoldala jelenleg jó állapotban van, de még nem minősíthető teljesen kész, éles üzemben igazolt rendszernek.** A lényegi hátralék nem újabb dashboard-elemek vagy funkciók gyártása, hanem a P0 éles jogosultsági/DB-kompatibilitási kapu, a valós szolgáltatói smoke és a teljes üzleti folyamat bizonyítása.
+
+A felület vizuális és használhatósági ellenőrzését a tulajdonos végzi; ez a dokumentáció nem állítja, hogy az asszisztens manuálisan átvizsgálta a felületet.
+
+## 6. Működési korlátok
+
+A dokumentáció frissítése nem változtatott production adatot vagy jogosultságot. Nem módosított titkot, nem indított automatizálást, workert vagy schedulert, nem küldött e-mailt, és nem telepítette az alkalmazást.
