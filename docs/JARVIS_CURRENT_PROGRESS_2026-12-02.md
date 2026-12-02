@@ -217,7 +217,7 @@ Létrejött a `company_research_provider_smoke.py` és a hozzá tartozó tesztf�
 - Ha a Google Search grounding külön díjköteles, a CLI explicit `--acknowledge-variable-search-cost` kapcsolót követel meg, mert a szolgáltatói keresésszámnak nincs igazolt kérésenkénti hard limitje.
 - A kimenet csak összesített, nem tartalmi metrikákat mutat; nem írja ki a promptot, a dossziét, a forráskivonatokat vagy a titkokat.
 
-A kézi indítású GitHub Actions workflow: [JARVIS One-shot Company Research Provider Smoke](../.github/workflows/company-research-provider-smoke.yml). Alapértelmezett tesztcég: MOL Group (`molgroup.info`). A workflow nem ütemezett, csak kézi `workflow_dispatch` indítással fut.
+A kézi indítású GitHub Actions workflow: [JARVIS One-shot Company Research Provider Smoke](../.github/workflows/company-research-provider-smoke.yml). Alapértelmezett tesztcég: MOL Group (`molgroup.info`). A workflow nem ütemezett, csak kézi `workflow_dispatch` indítással fut. A fizetős provider-kérés előtt automatikusan lefuttatja az új smoke-runner három egységtesztjét; hiba esetén nem jut el a Gemini-hívásig.
 
 **Fontos:** az élő provider smoke még nincs lefuttatva. A GitHub Actions futtatáshoz szükséges Gemini-kulcs és árazási/budget titkok a repository beállításaiban maradnak; értéküket nem olvastuk ki. A workflow-t a csatlakoztatott GitHub eszköz nem tudja elindítani, ezért a tényleges fizetős teszt egy kézi Run workflow műveletet igényel. A keresési költség változékonyságát a checkboxszal csak akkor kell elfogadni, ha a konfigurált Search-díj pozitív.
 
