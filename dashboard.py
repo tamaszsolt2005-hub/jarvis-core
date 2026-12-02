@@ -2311,9 +2311,18 @@ def authenticated() -> bool:
     st.markdown('<div class="jarvis-eyebrow">PRIVATE BUSINESS INTELLIGENCE</div>', unsafe_allow_html=True)
     st.title("JARVIS")
     st.caption("Biztonságos bejelentkezés a személyes munkaterülethez.")
-    with st.form("jarvis_login_form", clear_on_submit=False):
-        password = st.text_input("Dashboard jelszó", type="password", placeholder="Írd be a jelszavad")
-        submitted = st.form_submit_button("Belépés", type="primary", width="stretch")
+    password = st.text_input(
+        "Dashboard jelszó",
+        type="password",
+        placeholder="Írd be a jelszavad",
+        key="jarvis_legacy_login_password",
+    )
+    submitted = st.button(
+        "Belépés",
+        type="primary",
+        width="stretch",
+        key="jarvis_legacy_login_submit",
+    )
     if submitted:
         if hmac.compare_digest(password.encode("utf-8"), expected.encode("utf-8")):
             st.session_state["authenticated"] = True
