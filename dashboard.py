@@ -1868,6 +1868,12 @@ def render_company_research_page(db: Any) -> None:
             )
             if assessment.get("rationale"):
                 st.write(assessment["rationale"])
+            assessment_verification = assessment.get("verification") or {}
+            st.caption(
+                "ÁLLÍTÁSTÍPUS: KÖVETKEZTETÉS · Ellenőrzés: "
+                + str(assessment_verification.get("status") or "nincs strukturált ellenőrzési adat").replace("_", " ")
+                + " · a fit-pontszám nem bizonyított vásárlási szándék."
+            )
             if assessment.get("recommended_next_step"):
                 st.info(f"Következő kutatási lépés: {assessment['recommended_next_step']}")
         else:
@@ -1901,6 +1907,18 @@ def render_company_research_page(db: Any) -> None:
             with st.container(border=True):
                 st.markdown(f"**{str(fact.get('category') or 'Egyéb')[:60]}**")
                 st.write(str(fact.get("fact") or ""))
+                verification = fact.get("verification") or {}
+                st.caption(
+                    "ÁLLÍTÁSTÍPUS: TÉNYJELÖLT · Ellenőrzés: "
+                    + str(verification.get("status") or "nincs strukturált ellenőrzési adat").replace("_", " ")
+                )
+                if fact.get("source_title"):
+                    st.caption("Forrás címe: " + str(fact.get("source_title"))[:300])
+                if fact.get("source_snippet"):
+                    st.markdown("**A keresési szolgáltató forráskivonata**")
+                    st.write(str(fact.get("source_snippet"))[:1200])
+                else:
+                    st.warning("A forrás URL-je megvan, de hiteles forráskivonat nem érhető el; az állítás független ellenőrzése hiányzik.")
                 source_url = _safe_research_source_url(fact.get("source_url"))
                 if source_url:
                     st.markdown(f"[Eredeti nyilvános forrás megnyitása]({source_url})")
@@ -1916,6 +1934,11 @@ def render_company_research_page(db: Any) -> None:
             with st.container(border=True):
                 st.markdown(f"**{str(pain.get('category') or 'Üzleti terület').replace('_', ' ').title()}**")
                 st.write(str(pain.get("statement") or ""))
+                verification = pain.get("verification") or {}
+                st.caption(
+                    "ÁLLÍTÁSTÍPUS: FELTÉTELEZÉS · Ellenőrzés: "
+                    + str(verification.get("status") or "nincs strukturált ellenőrzési adat").replace("_", " ")
+                )
                 confidence_value = pain.get("confidence")
                 if isinstance(confidence_value, (int, float)) and not isinstance(confidence_value, bool):
                     st.caption(f"Kutatási bizonyosság: {confidence_value:.0%} · vizsgálandó hipotézis")
