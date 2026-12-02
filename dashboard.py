@@ -86,6 +86,9 @@ from lead_customer_dashboard import render_lead_customer_page
 from lead_email_dashboard import render_email_center
 from company_research_ops_dashboard import render_company_research_ops_page
 from system_control_dashboard import render_system_control_page
+from source_reliability_dashboard import render_source_reliability_page
+from market_change_monitor import render_market_change_page
+from security_reliability_dashboard import render_security_reliability_page
 from lead_research_actions import enqueue_single_lead_research
 from jarvis_home_dashboard import render_dashboard_home
 from jarvis_visual_system import (
@@ -2861,6 +2864,22 @@ with st.sidebar:
         width="stretch",
     )
 
+    source_reliability_clicked = False
+    market_changes_clicked = False
+    if not _auth_login_enabled() or has_permission(st.session_state.get("_jarvis_user_role"), "research.read"):
+        source_reliability_clicked = st.button(
+            "◈   Forrásmegbízhatóság",
+            key="jarvis_nav_source_reliability",
+            type="primary" if current_page == "source_reliability" else "secondary",
+            width="stretch",
+        )
+        market_changes_clicked = st.button(
+            "⌁   Piaci változások",
+            key="jarvis_nav_market_changes",
+            type="primary" if current_page == "market_changes" else "secondary",
+            width="stretch",
+        )
+
     research_ops_clicked = False
     if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"):
         research_ops_clicked = st.button(
@@ -2876,6 +2895,15 @@ with st.sidebar:
             "⛭   Rendszervezérlő",
             key="jarvis_nav_system_control",
             type="primary" if current_page == "system_control" else "secondary",
+            width="stretch",
+        )
+
+    security_center_clicked = False
+    if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "system.diagnostics"):
+        security_center_clicked = st.button(
+            "⛨   Security Center",
+            key="jarvis_nav_security_center",
+            type="primary" if current_page == "security_center" else "secondary",
             width="stretch",
         )
 
@@ -2920,6 +2948,15 @@ if tasks_clicked:
     st.rerun()
 if analytics_clicked:
     st.session_state["jarvis_page"] = "analytics"
+    st.rerun()
+if source_reliability_clicked:
+    st.session_state["jarvis_page"] = "source_reliability"
+    st.rerun()
+if market_changes_clicked:
+    st.session_state["jarvis_page"] = "market_changes"
+    st.rerun()
+if security_center_clicked:
+    st.session_state["jarvis_page"] = "security_center"
     st.rerun()
 if research_clicked:
     st.session_state["jarvis_page"] = "research"
@@ -3092,6 +3129,60 @@ if st.session_state.get("jarvis_page") == "analytics":
         report_error(exc, module="dashboard", operation="render_analytics", severity="error", db=analytics_db if "analytics_db" in locals() else None)
         st.error("Az Analitika oldal nem tudott betöltődni.")
         st.caption(f"Hibatípus: {type(exc).__name__}. A Chat működését ez nem érinti.")
+    st.stop()
+
+if st.session_state.get("jarvis_page") == "source_reliability":
+    hide_chat_composer()
+    try:
+        source_db = st.session_state.get("_jarvis_db")
+        if source_db is None:
+            source_db = _get_dashboard_supabase()
+            st.session_state["_jarvis_db"] = source_db
+        render_source_reliability_page(
+            source_db,
+            auth_enabled=_auth_login_enabled(),
+            role=st.session_state.get("_jarvis_user_role"),
+        )
+    except Exception as exc:
+        report_error(exc, module="dashboard", operation="render_source_reliability_page", severity="error")
+        st.error("A Forrásmegbízhatóság oldal nem tudott betöltődni.")
+        st.caption(user_facing_error(exc))
+    st.stop()
+
+if st.session_state.get("jarvis_page") == "market_changes":
+    hide_chat_composer()
+    try:
+        market_db = st.session_state.get("_jarvis_db")
+        if market_db is None:
+            market_db = _get_dashboard_supabase()
+            st.session_state["_jarvis_db"] = market_db
+        render_market_change_page(
+            market_db,
+            auth_enabled=_auth_login_enabled(),
+            role=st.session_state.get("_jarvis_user_role"),
+        )
+    except Exception as exc:
+        report_error(exc, module="dashboard", operation="render_market_change_page", severity="error")
+        st.error("A Piaci változások oldal nem tudott betöltődni.")
+        st.caption(user_facing_error(exc))
+    st.stop()
+
+if st.session_state.get("jarvis_page") == "security_center":
+    hide_chat_composer()
+    try:
+        security_db = st.session_state.get("_jarvis_db")
+        if security_db is None:
+            security_db = _get_dashboard_supabase()
+            st.session_state["_jarvis_db"] = security_db
+        render_security_reliability_page(
+            security_db,
+            auth_enabled=_auth_login_enabled(),
+            role=st.session_state.get("_jarvis_user_role"),
+        )
+    except Exception as exc:
+        report_error(exc, module="dashboard", operation="render_security_reliability_page", severity="error")
+        st.error("A Security & Reliability Center nem tudott betöltődni.")
+        st.caption(user_facing_error(exc))
     st.stop()
 
 if st.session_state.get("jarvis_page") == "system_control":
