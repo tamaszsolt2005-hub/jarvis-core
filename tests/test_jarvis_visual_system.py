@@ -104,8 +104,8 @@ def test_shared_page_helpers_support_streamlit_doubles():
     assert "Company Intelligence / Research" in ui.markdowns[1]
     assert ui.titles == ["Kutatás"]
     assert ui.captions == ["Forrásolt céges áttekintés"]
-    assert "Nincs adat" in ui.markdowns[2]
-    assert "stBottom" in ui.markdowns[3]
+    assert "Nincs adat" in ui.markdowns[3]
+    assert "stBottom" in ui.markdowns[4]
 
 
 def test_shared_page_header_falls_back_when_streamlit_double_has_no_title_or_caption():
