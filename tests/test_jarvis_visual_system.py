@@ -167,10 +167,14 @@ def test_summary_metric_cards_are_responsive_and_escape_untrusted_values():
 
 def test_five_metric_workspaces_use_the_shared_responsive_summary_grid():
     for path in (
+        "dashboard.py",
+        "jarvis_home_dashboard.py",
         "company_research_ops_dashboard.py",
         "system_control_dashboard.py",
         "lead_review_dashboard.py",
         "lead_customer_dashboard.py",
+        "lead_email_dashboard.py",
+        "data_quality_guardian.py",
     ):
         source = (ROOT / path).read_text(encoding="utf-8")
         assert "render_summary_metrics(" in source, path
