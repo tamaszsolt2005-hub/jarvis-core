@@ -11,6 +11,12 @@ from typing import Any
 
 
 CLAIM_TYPES = frozenset({"fact", "inference", "assumption"})
+_MULTI_LABEL_SUFFIXES = {
+    "co.uk", "org.uk", "gov.uk", "ac.uk", "com.au", "net.au", "org.au",
+    "co.nz", "com.br", "com.mx", "co.jp", "co.kr", "com.sg", "com.hk",
+    "com.tr", "com.cn", "com.tw", "co.in", "com.my", "com.ph", "com.pl",
+    "com.hu", "co.hu", "com.ua",
+}
 
 
 def _domain(url: str) -> str:
@@ -18,6 +24,16 @@ def _domain(url: str) -> str:
         return (urlparse(url).hostname or "").casefold().removeprefix("www.")
     except ValueError:
         return ""
+
+
+def _registrable_domain(domain: str) -> str:
+    labels = domain.casefold().strip(".").split(".")
+    if len(labels) <= 2:
+        return domain.casefold().strip(".")
+    suffix = ".".join(labels[-2:])
+    if suffix in _MULTI_LABEL_SUFFIXES and len(labels) >= 3:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
 
 
 def _publisher_type(domain: str, company_domain: str = "") -> str:
@@ -71,6 +87,11 @@ def verify_claim(
         seen_urls.add(normalized_url)
         domain = _domain(url)
         published_at = str(raw.get("published_at") or "").strip()
+        if published_at:
+            try:
+                datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+            except ValueError:
+                published_at = ""
         publication_date_status = "provided" if published_at else "unknown"
         sources.append({
             "source_url": url,
@@ -82,7 +103,7 @@ def verify_claim(
             "publication_date_status": publication_date_status,
         })
 
-    domains = {source["domain"] for source in sources if source["domain"]}
+    domains = {_registrable_domain(source["domain"]) for source in sources if source["domain"]}
     reported_contradiction = any(
         str(raw.get("evidence_type") or "").casefold() == "contradicting"
         for raw in source_records if isinstance(raw, dict)
