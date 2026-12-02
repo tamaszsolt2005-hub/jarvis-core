@@ -110,8 +110,9 @@ def test_render_worker_ops_page_is_read_only_for_reader(monkeypatch):
     monkeypatch.setattr(page, "st", ui)
     db = RenderDB(_ops_state(paused=True))
     page.render_company_research_ops_page(db, auth_enabled=True, role="reader")
-    summary_html = "\\n".join(
-        str(args[0]) for name, args in ui.messages if name == "markdown"
+    summary_html = next(
+        str(args[0]) for name, args in ui.messages
+        if name == "markdown" and "jarvis-summary-grid" in str(args[0])
     )
     assert summary_html.count('class="jarvis-summary-metric"') == 5
     assert any("Olvasási mód" in args[0] for name, args in ui.messages if name == "info")
