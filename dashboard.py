@@ -93,6 +93,7 @@ from jarvis_visual_system import (
     inject_jarvis_visual_system,
     render_nav_label,
     render_page_header,
+    render_summary_metrics,
 )
 
 
@@ -219,11 +220,16 @@ def render_tasks_page(db: Any) -> None:
     overdue_tasks = [item for item in open_tasks if item["_overdue"]]
     urgent_tasks = [item for item in open_tasks if str(item.get("priority") or "").casefold() == "urgent"]
 
-    metric_cols = st.columns(4)
-    metric_cols[0].metric("Összes feladat", len(normalized))
-    metric_cols[1].metric("Nyitott", len(open_tasks))
-    metric_cols[2].metric("Lejárt", len(overdue_tasks))
-    metric_cols[3].metric("Sürgős", len(urgent_tasks))
+    render_summary_metrics(
+        [
+            ("Összes feladat", len(normalized)),
+            ("Nyitott", len(open_tasks)),
+            ("Lejárt", len(overdue_tasks)),
+            ("Sürgős", len(urgent_tasks)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     if overdue_tasks:
         st.warning(f"LEJÁRT FELADATOK: {len(overdue_tasks)} nyitott feladat határideje lejárt.")
 
@@ -490,11 +496,16 @@ def render_opportunity_center_page(db: Any) -> None:
         if opportunity_id:
             review_events_by_idea.setdefault(opportunity_id, []).append(event)
 
-    cols = st.columns(4)
-    cols[0].metric("Forrásolt bizonyítékok", len(intelligence_records) if not intelligence_status.get("error") else "—")
-    cols[1].metric("Cégproblémák", len(pains) if not pains_status.get("error") else "—")
-    cols[2].metric("Piaci mintázatok", len(patterns) if not patterns_status.get("error") else "—")
-    cols[3].metric("SaaS-lehetőségek", len(ideas) if not ideas_status.get("error") else "—")
+    render_summary_metrics(
+        [
+            ("Forrásolt bizonyítékok", len(intelligence_records) if not intelligence_status.get("error") else "—"),
+            ("Cégproblémák", len(pains) if not pains_status.get("error") else "—"),
+            ("Piaci mintázatok", len(patterns) if not patterns_status.get("error") else "—"),
+            ("SaaS-lehetőségek", len(ideas) if not ideas_status.get("error") else "—"),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     unavailable = [
         label for label, status in (
@@ -548,11 +559,16 @@ def render_opportunity_center_page(db: Any) -> None:
             interview_rows = validation_tables["opportunity_customer_interviews"][0]
             commercial_rows = validation_tables["opportunity_commercial_signals"][0]
             pilot_rows = validation_tables["opportunity_pilot_proposals"][0]
-            metrics = st.columns(4)
-            metrics[0].metric("Validációs ciklus", len(cycle_rows))
-            metrics[1].metric("Interjú", len(interview_rows))
-            metrics[2].metric("Kereskedelmi jel", len(commercial_rows))
-            metrics[3].metric("Pilot-ajánlat", len(pilot_rows))
+            render_summary_metrics(
+                [
+                    ("Validációs ciklus", len(cycle_rows)),
+                    ("Interjú", len(interview_rows)),
+                    ("Kereskedelmi jel", len(commercial_rows)),
+                    ("Pilot-ajánlat", len(pilot_rows)),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
             for label, rows, empty in (
                 ("Validációs ciklusok", cycle_rows, "Még nincs validációs ciklus."),
                 ("Problémainterjúk · anonimizált összefoglaló", interview_rows, "Még nincs rögzített problémainterjú."),
@@ -637,10 +653,15 @@ def render_opportunity_center_page(db: Any) -> None:
         elif not graph_snapshot["nodes"]:
             st.info("Még nincs indexelt gráf-entitás. A migráció után az új és meglévő üzleti rekordok automatikusan megjelennek.")
         else:
-            metric_cols = st.columns(3)
-            metric_cols[0].metric("Entitások", graph_snapshot["node_count"])
-            metric_cols[1].metric("Kapcsolatok", graph_snapshot["edge_count"])
-            metric_cols[2].metric("Megjelenítési korlát", "80 entitás")
+            render_summary_metrics(
+                [
+                    ("Entitások", graph_snapshot["node_count"]),
+                    ("Kapcsolatok", graph_snapshot["edge_count"]),
+                    ("Megjelenítési korlát", "80 entitás"),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
             st.graphviz_chart(to_graphviz_dot(graph_snapshot), use_container_width=True)
             if graph_snapshot["truncated"]:
                 st.caption("A nézet legfeljebb 80 entitást és 180 kapcsolatot jelenít meg; a gráf teljes adatait nem törli vagy korlátozza.")
@@ -1477,11 +1498,16 @@ def render_company_research_page(db: Any) -> None:
         f'<div class="jarvis-page-subtitle">{html_escape(domain[:240])} · kiválasztott kutatási verzió: {html_escape(snapshot_date(snapshot))}</div>',
         unsafe_allow_html=True,
     )
-    metrics = st.columns(4, gap="medium")
-    metrics[0].metric("Mentett verzió", f"{selected_version + 1}/{len(history)}")
-    metrics[1].metric("Forrásolt tény", len(facts))
-    metrics[2].metric("Üzleti igényhipotézis", len(pains))
-    metrics[3].metric("Egyedi forrás", len(source_urls))
+    render_summary_metrics(
+        [
+            ("Mentett verzió", f"{selected_version + 1}/{len(history)}"),
+            ("Forrásolt tény", len(facts)),
+            ("Üzleti igényhipotézis", len(pains)),
+            ("Egyedi forrás", len(source_urls)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     overview_tab, facts_tab, pains_tab, leader_tab, provenance_tab = st.tabs(
         ["Vezetői áttekintés", "Cégadatok és tények", "Üzleti igények", "Döntéshozó", "Bizonyítékok és verzió"]
@@ -1490,20 +1516,16 @@ def render_company_research_page(db: Any) -> None:
         st.markdown("#### A vállalat kutatási képe")
         assessment = dossier.get("lead_fit_assessment")
         if isinstance(assessment, dict):
-            assessment_cols = st.columns(3)
             fit = assessment.get("fit_score")
             confidence = assessment.get("confidence")
-            assessment_cols[0].metric(
-                "Üzleti illeszkedés",
-                f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—",
-            )
-            assessment_cols[1].metric(
-                "Modell által jelzett bizonyosság",
-                f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—",
-            )
-            assessment_cols[2].metric(
-                "Értékelés állapota",
-                str(assessment.get("status") or "nincs adat").replace("_", " "),
+            render_summary_metrics(
+                [
+                    ("Üzleti illeszkedés", f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—"),
+                    ("Modell által jelzett bizonyosság", f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—"),
+                    ("Értékelés állapota", str(assessment.get("status") or "nincs adat").replace("_", " ")),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
             )
             if assessment.get("rationale"):
                 st.write(assessment["rationale"])
