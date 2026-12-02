@@ -28,6 +28,9 @@ def test_upsert_company_lead_uses_shared_canonical_identity():
     )
 
     assert result["lead_id"] == "4ec6f99b-1ef2-4c0b-9d65-f17a8e3d29c1"
+    assert result["company_id"] == result["lead_id"]
+    assert result["canonical_name"] == "acme gmbh"
+    assert result["canonical_domain"] == "acme.example"
     assert db.name == "upsert_company_lead"
     assert db.payload["p_company_name"] == "acme gmbh"
     assert db.payload["p_website"] == "acme.example"
