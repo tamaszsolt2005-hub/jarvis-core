@@ -17,7 +17,7 @@ from company_research_ops_dashboard import (
     load_worker_control_state,
     set_worker_paused,
 )
-from jarvis_visual_system import render_page_header
+from jarvis_visual_system import render_page_header, render_workspace_eyebrow  # legacy test seam
 
 
 def _render_automation_card(
