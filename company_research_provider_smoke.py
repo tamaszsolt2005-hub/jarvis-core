@@ -11,7 +11,11 @@ import json
 from typing import Any
 
 from company_research_admission import estimate_research_cost_ceiling_microusd
-from company_research_config import CompanyResearchRuntimeConfig, TokenBoundedGeminiProvider
+from company_research_config import (
+    CompanyResearchRuntimeConfig,
+    ProviderCallDiagnosticError,
+    TokenBoundedGeminiProvider,
+)
 from company_research_execution import (
     CompanyResearchProvider,
     execute_company_research,
@@ -123,10 +127,21 @@ def main() -> int:
             market=args.market,
             acknowledge_variable_search_cost=args.acknowledge_variable_search_cost,
         )
+    except ProviderCallDiagnosticError as exc:
+        # Safe diagnostics only: never print provider responses, prompts, secrets,
+        # exception messages, request IDs, or SDK payloads.
+        print(json.dumps({
+            "status": "provider_smoke_failed",
+            "phase": exc.phase,
+            "provider_error_type": exc.original_error_type,
+            "http_status": exc.status_code,
+        }, ensure_ascii=False, sort_keys=True))
+        return 1
     except Exception as exc:
         # Never print provider responses, prompts, secrets, or exception messages.
         print(json.dumps({
             "status": "provider_smoke_failed",
+            "phase": "preflight_or_research_pipeline",
             "error_type": type(exc).__name__,
         }, ensure_ascii=False, sort_keys=True))
         return 1
