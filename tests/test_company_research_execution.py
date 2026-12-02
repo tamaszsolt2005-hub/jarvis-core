@@ -222,7 +222,10 @@ def test_gemini_adapter_uses_free_url_context_and_returns_retrieved_urls():
     provider = GeminiGoogleSearchCompanyResearchProvider(
         client=SimpleNamespace(models=models), model="gemini-test"
     )
-    result = provider.research_company(prompt="research", heartbeat=None)
+    prompt = build_company_research_prompt(
+        company_name="Example Ltd", company_domain="example.com", market="Hungary"
+    )
+    result = provider.research_company(prompt=prompt, heartbeat=None)
     assert result["research"] == research_json
     assert result["grounded_sources"] == [{"source_url": "https://example.com/about", "title": "", "snippet": ""}]
     assert result["grounded_search_queries"] == []
@@ -232,7 +235,9 @@ def test_gemini_adapter_uses_free_url_context_and_returns_retrieved_urls():
         "search_queries": 0,
     }
     assert models.calls[0]["model"] == "gemini-test"
+    assert len(models.calls[0]["config"].tools) == 1
     assert "url_context" in repr(models.calls[0]["config"].tools[0]).casefold()
+    assert "https://example.com/about" in models.calls[0]["contents"]
     assert models.calls[0]["config"].max_output_tokens == 2048
 
 
@@ -575,3 +580,48 @@ def test_execution_returns_only_grounded_pain_hypotheses():
     assert len(pains) == 1
     assert pains[0]["category"] == "finance"
     assert pains[0]["evidence"][0]["source_url"] == "https://www.example.com/about"
+
+
+
+def test_free_url_context_candidates_are_limited_to_public_company_pages():
+    from company_research_execution import _candidate_url_context_urls
+
+    prompt = build_company_research_prompt(
+        company_name="Example Ltd", company_domain="www.example.com", market="Hungary"
+    )
+    urls = _candidate_url_context_urls(prompt)
+    assert urls[0] == "https://example.com/"
+    assert "https://example.com/about" in urls
+    assert len(urls) <= 12
+    assert all(url.startswith("https://example.com/") for url in urls)
+
+
+def test_free_url_context_ignores_failed_retrieval_metadata():
+    from types import SimpleNamespace
+
+    response = SimpleNamespace(
+        text='{"company_facts":[]}',
+        candidates=[SimpleNamespace(url_context_metadata=SimpleNamespace(url_metadata=[
+            SimpleNamespace(
+                retrieved_url="https://example.com/about",
+                url_retrieval_status="URL_RETRIEVAL_STATUS_ERROR",
+            )
+        ]))],
+        usage_metadata=None,
+    )
+
+    class FakeModels:
+        def generate_content(self, **kwargs):
+            return response
+
+    provider = GeminiGoogleSearchCompanyResearchProvider(
+        client=SimpleNamespace(models=FakeModels()), model="gemini-test"
+    )
+    result = provider.research_company(
+        prompt=build_company_research_prompt(
+            company_name="Example Ltd", company_domain="example.com", market="Hungary"
+        ),
+        heartbeat=None,
+    )
+    assert result["grounded_sources"] == []
+    assert result["provider_usage"]["search_queries"] == 0
