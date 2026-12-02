@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 _FEEDBACK_LABELS = {
@@ -257,12 +257,7 @@ def render_email_center(
     model_name_fn: Any,
 ) -> None:
     """Render the email drafting and approval workspace; delivery is never invoked."""
-    render_workspace_eyebrow("CUSTOMER OPERATIONS / COMMUNICATION", st)
-    st.title("E-mail központ")
-    st.caption(
-        "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; "
-        "a jóváhagyás nem indít küldést."
-    )
+    render_page_header("E-mail központ", "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; a jóváhagyás nem indít küldést.", "ÜGYFÉLMŰKÖDÉS / KOMMUNIKÁCIÓ", streamlit_api=st)
     can_edit = auth_enabled and str(role or "") in {"admin", "operator"}
     if not can_edit:
         st.info("Olvasási mód. Szerkesztéshez és döntéshez egyéni Supabase Auth admin/operator jogosultság kell.")
@@ -366,11 +361,16 @@ def render_email_center(
     for history in revisions_by_draft.values():
         history.sort(key=lambda row: str(row.get("created_at") or ""), reverse=True)
 
-    metrics = st.columns(4)
-    metrics[0].metric("Jóváhagyott lead", len(approved_ids))
-    metrics[1].metric("Elfogadott SaaS-ra váró piszkozat", len(missing))
-    metrics[2].metric("Ellenőrzésre vár", len(waiting))
-    metrics[3].metric("Jóváhagyott e-mail", len(approved_drafts))
+    render_summary_metrics(
+        [
+            ("Jóváhagyott lead", len(approved_ids)),
+            ("Elfogadott SaaS-ra váró piszkozat", len(missing)),
+            ("Ellenőrzésre vár", len(waiting)),
+            ("Jóváhagyott e-mail", len(approved_drafts)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     prefs = prefs_rows[0] if prefs_rows else {
         "formality": "neutral", "concision": "standard",
