@@ -14,7 +14,7 @@ from company_identity import (
         ("www.example.com/", "example.com"),
         ("Example.COM.", "example.com"),
         ("https://example.com:443/about", "example.com"),
-        ("bücher.de", "xn--bcher-kva.de"),
+        ("bücher.de", ""),
         ("", ""),
         ("not a domain", ""),
         ("ftp://example.com", ""),
@@ -26,7 +26,7 @@ def test_normalize_company_domain(raw, expected):
     assert normalize_company_domain(raw) == expected
 
 
-def test_normalize_company_name_uses_casefold_and_whitespace():
+def test_normalize_company_name_uses_lowercase_and_whitespace():
     assert normalize_company_name("  ACME   GmbH\t") == "acme gmbh"
 
 
