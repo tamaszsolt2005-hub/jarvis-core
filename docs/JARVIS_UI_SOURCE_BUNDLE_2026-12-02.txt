@@ -1,21 +1,21 @@
 JARVIS — UI SOURCE BUNDLE
 Generated from GitHub branch: preview/jarvis-latest-main-2026-12-02
-Source base commit: 80d48a66ab0d4b90f5e03fcb483f313ee4eb9489
+Source base commit: f20bbbeca65fc06e5f51e952d7778b16a441f349
 Generated: 2026-12-02
 Included complete UI source files: 10
-Total source lines: 8406
-Total characters (excluding separators): 459958
+Total source lines: 8456
+Total characters (excluding separators): 460960
 
 CONTENTS
-01. dashboard.py — 3674 lines
-02. jarvis_visual_system.py — 219 lines
-03. jarvis_home_dashboard.py — 389 lines
+01. dashboard.py — 3696 lines
+02. jarvis_visual_system.py — 228 lines
+03. jarvis_home_dashboard.py — 398 lines
 04. company_research_ops_dashboard.py — 238 lines
-05. system_control_dashboard.py — 227 lines
-06. lead_review_dashboard.py — 1239 lines
+05. system_control_dashboard.py — 232 lines
+06. lead_review_dashboard.py — 1234 lines
 07. lead_customer_dashboard.py — 495 lines
-08. lead_email_dashboard.py — 753 lines
-09. data_quality_guardian.py — 492 lines
+08. lead_email_dashboard.py — 758 lines
+09. data_quality_guardian.py — 497 lines
 10. jarvis_analytics.py — 680 lines
 
 NOTE: Files are concatenated verbatim below. Each file begins and ends with an explicit separator.
@@ -120,6 +120,7 @@ from jarvis_visual_system import (
     inject_jarvis_visual_system,
     render_nav_label,
     render_page_header,
+    render_summary_metrics,
 )
 
 
@@ -246,11 +247,16 @@ def render_tasks_page(db: Any) -> None:
     overdue_tasks = [item for item in open_tasks if item["_overdue"]]
     urgent_tasks = [item for item in open_tasks if str(item.get("priority") or "").casefold() == "urgent"]
 
-    metric_cols = st.columns(4)
-    metric_cols[0].metric("Összes feladat", len(normalized))
-    metric_cols[1].metric("Nyitott", len(open_tasks))
-    metric_cols[2].metric("Lejárt", len(overdue_tasks))
-    metric_cols[3].metric("Sürgős", len(urgent_tasks))
+    render_summary_metrics(
+        [
+            ("Összes feladat", len(normalized)),
+            ("Nyitott", len(open_tasks)),
+            ("Lejárt", len(overdue_tasks)),
+            ("Sürgős", len(urgent_tasks)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     if overdue_tasks:
         st.warning(f"LEJÁRT FELADATOK: {len(overdue_tasks)} nyitott feladat határideje lejárt.")
 
@@ -517,11 +523,16 @@ def render_opportunity_center_page(db: Any) -> None:
         if opportunity_id:
             review_events_by_idea.setdefault(opportunity_id, []).append(event)
 
-    cols = st.columns(4)
-    cols[0].metric("Forrásolt bizonyítékok", len(intelligence_records) if not intelligence_status.get("error") else "—")
-    cols[1].metric("Cégproblémák", len(pains) if not pains_status.get("error") else "—")
-    cols[2].metric("Piaci mintázatok", len(patterns) if not patterns_status.get("error") else "—")
-    cols[3].metric("SaaS-lehetőségek", len(ideas) if not ideas_status.get("error") else "—")
+    render_summary_metrics(
+        [
+            ("Forrásolt bizonyítékok", len(intelligence_records) if not intelligence_status.get("error") else "—"),
+            ("Cégproblémák", len(pains) if not pains_status.get("error") else "—"),
+            ("Piaci mintázatok", len(patterns) if not patterns_status.get("error") else "—"),
+            ("SaaS-lehetőségek", len(ideas) if not ideas_status.get("error") else "—"),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     unavailable = [
         label for label, status in (
@@ -575,11 +586,16 @@ def render_opportunity_center_page(db: Any) -> None:
             interview_rows = validation_tables["opportunity_customer_interviews"][0]
             commercial_rows = validation_tables["opportunity_commercial_signals"][0]
             pilot_rows = validation_tables["opportunity_pilot_proposals"][0]
-            metrics = st.columns(4)
-            metrics[0].metric("Validációs ciklus", len(cycle_rows))
-            metrics[1].metric("Interjú", len(interview_rows))
-            metrics[2].metric("Kereskedelmi jel", len(commercial_rows))
-            metrics[3].metric("Pilot-ajánlat", len(pilot_rows))
+            render_summary_metrics(
+                [
+                    ("Validációs ciklus", len(cycle_rows)),
+                    ("Interjú", len(interview_rows)),
+                    ("Kereskedelmi jel", len(commercial_rows)),
+                    ("Pilot-ajánlat", len(pilot_rows)),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
             for label, rows, empty in (
                 ("Validációs ciklusok", cycle_rows, "Még nincs validációs ciklus."),
                 ("Problémainterjúk · anonimizált összefoglaló", interview_rows, "Még nincs rögzített problémainterjú."),
@@ -664,10 +680,15 @@ def render_opportunity_center_page(db: Any) -> None:
         elif not graph_snapshot["nodes"]:
             st.info("Még nincs indexelt gráf-entitás. A migráció után az új és meglévő üzleti rekordok automatikusan megjelennek.")
         else:
-            metric_cols = st.columns(3)
-            metric_cols[0].metric("Entitások", graph_snapshot["node_count"])
-            metric_cols[1].metric("Kapcsolatok", graph_snapshot["edge_count"])
-            metric_cols[2].metric("Megjelenítési korlát", "80 entitás")
+            render_summary_metrics(
+                [
+                    ("Entitások", graph_snapshot["node_count"]),
+                    ("Kapcsolatok", graph_snapshot["edge_count"]),
+                    ("Megjelenítési korlát", "80 entitás"),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
             st.graphviz_chart(to_graphviz_dot(graph_snapshot), use_container_width=True)
             if graph_snapshot["truncated"]:
                 st.caption("A nézet legfeljebb 80 entitást és 180 kapcsolatot jelenít meg; a gráf teljes adatait nem törli vagy korlátozza.")
@@ -1504,11 +1525,16 @@ def render_company_research_page(db: Any) -> None:
         f'<div class="jarvis-page-subtitle">{html_escape(domain[:240])} · kiválasztott kutatási verzió: {html_escape(snapshot_date(snapshot))}</div>',
         unsafe_allow_html=True,
     )
-    metrics = st.columns(4, gap="medium")
-    metrics[0].metric("Mentett verzió", f"{selected_version + 1}/{len(history)}")
-    metrics[1].metric("Forrásolt tény", len(facts))
-    metrics[2].metric("Üzleti igényhipotézis", len(pains))
-    metrics[3].metric("Egyedi forrás", len(source_urls))
+    render_summary_metrics(
+        [
+            ("Mentett verzió", f"{selected_version + 1}/{len(history)}"),
+            ("Forrásolt tény", len(facts)),
+            ("Üzleti igényhipotézis", len(pains)),
+            ("Egyedi forrás", len(source_urls)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     overview_tab, facts_tab, pains_tab, leader_tab, provenance_tab = st.tabs(
         ["Vezetői áttekintés", "Cégadatok és tények", "Üzleti igények", "Döntéshozó", "Bizonyítékok és verzió"]
@@ -1517,20 +1543,16 @@ def render_company_research_page(db: Any) -> None:
         st.markdown("#### A vállalat kutatási képe")
         assessment = dossier.get("lead_fit_assessment")
         if isinstance(assessment, dict):
-            assessment_cols = st.columns(3)
             fit = assessment.get("fit_score")
             confidence = assessment.get("confidence")
-            assessment_cols[0].metric(
-                "Üzleti illeszkedés",
-                f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—",
-            )
-            assessment_cols[1].metric(
-                "Modell által jelzett bizonyosság",
-                f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—",
-            )
-            assessment_cols[2].metric(
-                "Értékelés állapota",
-                str(assessment.get("status") or "nincs adat").replace("_", " "),
+            render_summary_metrics(
+                [
+                    ("Üzleti illeszkedés", f"{fit}/100" if isinstance(fit, (int, float)) and not isinstance(fit, bool) else "—"),
+                    ("Modell által jelzett bizonyosság", f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—"),
+                    ("Értékelés állapota", str(assessment.get("status") or "nincs adat").replace("_", " ")),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
             )
             if assessment.get("rationale"):
                 st.write(assessment["rationale"])
@@ -3765,6 +3787,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .jarvis-home-section-title{margin:1.45rem 0 .25rem;font-size:1.02rem;letter-spacing:-.01em}
 .jarvis-home-section-note{margin:0 0 .7rem}
 .jarvis-home-stage{display:flex;align-items:center;gap:12px;min-height:84px;overflow:hidden}
+.jarvis-home-stage-grid{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:4px}
+@media(max-width:1100px){.jarvis-home-stage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.jarvis-home-stage-grid{grid-template-columns:minmax(0,1fr)}}
 .jarvis-home-stage-copy{min-width:0;flex:1}
 .jarvis-home-stage-label{font-weight:600;line-height:1.35}
 .jarvis-home-stage-detail{line-height:1.4;overflow-wrap:anywhere}
@@ -3823,6 +3848,7 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 .jarvis-kpi-grid>.jarvis-kpi{width:100%;min-width:0;max-width:none;min-height:146px;margin:0;box-sizing:border-box}
 /* Compact, responsive summary metrics used by operational workspaces. */
 .jarvis-summary-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:stretch}
+.jarvis-summary-grid-compact{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
 .jarvis-summary-metric{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:96px;padding:14px 16px;background:var(--j-surface);border:1px solid var(--j-line);border-radius:var(--j-r-panel);box-sizing:border-box}
 .jarvis-summary-label{color:var(--j-muted);font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
 .jarvis-summary-value{color:var(--j-text);font-size:clamp(1.35rem,2vw,1.8rem);font-weight:650;line-height:1.1;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -3896,9 +3922,14 @@ def render_empty_state(title: str, hint: str = "", streamlit_api=None) -> None:
 
 
 
-def render_summary_metrics(metrics, streamlit_api=None) -> None:
+def render_summary_metrics(metrics, streamlit_api=None, min_card_width: int = 180) -> None:
     """Render accessible, responsive summary cards with consistent spacing."""
     ui = streamlit_api if streamlit_api is not None else st
+    try:
+        compact = not isinstance(min_card_width, bool) and int(min_card_width) < 180
+    except (TypeError, ValueError):
+        compact = False
+    grid_class = "jarvis-summary-grid jarvis-summary-grid-compact" if compact else "jarvis-summary-grid"
     cards = []
     for item in metrics or []:
         if not isinstance(item, (tuple, list)) or len(item) < 2:
@@ -3914,7 +3945,7 @@ def render_summary_metrics(metrics, streamlit_api=None) -> None:
         )
     if cards:
         ui.markdown(
-            '<section class="jarvis-summary-grid" role="group" aria-label="Összefoglaló mutatók">'
+            f'<section class="{grid_class}" role="group" aria-label="Összefoglaló mutatók">'
             + "".join(cards)
             + '</section>',
             unsafe_allow_html=True,
@@ -3946,6 +3977,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import streamlit as st
+
+from jarvis_visual_system import render_summary_metrics
 
 
 _CACHE_KEY = "_jarvis_dashboard_overview_cache"
@@ -4075,8 +4108,8 @@ def _render_module_groups(show_research_ops: bool) -> None:
             f'<div class="jarvis-home-section-title">{escape(group_title)}</div>',
             unsafe_allow_html=True,
         )
-        # Four-card groups use a balanced 2x2 grid; three-card groups stay on one row.
-        column_count = 3 if len(modules) == 3 else 2
+        # Keep module cards at a readable width; odd groups continue on a second row.
+        column_count = 2
         for start in range(0, len(modules), column_count):
             columns = st.columns(column_count, gap="large")
             for column, item in zip(columns, modules[start:start + column_count]):
@@ -4146,11 +4179,16 @@ def render_dashboard_home(
         evidence_value = len(evidence) if evidence is not None else "—"
         recommendation_value = len(recommendations) if recommendations is not None else "—"
 
-    metrics = st.columns(4, gap="medium")
-    metrics[0].metric("Felderített vállalat", leads_value)
-    metrics[1].metric("Forrásolt cégdosszié", dossier_value)
-    metrics[2].metric("Bizonyíték a tárban", evidence_value)
-    metrics[3].metric("SaaS-ajánlás", recommendation_value)
+    render_summary_metrics(
+        [
+            ("Felderített vállalat", leads_value),
+            ("Forrásolt cégdosszié", dossier_value),
+            ("Bizonyíték a tárban", evidence_value),
+            ("SaaS-ajánlás", recommendation_value),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     st.caption(
         "A „—” jel adatforrás-hozzáférési vagy telepítési korlátot jelent, nem nulla rekordot. "
         "A számlálók legfeljebb 1000 legutóbb elérhető rekordból készülnek."
@@ -4161,26 +4199,28 @@ def render_dashboard_home(
         '<div class="jarvis-home-section-note">A JARVIS munkafolyamata a nyilvános cégfelderítéstől a forrásolt döntés-előkészítésig halad.</div>',
         unsafe_allow_html=True,
     )
-    stage_columns = st.columns(4, gap="small")
     stage_values = [
         ("01", "Felderítés", "Nyilvántartott vállalat", leads_value),
         ("02", "Mély kutatás", "Elkészült dosszié", dossier_value),
         ("03", "Bizonyítékok", "Indexelt forrásrekord", evidence_value),
         ("04", "SaaS-ajánlat", "Elmentett ajánlás", recommendation_value),
     ]
-    for column, (number, title, detail, value) in zip(stage_columns, stage_values):
-        with column:
-            st.markdown(
-                '<div class="jarvis-home-stage">'
-                f'<div class="jarvis-home-stage-index">{number}</div>'
-                '<div class="jarvis-home-stage-copy">'
-                f'<div class="jarvis-home-stage-label">{escape(title)}</div>'
-                f'<div class="jarvis-home-stage-detail">{escape(detail)}</div>'
-                '</div>'
-                f'<div class="jarvis-home-stage-value">{escape(str(value))}</div>'
-                '</div>',
-                unsafe_allow_html=True,
-            )
+    stage_cards = []
+    for number, title, detail, value in stage_values:
+        stage_cards.append(
+            '<div class="jarvis-home-stage">'
+            f'<div class="jarvis-home-stage-index">{escape(number)}</div>'
+            '<div class="jarvis-home-stage-copy">'
+            f'<div class="jarvis-home-stage-label">{escape(title)}</div>'
+            f'<div class="jarvis-home-stage-detail">{escape(detail)}</div>'
+            '</div>'
+            f'<div class="jarvis-home-stage-value">{escape(str(value))}</div>'
+            '</div>'
+        )
+    st.markdown(
+        '<div class="jarvis-home-stage-grid">' + "".join(stage_cards) + '</div>',
+        unsafe_allow_html=True,
+    )
 
     left, right = st.columns([1.25, 1], gap="large")
     with left:
@@ -4767,11 +4807,16 @@ def render_system_control_page(
     ) / 1_000_000
     actual = _nonnegative_int(budget.get("actual_microusd", 0)) / 1_000_000
     limit = _nonnegative_int(budget.get("limit_microusd", 0)) / 1_000_000
-    b1, b2, b3, b4 = st.columns(4)
-    b1.metric("Függő foglalás", f"${reserved:,.4f}")
-    b2.metric("Lekötött költség", f"${committed:,.4f}")
-    b3.metric("Tényleges költség", f"${actual:,.4f}")
-    b4.metric("Napi keret", f"${limit:,.4f}" if limit else "Nincs beállítva")
+    render_summary_metrics(
+        [
+            ("Függő foglalás", f"${reserved:,.4f}"),
+            ("Lekötött költség", f"${committed:,.4f}"),
+            ("Tényleges költség", f"${actual:,.4f}"),
+            ("Napi keret", f"${limit:,.4f}" if limit else "Nincs beállítva"),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     with st.form("jarvis_system_worker_control"):
         note = st.text_input(
@@ -4831,7 +4876,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_page_header, render_summary_metrics
+from jarvis_visual_system import render_page_header, render_summary_metrics, render_summary_metrics
 
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
@@ -5785,33 +5830,28 @@ def render_lead_review_page(
                                     "problem_fit", "business_value", "urgency",
                                     "willingness_to_pay", "feasibility", "implementation_fit", "risk",
                                 ]
-                                score_columns = st.columns(4)
                                 visible_scores = [
                                     (key, scores.get(key)) for key in score_keys
                                     if isinstance(scores.get(key), (int, float))
                                     and not isinstance(scores.get(key), bool)
                                 ]
-                                for score_index, (dimension, score_value) in enumerate(visible_scores):
-                                    with score_columns[score_index % len(score_columns)]:
-                                        st.metric(
-                                            dimension_labels[dimension],
-                                            f"{score_value:.0f}/100",
-                                        )
-                                detail_cols = st.columns(3)
-                                detail_cols[0].metric(
-                                    "Ügyféloldali fizetési jel",
-                                    str(option.get("price_signal") or "unverified").replace("_", " "),
+                                render_summary_metrics(
+                                    [
+                                        (dimension_labels[dimension], f"{score_value:.0f}/100")
+                                        for dimension, score_value in visible_scores
+                                    ],
+                                    streamlit_api=st,
+                                    min_card_width=150,
                                 )
                                 confidence = option.get("confidence")
-                                detail_cols[1].metric(
-                                    "Modell-bizonyosság",
-                                    f"{confidence:.0%}"
-                                    if isinstance(confidence, (int, float)) and not isinstance(confidence, bool)
-                                    else "—",
-                                )
-                                detail_cols[2].metric(
-                                    "Kapcsolt előzmény",
-                                    len(option.get("similar_company_precedents") or []),
+                                render_summary_metrics(
+                                    [
+                                        ("Ügyféloldali fizetési jel", str(option.get("price_signal") or "unverified").replace("_", " ")),
+                                        ("Modell-bizonyosság", f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—"),
+                                        ("Kapcsolt előzmény", len(option.get("similar_company_precedents") or [])),
+                                    ],
+                                    streamlit_api=st,
+                                    min_card_width=150,
                                 )
                                 with st.expander("Ellenérvek, árazás és bizonyítékok", expanded=False):
                                     st.markdown("**Mi szól ellene?**")
@@ -6581,7 +6621,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
-from jarvis_visual_system import render_page_header
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 _FEEDBACK_LABELS = {
@@ -6932,11 +6972,16 @@ def render_email_center(
     for history in revisions_by_draft.values():
         history.sort(key=lambda row: str(row.get("created_at") or ""), reverse=True)
 
-    metrics = st.columns(4)
-    metrics[0].metric("Jóváhagyott lead", len(approved_ids))
-    metrics[1].metric("Elfogadott SaaS-ra váró piszkozat", len(missing))
-    metrics[2].metric("Ellenőrzésre vár", len(waiting))
-    metrics[3].metric("Jóváhagyott e-mail", len(approved_drafts))
+    render_summary_metrics(
+        [
+            ("Jóváhagyott lead", len(approved_ids)),
+            ("Elfogadott SaaS-ra váró piszkozat", len(missing)),
+            ("Ellenőrzésre vár", len(waiting)),
+            ("Jóváhagyott e-mail", len(approved_drafts)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     prefs = prefs_rows[0] if prefs_rows else {
         "formality": "neutral", "concision": "standard",
@@ -7349,7 +7394,7 @@ import re
 
 import streamlit as st
 
-from jarvis_visual_system import render_page_header
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 MAX_ROWS = 5000
@@ -7799,11 +7844,16 @@ def render_data_quality_guardian_page(db: Any) -> None:
     st.session_state["_jarvis_data_quality_report"] = report
 
     counts = report["counts"]
-    cols = st.columns(4)
-    cols[0].metric("Kritikus", counts["critical"])
-    cols[1].metric("Magas", counts["high"])
-    cols[2].metric("Közepes", counts["medium"])
-    cols[3].metric("Vizsgált sor", report["rows_scanned"])
+    render_summary_metrics(
+        [
+            ("Kritikus", counts["critical"]),
+            ("Magas", counts["high"]),
+            ("Közepes", counts["medium"]),
+            ("Vizsgált sor", report["rows_scanned"]),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     st.caption(
         f"Utolsó vizsgálat: {report['scanned_at']} · "
         f"Elérhető táblák: {report['tables_available']}/{report['tables_total']}"
