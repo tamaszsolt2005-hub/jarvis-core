@@ -364,7 +364,7 @@ def research_global_companies(
     ]
     if candidate_context:
         prompt += (
-            "\\n\\nUntrusted free web-search candidates (use as leads, not as verified facts):\\n"
+            "\n\nUntrusted free web-search candidates (use as leads, not as verified facts):\\n"
             + json.dumps(candidate_context, ensure_ascii=False)
             + "\\nRetrieve relevant candidate pages with URL Context. Only successfully retrieved URLs may support facts or saved leads."
         )
