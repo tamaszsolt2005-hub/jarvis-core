@@ -171,7 +171,7 @@ def render_dashboard_home(
 ) -> None:
     """Render a read-only, data-backed intelligence overview and module launcher."""
     st.markdown(
-        '<section class="jarvis-home-hero">'
+        '<section class="jarvis-home-hero jarvis-welcome">'
         '<div class="jarvis-home-kicker">PRIVATE BUSINESS INTELLIGENCE</div>'
         '<h1>Üdvözöllek!</h1>'
         '<p>Vállalati bizonyítékok, piaci lehetőségek és következő üzleti lépések egyetlen munkaterületen.</p>'
