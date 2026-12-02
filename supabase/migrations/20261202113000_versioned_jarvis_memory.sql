@@ -20,7 +20,8 @@ DECLARE
   old_category text;
   new_id uuid;
 BEGIN
-  IF coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') NOT IN ('admin', 'operator') THEN
+  IF auth.uid() IS NULL
+     OR coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') NOT IN ('admin', 'operator') THEN
     RAISE EXCEPTION 'Only an authenticated admin or operator may replace memory'
       USING ERRCODE = '42501';
   END IF;
