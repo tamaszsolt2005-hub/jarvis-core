@@ -190,6 +190,7 @@ def find_similar_company_precedents(
     prior_cases: list[dict[str, Any]],
     minimum_similarity: float = 0.12,
     limit: int = 12,
+    include_rejected: bool = False,
 ) -> list[dict[str, Any]]:
     """Retrieve relevant prior company decisions as anonymized JARVIS business memory."""
     company_text = " ".join([
@@ -202,7 +203,7 @@ def find_similar_company_precedents(
     for case in prior_cases or []:
         if not isinstance(case, dict):
             continue
-        if case.get("is_rejected") or case.get("privacy_excluded"):
+        if (case.get("is_rejected") and not include_rejected) or case.get("privacy_excluded"):
             continue
         prior_text = " ".join([
             _text(case.get("industry"), 200),
