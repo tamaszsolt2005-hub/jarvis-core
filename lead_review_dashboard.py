@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header
 
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
@@ -247,15 +247,7 @@ def render_lead_review_page(
     research_saas_fn: Any = None,
 ) -> None:
     """Render the ranked lead queue; outbound email is deliberately out of scope."""
-    # Page-local styling. The JARVIS sidebar and global application shell are untouched.
-    
-    render_workspace_eyebrow("COMPANY INTELLIGENCE / LEAD & SAAS", st)
-    st.title("Leadkezelő")
-    st.caption(
-        "A 0–100 pontos kutatási prioritás kizárólag a legfrissebb, forrásolt snapshot strukturált értékeléséből "
-        "készül; hiányzó vagy elégtelen bizonyíték esetén a lead pontozatlan marad. "
-        "A pontszám kutatási triázs, nem vásárlási szándék vagy kapcsolatfelvételi engedély."
-    )
+    render_page_header("Leadkezelő", "A 0–100 pontos kutatási prioritás kizárólag a legfrissebb, forrásolt snapshot strukturált értékeléséből készül; hiányzó vagy elégtelen bizonyíték esetén a lead pontozatlan marad. A pontszám kutatási triázs, nem vásárlási szándék vagy kapcsolatfelvételi engedély.", "CÉGINTELLIGENCIA / LEAD ÉS SAAS", streamlit_api=st))
     can_decide = auth_enabled and str(role or "") in {"admin", "operator"}
     if not auth_enabled:
         st.info("A leadek megtekinthetők, de döntést csak egyéni Supabase Auth + RBAC munkamenetben lehet rögzíteni.")
