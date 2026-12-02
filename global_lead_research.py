@@ -365,7 +365,9 @@ def research_global_companies(
         confidence, fit_score, fit_evidence = _research_quality(item)
         business_need = str(item.get("business_need") or "A nyilvános forrásokból nem állapítható meg.")[:500]
         next_step = str(item.get("recommended_next_step") or "További nyilvános cégkutatás; kapcsolatfelvétel nélkül.")[:400]
-        dossier = stamp_company_dossier(build_company_dossier(item, grounded_source_urls))
+        dossier = stamp_company_dossier(build_company_dossier(
+            item, grounded_source_urls, company_domain=site_domain
+        ))
         dossier_text = render_company_dossier(dossier)
         base_notes = (
             f"Leadkutatás; célpiac: {market_country}; tényleges ország: {country}; iparág: {industry}; "
