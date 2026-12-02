@@ -25,7 +25,7 @@ def _call_positions(source, fragments):
 
 def _top_level_prompt_branch():
     return next(
-        node for node in TREE.body
+        node for node in ast.walk(TREE)
         if isinstance(node, ast.If)
         and isinstance(node.test, ast.Name)
         and node.test.id == "prompt"
