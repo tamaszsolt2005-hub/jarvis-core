@@ -108,3 +108,31 @@ def test_url_only_contradiction_is_reported_but_not_confirmed():
     )
     assert report["status"] == "potential_conflict_content_unavailable"
     assert report["contradiction_status"] == "reported_content_unavailable"
+
+
+def test_subdomains_of_same_publisher_are_not_independent_sources():
+    report = verify_claim(
+        "The company expanded.",
+        claim_type="fact",
+        source_records=[
+            {"source_url": "https://www.example.co.uk/news", "snippet": "Expansion"},
+            {"source_url": "https://news.example.co.uk/story", "snippet": "New site"},
+            {"source_url": "https://industry.example.org/story", "snippet": "Expansion"},
+        ],
+        now=NOW,
+    )
+    assert report["independent_source_domains"] == 2
+
+
+def test_invalid_publication_date_is_not_treated_as_known():
+    report = verify_claim(
+        "The company expanded.",
+        claim_type="fact",
+        source_records=[{
+            "source_url": "https://example.com/news",
+            "snippet": "Expansion",
+            "published_at": "yesterday-ish",
+        }],
+        now=NOW,
+    )
+    assert report["publication_date_status"] == "unknown"
