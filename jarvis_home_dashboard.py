@@ -9,6 +9,8 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
+from jarvis_visual_system import render_summary_metrics
+
 
 _CACHE_KEY = "_jarvis_dashboard_overview_cache"
 _CACHE_TTL_SECONDS = 60
@@ -137,8 +139,8 @@ def _render_module_groups(show_research_ops: bool) -> None:
             f'<div class="jarvis-home-section-title">{escape(group_title)}</div>',
             unsafe_allow_html=True,
         )
-        # Four-card groups use a balanced 2x2 grid; three-card groups stay on one row.
-        column_count = 3 if len(modules) == 3 else 2
+        # Keep module cards at a readable width; odd groups continue on a second row.
+        column_count = 2
         for start in range(0, len(modules), column_count):
             columns = st.columns(column_count, gap="large")
             for column, item in zip(columns, modules[start:start + column_count]):
@@ -208,11 +210,16 @@ def render_dashboard_home(
         evidence_value = len(evidence) if evidence is not None else "—"
         recommendation_value = len(recommendations) if recommendations is not None else "—"
 
-    metrics = st.columns(4, gap="medium")
-    metrics[0].metric("Felderített vállalat", leads_value)
-    metrics[1].metric("Forrásolt cégdosszié", dossier_value)
-    metrics[2].metric("Bizonyíték a tárban", evidence_value)
-    metrics[3].metric("SaaS-ajánlás", recommendation_value)
+    render_summary_metrics(
+        [
+            ("Felderített vállalat", leads_value),
+            ("Forrásolt cégdosszié", dossier_value),
+            ("Bizonyíték a tárban", evidence_value),
+            ("SaaS-ajánlás", recommendation_value),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     st.caption(
         "A „—” jel adatforrás-hozzáférési vagy telepítési korlátot jelent, nem nulla rekordot. "
         "A számlálók legfeljebb 1000 legutóbb elérhető rekordból készülnek."
@@ -223,26 +230,28 @@ def render_dashboard_home(
         '<div class="jarvis-home-section-note">A JARVIS munkafolyamata a nyilvános cégfelderítéstől a forrásolt döntés-előkészítésig halad.</div>',
         unsafe_allow_html=True,
     )
-    stage_columns = st.columns(4, gap="small")
     stage_values = [
         ("01", "Felderítés", "Nyilvántartott vállalat", leads_value),
         ("02", "Mély kutatás", "Elkészült dosszié", dossier_value),
         ("03", "Bizonyítékok", "Indexelt forrásrekord", evidence_value),
         ("04", "SaaS-ajánlat", "Elmentett ajánlás", recommendation_value),
     ]
-    for column, (number, title, detail, value) in zip(stage_columns, stage_values):
-        with column:
-            st.markdown(
-                '<div class="jarvis-home-stage">'
-                f'<div class="jarvis-home-stage-index">{number}</div>'
-                '<div class="jarvis-home-stage-copy">'
-                f'<div class="jarvis-home-stage-label">{escape(title)}</div>'
-                f'<div class="jarvis-home-stage-detail">{escape(detail)}</div>'
-                '</div>'
-                f'<div class="jarvis-home-stage-value">{escape(str(value))}</div>'
-                '</div>',
-                unsafe_allow_html=True,
-            )
+    stage_cards = []
+    for number, title, detail, value in stage_values:
+        stage_cards.append(
+            '<div class="jarvis-home-stage">'
+            f'<div class="jarvis-home-stage-index">{escape(number)}</div>'
+            '<div class="jarvis-home-stage-copy">'
+            f'<div class="jarvis-home-stage-label">{escape(title)}</div>'
+            f'<div class="jarvis-home-stage-detail">{escape(detail)}</div>'
+            '</div>'
+            f'<div class="jarvis-home-stage-value">{escape(str(value))}</div>'
+            '</div>'
+        )
+    st.markdown(
+        '<div class="jarvis-home-stage-grid">' + "".join(stage_cards) + '</div>',
+        unsafe_allow_html=True,
+    )
 
     left, right = st.columns([1.25, 1], gap="large")
     with left:
