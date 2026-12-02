@@ -31,7 +31,7 @@ def _candidate_url_context_urls(prompt: str) -> list[str]:
     """Build a small, public-only URL list for free URL Context retrieval."""
     candidates: list[str] = []
     domain_match = re.search(
-        r'Company website domain \\(JSON string\\):\\s*("(?:\\\\.|[^"\\\\])*")',
+        r'Company website domain \(JSON string\):\s*("(?:\\.|[^"\\])*")',
         prompt,
     )
     if domain_match:
@@ -48,7 +48,7 @@ def _candidate_url_context_urls(prompt: str) -> list[str]:
                     "/products", "/solutions", "/news",
                 )
             )
-    for match in re.findall(r"https?://[^\\s<>\\\"')]+", prompt):
+    for match in re.findall(r"""https?://[^\s<>"')]+""", prompt):
         if _grounded_domain(match):
             candidates.append(match.rstrip(".,;:"))
     unique: list[str] = []
@@ -63,7 +63,7 @@ def _candidate_url_context_urls(prompt: str) -> list[str]:
 
 
 class GeminiGoogleSearchCompanyResearchProvider:
-    """Google Gemini adapter using Search grounding; client and model are injected."""
+    """Google Gemini adapter using free URL Context; no Search grounding."""
 
     def __init__(self, *, client: Any, model: str, max_attempts: int = 1, max_output_tokens: int = 2048, heartbeat_interval_seconds: float = 30.0, sleep: Callable[[float], None] = time.sleep) -> None:
         if client is None or not callable(getattr(getattr(client, "models", None), "generate_content", None)):
