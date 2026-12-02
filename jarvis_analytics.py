@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from jarvis_errors import report_error
+from jarvis_visual_system import render_page_header
 
 
 _ANALYTICS_TZ = ZoneInfo("Europe/Budapest")
@@ -19,12 +20,12 @@ _ANALYTICS_TZ = ZoneInfo("Europe/Budapest")
 _SUPABASE_PROJECT_CREATED_AT = datetime(2026, 11, 13, 16, 2, 24, 276230, tzinfo=timezone.utc)
 _RANGE_DAYS = {"7 nap": 7, "30 nap": 30, "90 nap": 90, "1 év": 365}
 _COLORS = {
-    "blue": "#168BFF",
-    "cyan": "#00CFFF",
-    "purple": "#8B5CF6",
-    "green": "#22D989",
-    "orange": "#FFB547",
-    "red": "#FF667A",
+    "blue": "#4DA6FF",
+    "cyan": "#4DA6FF",
+    "purple": "#4DA6FF",
+    "green": "#3FCF9B",
+    "orange": "#F0B866",
+    "red": "#F2788A",
 }
 
 
@@ -377,11 +378,19 @@ def _chart_layout(fig: go.Figure, height: int = 300) -> go.Figure:
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font={"family": "Inter, Arial, sans-serif", "color": "#DCE8FA", "size": 12},
+        font={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#B4C0D4", "size": 12},
         margin={"l": 8, "r": 8, "t": 12, "b": 8},
         height=height,
         showlegend=False,
-        hoverlabel={"bgcolor": "#101E35", "bordercolor": "#2474BB", "font": {"color": "#F4F7FF"}},
+        hoverlabel={"bgcolor": "#141D2D", "bordercolor": "#32415C", "font": {"color": "#E9EEF6"}},
+    )
+    fig.update_xaxes(
+        showgrid=False, zeroline=False, linecolor="#222D42",
+        tickfont={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#8393AD"},
+    )
+    fig.update_yaxes(
+        showgrid=True, gridcolor="#222D42", zeroline=False, linecolor="#222D42",
+        tickfont={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#8393AD"},
     )
     return fig
 
@@ -392,12 +401,14 @@ def render_analytics(db: Any) -> None:
 
     now_local = datetime.now(_ANALYTICS_TZ)
     header_time = now_local.strftime("%H:%M")
+    render_page_header(
+        "Analitika",
+        "Részletes betekintés a JARVIS működésébe és naplózott aktivitásába.",
+        "ÜZLETI INTELLIGENCIA / ANALITIKA",
+        streamlit_api=st,
+    )
     st.markdown(
-        '<div class="jarvis-analytics-head">'
-        '<div class="jarvis-analytics-title"><span class="glyph">▥</span><div>'
-        '<div class="jarvis-page-eyebrow">BUSINESS INTELLIGENCE / ANALYTICS</div>'
-        '<h1>Analitika</h1><p>Részletes betekintés a JARVIS működésébe és naplózott aktivitásába</p></div></div>'
-        f'<div class="jarvis-analytics-status"><span>◷ &nbsp; Helyi idő · {header_time}</span></div></div>',
+        f'<div class="jarvis-analytics-status jarvis-analytics-title">◷ &nbsp; Helyi idő · {escape(header_time)} (Europe/Budapest)</div>',
         unsafe_allow_html=True,
     )
 
