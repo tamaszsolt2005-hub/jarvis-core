@@ -118,3 +118,20 @@ A két függőben lévő migráció előfeltételeit read-only módon ellenőriz
 **Döntés:** egyik migráció sem lett lefuttatva. A productionben nincs Auth-felhasználó, és nincs igazolt production alkalmazás-deploy vagy a ténylegesen futó példányon végzett RPC smoke teszt. A migrációk kommentjei kifejezetten megkövetelik az RPC-kompatibilis alkalmazásverzió futását/telepítését a lockdown előtt. A DB-előellenőrzés és a kódszintű RPC-használat szükséges, de nem helyettesíti annak bizonyítását, hogy minden jelenleg futó példány a kompatibilis verziót használja.
 
 **Production változás ebben az ellenőrzésben:** nem történt DDL, DML, GRANT/REVOKE, Auth user létrehozás vagy automatizálás-indítás. Csak read-only lekérdezések futottak.
+
+## 8. Production jogosultsági migrációk lezárása (2026-12-02)
+
+A production Supabase projekten (`kiutreccucbegskxowek`) sikeresen alkalmazva:
+- `20261125170000_enforce_atomic_task_write_privileges.sql`
+- `20261126130000_enforce_atomic_company_lead_writes.sql`
+
+Ellenőrzés:
+- Mindkét migráció megjelent a production migrációs naplóban; a napló 48 migrációt tartalmaz.
+- A `tasks` és `leads` táblákon az `anon`, `authenticated` és `service_role` szerepköröknek nincs táblaszintű INSERT/UPDATE/DELETE jogosultságuk.
+- A `tasks` és `leads` táblák SELECT jogosultsága megmaradt az `authenticated` és `service_role` szerepköröknek.
+- A `leads` táblán a megengedett operatív oszlopok UPDATE jogosultsága megmaradt; a cégazonosító és hozzájárulási bizonyítékot tartalmazó érzékeny oszlopok UPDATE jogosultsága mindkét szerepkörtől el lett véve.
+- RPC jogosultságok ellenőrizve: `execute_approved_task_action` elérhető a `service_role` és `authenticated` szerepkörnek, de nem az `anon` szerepkörnek; `upsert_company_lead` kizárólag a `service_role` számára végrehajtható.
+
+Korlát:
+- A migrációk után nem történt üzleti tesztírás, lead létrehozás, task létrehozás vagy e-mail küldés. Az authenticated felhasználói útvonal tényleges bejelentkezett felhasználóval továbbra sem volt tesztelhető, mert a production Auth korábbi ellenőrzésekor nem volt felhasználó.
+- Nem indítottunk workert, schedulert vagy automatizmust; nem történt hosting deploy vagy secret módosítás.
