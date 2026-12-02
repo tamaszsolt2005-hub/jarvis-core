@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _visual_css() -> str:
     source = (ROOT / "jarvis_visual_system.py").read_text(encoding="utf-8")
-    match = re.search(r'_CSS = r"""([\\s\\S]*?)"""', source)
+    match = re.search(r'_CSS = r"""([\s\S]*?)"""', source)
     assert match, "The shared CSS block must be a valid Python string."
     return match.group(1)
 
