@@ -40,6 +40,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 
 [data-testid="stForm"]:has(input[placeholder="Írd be a jelszavad"]),[data-testid="stForm"]:has(input[autocomplete="current-password"]){max-width:740px;margin-left:auto!important;margin-right:auto!important}
 /* Shared component refinements: consistent hierarchy, density and responsive behavior. */
+[data-testid="stAppDeployButton"]{display:none!important}
 .jarvis-page-eyebrow{display:block;text-transform:uppercase;letter-spacing:.075em!important;font-size:.72rem!important;font-weight:600!important;margin:0 0 .45rem!important}
 .jarvis-page-subtitle{margin:.25rem 0 1.45rem!important;max-width:900px}
 [data-testid="stCaptionContainer"]{max-width:960px}
