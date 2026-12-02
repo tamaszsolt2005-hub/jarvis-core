@@ -63,7 +63,7 @@ A JARVIS egy Python 3.11 / Streamlit alkalmazás Gemini API-val és Supabase/Pos
 | `lead_workflow.py` | Belső következő lépések javaslata |
 | `task_actions.py` | Jóváhagyásos task-műveletek |
 | `reply_analyzer.py` | Bejövő válasz kategorizálásának alapjai |
-| `jarvis_memory.py` | Explicit üzleti memória |
+| `jarvis_memory.py` | Explicit üzleti memória, biztonságos verziózás és előzmények |
 | `daily_briefing.py` | Napi összefoglaló |
 | `audit_admin.py` | Audit megjelenítés és export |
 
@@ -149,3 +149,21 @@ A GitHub Actions CI az aktuális commitra fut. Csak az adott SHA-n sikeresen bef
 ## 9. Intelligence Graph
 
 A központi evidence store-ra épülő gráfréteg a Leadeket, cégdosszié-snapshotokat, problémahipotéziseket, piaci mintázatokat, SaaS-jelölteket, jóváhagyott értékeléseket és bizonyítékokat kapcsolja össze. A `intelligence_entities` és `intelligence_relationships` származtatott projection táblák; az eredeti domain táblák maradnak a hiteles források. A dashboard **Intelligence Graph** füle read-only, RLS-en keresztül olvas. Részletek: [Intelligence Graph dokumentáció](INTELLIGENCE_GRAPH.md).
+
+## 10. Verziózott JARVIS memória
+
+A memória nem írja felül csendben a korábbi üzleti döntéseket. Ha egy korábbi emlék elavulttá válik, az admin/operator az alábbi explicit chat-paranccsal javíthatja:
+
+```text
+Frissítsd a memóriát: [régi emlék egyedi szövege] => [új, helyes emlék]
+```
+
+A korábbi emlék inaktív archív verzió marad, az új rekord pedig a `supersedes_id` mezővel hivatkozik rá. A csere egyetlen adatbázis-tranzakcióban történik. Csak egy teljes, egyértelmű szöveges egyezés módosítható; hiányzó vagy többértelmű egyezés esetén nincs írás. A kategória öröklődik, az új tartalomra ugyanaz a hossz- és érzékenyadat-szűrés vonatkozik, mint a normál memória mentésére.
+
+A teljes verziólánc megtekintése:
+
+```text
+Mutasd a memória történetét
+```
+
+A normál memória-visszakeresés továbbra is csak az aktív verziókat adja át a modellnek. A régi verziók kizárólag az előzmény-áttekintésben láthatók, így az elavult utasítások nem szivárognak vissza a válaszok kontextusába. A memória továbbra sem tanul automatikusan beszélgetésekből: új emlék mentése és javítása explicit felhasználói parancsot igényel. A funkció telepítési sorrendje migráció-első: a `20261202113000_versioned_jarvis_memory.sql` migrációt az alkalmazásverzió élesítése előtt kell alkalmazni; a migrációt tartalmazó PR önmagában nem módosít éles adatbázist.
