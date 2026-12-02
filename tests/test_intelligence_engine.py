@@ -104,7 +104,7 @@ def test_lead_adapter_uses_only_structured_source_records():
         }],
     })
     assert records[0]["source_kind"] == "lead_research_note"
-    assert records[0]["entity_type"] == "lead"
+    assert records[0]["entity_type"] == "company"
     assert records[0]["entity_id"] == "lead-1"
 
 

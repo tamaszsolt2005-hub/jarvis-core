@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 from intelligence_engine import evidence_records_from_dossier
 from claim_verification import classify_dossier_claims
+from company_identity import normalize_company_domain
 
 
 _ALLOWED_FACT_CATEGORIES = {
@@ -59,7 +60,7 @@ def _url(value: Any) -> str | None:
 
 
 def _domain(value: str) -> str:
-    return (urlparse(value).hostname or "").casefold().removeprefix("www.")
+    return normalize_company_domain(value)
 
 
 def _grounding_key(value: str) -> str | None:

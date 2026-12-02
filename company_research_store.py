@@ -8,6 +8,8 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid5
 
+from company_identity import normalize_company_domain
+
 _SNAPSHOT_ID_NAMESPACE = UUID("7c3d6c9e-4d7b-4b3b-9a9f-6a6dcb1b2f80")
 
 
@@ -96,8 +98,11 @@ def save_company_research_snapshot(
 ) -> dict[str, Any]:
     """Persist an immutable snapshot, safely replaying the same worker operation."""
     lead_uuid = str(UUID(str(lead_id)))
-    domain = str(company_domain or "").strip().casefold()
-    if not domain or len(domain) > 253 or not re.fullmatch(r"[a-z0-9.-]+", domain):
+    raw_domain = str(company_domain or "").strip()
+    if not raw_domain or len(raw_domain) > 253 or not re.fullmatch(r"[A-Za-z0-9.-]+", raw_domain):
+        raise ValueError("Invalid company domain.")
+    domain = normalize_company_domain(raw_domain)
+    if not domain:
         raise ValueError("Invalid company domain.")
     dossier_input = dict(dossier)
     if idempotency_key is not None:

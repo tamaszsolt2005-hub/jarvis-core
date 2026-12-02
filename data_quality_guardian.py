@@ -17,6 +17,7 @@ import re
 import streamlit as st
 
 from jarvis_visual_system import render_page_header, render_summary_metrics
+from company_identity import normalize_company_domain, normalize_company_name
 
 
 MAX_ROWS = 5000
@@ -62,19 +63,10 @@ VALID_LIFECYCLE_STAGES = {"approved_lead", "contacted", "responded", "qualified"
 
 
 def _normal_name(value: Any) -> str:
-    return re.sub(r"\s+", " ", str(value or "").strip().casefold()) or ""
-
+    return normalize_company_name(value)
 
 def _normal_domain(value: Any) -> str:
-    raw = str(value or "").strip()
-    if not raw:
-        return ""
-    candidate = raw if "://" in raw else f"https://{raw}"
-    try:
-        host = (urlsplit(candidate).hostname or "").casefold().removeprefix("www.")
-    except ValueError:
-        return ""
-    return host
+    return normalize_company_domain(value)
 
 
 def _normal_email(value: Any) -> str:
