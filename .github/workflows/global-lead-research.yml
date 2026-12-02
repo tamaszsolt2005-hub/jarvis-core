@@ -21,6 +21,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,11 +36,11 @@ jobs:
         id: config
         shell: bash
         run: |
-          if [[ -n "$SUPABASE_URL" && -n "$GEMINI_API_KEY" && -n "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
+          if [[ -n "$SUPABASE_URL" && -n "$GEMINI_API_KEY" && -n "$SUPABASE_SERVICE_ROLE_KEY" && -n "$TAVILY_API_KEY" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Global lead research skipped: required GitHub Actions secrets are not configured."
+            echo "::notice::Global lead research skipped: required Supabase, Gemini, or free Tavily search secrets are not configured."
           fi
       - name: Read database automation switch
         id: automation_gate
