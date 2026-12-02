@@ -17,6 +17,8 @@ SAVE_PREFIXES = (
     "mentsd el a tapasztalatot",
 )
 LIST_TERMS = ("mutasd a memóri", "mit jegyeztél meg", "mire emlékszel", "memória áttekint")
+HISTORY_TERMS = ("mutasd a memória történet", "memória előzmények", "memória verziótörténet")
+REPLACE_PREFIXES = ("frissítsd a memóriát", "pontosítsd a memóriát", "módosítsd a memóriát")
 FORGET_PREFIXES = ("felejtsd el", "töröld a memóriából", "töröld az emléket", "felejts el mindent")
 
 _SENSITIVE = re.compile(
@@ -57,8 +59,19 @@ def memory_command(message: str) -> tuple[str, str]:
     """Return (save|list|forget|none, payload)."""
     text = (message or "").strip()
     q = text.casefold()
+    if any(term in q for term in HISTORY_TERMS):
+        return "history", ""
     if any(term in q for term in LIST_TERMS):
         return "list", ""
+    for prefix in sorted(REPLACE_PREFIXES, key=len, reverse=True):
+        if q.startswith(prefix):
+            payload = text[len(prefix):].lstrip(" :,-")
+            if "=>" not in payload:
+                return "none", ""
+            old_phrase, new_content = (part.strip() for part in payload.split("=>", 1))
+            if not old_phrase or not new_content:
+                return "none", ""
+            return "replace", old_phrase + " => " + new_content
     for prefix in FORGET_PREFIXES:
         if q.startswith(prefix):
             payload = text[len(prefix):].strip(" :,-")
@@ -152,6 +165,69 @@ def get_memories(
         db, _ = enforced
     return _get_memories(db, question, limit)
 
+
+
+def get_memory_history(
+    db: Any, limit: int = 100, *, auth_session: dict[str, str] | None = None
+) -> list[dict]:
+    """Return active and superseded memory versions for an authorized review."""
+    enforced = get_enforced_user_supabase(
+        auth_session, "memory.read", allowed_roles={"admin", "operator", "reader"}
+    )
+    if enforced is not None:
+        db, _ = enforced
+    rows = db.table("jarvis_memory").select(
+        "id,category,content,created_at,active,supersedes_id"
+    ).order("created_at", desc=True).limit(min(max(limit, 1), 100)).execute().data or []
+    return rows
+
+
+def replace_memory(
+    db: Any,
+    old_phrase: str,
+    new_content: str,
+    *,
+    auth_session: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Atomically supersede exactly one fully matched active memory version."""
+    enforced = get_enforced_user_supabase(
+        auth_session, "memory.write", allowed_roles={"admin", "operator"}
+    )
+    if enforced is not None:
+        db, _ = enforced
+    if not _valid_memory(new_content):
+        return {"status": "invalid"}
+    terms = _tokens(old_phrase)
+    if not terms:
+        return {"status": "not_found"}
+    rows = db.table("jarvis_memory").select(
+        "id,category,content,created_at"
+    ).eq("active", True).order("created_at", desc=True).limit(100).execute().data or []
+    matches = [
+        row for row in rows
+        if row.get("id") is not None
+        and _matches_query(str(row.get("content") or ""), terms)
+    ]
+    if not matches:
+        return {"status": "not_found"}
+    if len(matches) > 1:
+        return {"status": "ambiguous", "matches": len(matches)}
+    old = matches[0]
+    result = db.rpc("replace_jarvis_memory", {
+        "p_old_id": str(old["id"]),
+        "p_content": new_content.strip(),
+    }).execute()
+    data = getattr(result, "data", None)
+    if isinstance(data, list):
+        new_id = data[0] if data else None
+    else:
+        new_id = data
+    return {
+        "status": "replaced",
+        "old_id": str(old["id"]),
+        "new_id": str(new_id) if new_id else None,
+        "category": str(old.get("category") or "business_preference"),
+    }
 
 def forget_memories(
     db: Any, phrase: str, *, auth_session: dict[str, str] | None = None
