@@ -445,7 +445,7 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.get_by_text("Naplózott aktivitási trend").wait_for(timeout=30000)
                 try:
                     page.wait_for_function(
-                        "[...document.querySelectorAll('[data-testid="stPlotlyChart"]')].filter(el => { const rect = el.getBoundingClientRect(); const style = getComputedStyle(el); return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden"; }).length === 4",
+                        """() => [...document.querySelectorAll('[data-testid="stPlotlyChart"]')].filter(el => { const rect = el.getBoundingClientRect(); const style = getComputedStyle(el); return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden"; }).length === 4""",
                         timeout=20000,
                     )
                 except Exception as exc:
@@ -468,11 +468,11 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.get_by_text("7 nap", exact=True).click()
                 try:
                     page.wait_for_function(
-                        "[...document.querySelectorAll('[data-testid="stPlotlyChart"]')].filter(el => { const rect = el.getBoundingClientRect(); const style = getComputedStyle(el); return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden"; }).length === 4",
+                        """() => [...document.querySelectorAll('[data-testid="stPlotlyChart"]')].filter(el => { const rect = el.getBoundingClientRect(); const style = getComputedStyle(el); return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden"; }).length === 4""",
                         timeout=20000,
                     )
                 except Exception as exc:
-                    chart_count = page.locator('[data-testid="stPlotlyChart"]').count()
+                    chart_count = page.locator('[data-testid="stPlotlyChart"]:visible').count()
                     testids = page.locator("[data-testid]").evaluate_all(
                         "(nodes) => nodes.map(node => node.getAttribute('data-testid')).filter(value => /chart|plot/i.test(value || ''))"
                     )
