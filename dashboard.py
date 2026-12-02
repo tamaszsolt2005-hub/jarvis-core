@@ -3020,6 +3020,16 @@ if st.session_state.get("jarvis_page") == "opportunities":
 
 if st.session_state.get("jarvis_page") == "audit":
     hide_chat_composer()
+    # Keep the ordinary workspace client available, but never use it for audit rows.
+    # Audit access remains gated by the independent, verified Supabase Auth admin session.
+    if "_jarvis_db" not in st.session_state:
+        try:
+            st.session_state["_jarvis_db"] = _get_dashboard_supabase()
+        except Exception as exc:
+            report_error(
+                exc, module="dashboard", operation="audit_workspace_client",
+                severity="warning",
+            )
     render_audit_admin_page()
     st.stop()
 
