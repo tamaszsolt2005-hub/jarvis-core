@@ -48,6 +48,7 @@ DO $canonical_alias_preflight$
 DECLARE
   duplicate_names bigint;
   duplicate_domains bigint;
+  invalid_domains bigint;
 BEGIN
   SELECT count(*) INTO duplicate_names
   FROM (
@@ -67,10 +68,15 @@ BEGIN
     HAVING count(*) > 1
   ) collisions;
 
-  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+  SELECT count(*) INTO invalid_domains
+  FROM public.lead_company_aliases
+  WHERE alias_type = 'domain'
+    AND public.normalize_lead_company_domain(alias_value) IS NULL;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 OR invalid_domains > 0 THEN
     RAISE EXCEPTION
-      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
-      duplicate_names, duplicate_domains;
+      'Canonical company alias normalization needs manual review (duplicate names %, duplicate domains %, invalid domains %)',
+      duplicate_names, duplicate_domains, invalid_domains;
   END IF;
 END;
 $canonical_alias_preflight$;
