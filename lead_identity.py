@@ -3,7 +3,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from company_identity import normalize_company_domain, normalize_company_name
+from company_identity import (
+    company_identity_payload,
+    normalize_company_domain,
+    normalize_company_name,
+)
 
 
 def upsert_company_lead(
@@ -50,7 +54,13 @@ def upsert_company_lead(
     outcome = rows[0].get("outcome")
     if not lead_id or outcome not in {"created", "existing"}:
         raise RuntimeError("A lead company RPC hibás vagy hiányos választ adott.")
+    identity = company_identity_payload(
+        company_id=str(lead_id),
+        canonical_name=canonical_name,
+        canonical_domain=canonical_domain,
+    )
     return {
+        **identity,
         "lead_id": str(lead_id),
         "outcome": outcome,
         "selected_email": rows[0].get("selected_email"),
