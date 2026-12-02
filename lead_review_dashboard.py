@@ -700,7 +700,9 @@ def render_lead_review_page(
                     st.markdown("**JARVIS – vállalatspecifikus SaaS-ajánló**")
                     st.caption(
                         "A JARVIS a teljes belső SaaS-katalógust rangsorolja, Google Search groundinggal külső alternatívákat keres, "
-                        "és korábbi hasonló vállalatok előzményeit is figyelembe veszi. A webes árak nem bizonyítják a cég fizetési hajlandóságát. "
+                        "és korábbi hasonló vállalatok előzményeit is figyelembe veszi. Az emberi review-kat és a lezárt CRM-eredményeket külön kezeli; "
+                        "arányt csak legalább 3 lezárt mintánál jelez, és nem módosít automatikusan pontszámot. "
+                        "A webes árak nem bizonyítják a cég fizetési hajlandóságát. "
                         "A pontszám rangsorolási segéd, nem vásárlási valószínűség vagy garancia."
                     )
                     if st.button("Teljes SaaS-összehasonlítás futtatása", key=f"lead_saas_suggest_{lead_id}"):
