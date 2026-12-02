@@ -15,13 +15,18 @@ import streamlit as st
 from jarvis_visual_system import render_page_header, render_summary_metrics, render_summary_metrics
 
 from company_saas_recommendation import (
+    attach_crm_outcomes_to_saas_precedents,
     build_company_saas_recommendation_prompt,
+    build_saas_learning_context,
     collect_saas_universe,
     extract_company_saas_validation_signals,
     find_similar_company_precedents,
     rank_saas_universe_for_company,
     validate_company_saas_recommendation,
 )
+
+from crm_outcome_learning import build_crm_outcome_learning_report
+from evidence_quality_calibration import build_evidence_quality_report
 
 
 
@@ -695,7 +700,9 @@ def render_lead_review_page(
                     st.markdown("**JARVIS – vállalatspecifikus SaaS-ajánló**")
                     st.caption(
                         "A JARVIS a teljes belső SaaS-katalógust rangsorolja, Google Search groundinggal külső alternatívákat keres, "
-                        "és korábbi hasonló vállalatok előzményeit is figyelembe veszi. A webes árak nem bizonyítják a cég fizetési hajlandóságát. "
+                        "és korábbi hasonló vállalatok előzményeit is figyelembe veszi. Az emberi review-kat és a lezárt CRM-eredményeket külön kezeli; "
+                        "arányt csak legalább 3 lezárt mintánál jelez, és nem módosít automatikusan pontszámot. "
+                        "A webes árak nem bizonyítják a cég fizetési hajlandóságát. "
                         "A pontszám rangsorolási segéd, nem vásárlási valószínűség vagy garancia."
                     )
                     if st.button("Teljes SaaS-összehasonlítás futtatása", key=f"lead_saas_suggest_{lead_id}"):
@@ -762,6 +769,7 @@ def render_lead_review_page(
                                     review = latest_review_by_recommendation.get(str(prior.get("id") or ""), {})
                                     prior_cases.append({
                                         "case_id": str(prior.get("id") or ""),
+                                        "lead_id": str(prior.get("lead_id") or ""),
                                         "industry": profile.get("industry", ""),
                                         "company_size": profile.get("company_size", ""),
                                         "business_model": profile.get("business_model", ""),
@@ -787,10 +795,65 @@ def render_lead_review_page(
                                 "company_size": str(dossier.get("company_size") or ""),
                                 "business_model": str(dossier.get("business_model") or ""),
                             }
+                            prior_lead_ids = list(dict.fromkeys(
+                                str(item.get("lead_id")) for item in prior_cases
+                                if item.get("lead_id") and str(item.get("lead_id")) != str(lead_id)
+                            ))[:200]
+                            prior_confidence_calibration = []
+                            if prior_lead_ids:
+                                try:
+                                    prior_leads = (
+                                        db.table("leads")
+                                        .select("id,company_name,notes")
+                                        .in_("id", prior_lead_ids)
+                                        .limit(1000)
+                                        .execute()
+                                    ).data or []
+                                    prior_tasks = (
+                                        db.table("tasks")
+                                        .select("id,lead_id,status,notes,completed_at,created_at")
+                                        .in_("lead_id", prior_lead_ids)
+                                        .limit(5000)
+                                        .execute()
+                                    ).data or []
+                                    prior_lifecycle_events = (
+                                        db.table("lead_customer_lifecycle_events")
+                                        .select("lead_id,event_type,to_stage,created_at")
+                                        .in_("lead_id", prior_lead_ids)
+                                        .limit(5000)
+                                        .execute()
+                                    ).data or []
+                                    prior_outcomes = build_crm_outcome_learning_report(
+                                        prior_leads, prior_tasks, lifecycle_rows,
+                                        prior_lifecycle_events, min_cohort_size=3,
+                                    )
+                                    prior_cases = attach_crm_outcomes_to_saas_precedents(
+                                        prior_cases, prior_outcomes,
+                                    )
+                                    prior_quality = build_evidence_quality_report(
+                                        [], prior_outcomes, min_decision_samples=3,
+                                    )
+                                    prior_confidence_calibration = prior_quality.get(
+                                        "confidence_calibration", []
+                                    )
+                                except Exception:
+                                    # Missing/older CRM schemas must not block a grounded recommendation.
+                                    prior_confidence_calibration = []
+                            learning_memory = find_similar_company_precedents(
+                                current_company=company_profile,
+                                current_pains=company_pains,
+                                prior_cases=prior_cases,
+                                include_rejected=True,
+                            )
                             memory = find_similar_company_precedents(
                                 current_company=company_profile,
                                 current_pains=company_pains,
                                 prior_cases=prior_cases,
+                            )
+                            historical_learning_context = build_saas_learning_context(
+                                learning_memory,
+                                prior_confidence_calibration,
+                                min_decision_samples=3,
                             )
                             target_recommendations = [
                                 item for item in prior_rows if str(item.get("lead_id")) == lead_id
@@ -834,6 +897,7 @@ def render_lead_review_page(
                                 similar_company_memory=memory,
                                 company_pricing_validation=company_pricing_validation,
                                 jarvis_business_memory=jarvis_business_memory,
+                                historical_learning_context=historical_learning_context,
                             )
                             if len(prompt) > 12000:
                                 raise ValueError("A cégkutatási és SaaS-katalógus bemenet túl nagy a biztonságos keresési kéréshez.")

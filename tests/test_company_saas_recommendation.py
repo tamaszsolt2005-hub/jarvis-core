@@ -3,7 +3,9 @@ import json
 import pytest
 
 from company_saas_recommendation import (
+    attach_crm_outcomes_to_saas_precedents,
     build_company_saas_recommendation_prompt,
+    build_saas_learning_context,
     collect_saas_universe,
     find_similar_company_precedents,
     extract_company_saas_validation_signals,
@@ -48,6 +50,26 @@ def test_similar_company_memory_is_ranked_and_anonymized():
     assert matches[0]["case_id"] == "similar"
     assert "company_name" not in matches[0]
     assert matches[0]["observed_outcome"] == "positive"
+
+
+def test_rejected_precedents_are_available_only_for_explicit_learning_context():
+    cases = [{
+        "case_id": "rejected-case", "industry": "manufacturing",
+        "pain_summary": "manual inventory reconciliation",
+        "recommended_saas": "Inventory SaaS", "decision": "rejected",
+        "is_rejected": True,
+    }]
+    current = {"industry": "manufacturing"}
+    pains = [{"statement": "manual inventory reconciliation"}]
+    assert find_similar_company_precedents(
+        current_company=current, current_pains=pains, prior_cases=cases
+    ) == []
+    learning = find_similar_company_precedents(
+        current_company=current, current_pains=pains,
+        prior_cases=cases, include_rejected=True,
+    )
+    assert len(learning) == 1
+    assert learning[0]["decision"] == "rejected"
 
 
 def test_rejected_and_privacy_excluded_precedents_are_never_used():
@@ -347,3 +369,117 @@ def test_google_search_results_page_is_not_accepted_as_primary_evidence():
         ]}],
     )
     assert result["winner_id"] is None
+
+
+def test_crm_outcomes_are_attached_only_when_human_recorded_and_non_conflicting():
+    cases = [
+        {"case_id": "positive-case", "lead_id": "lead-1"},
+        {"case_id": "negative-case", "lead_id": "lead-2"},
+        {"case_id": "conflict-case", "lead_id": "lead-3"},
+        {"case_id": "missing-case", "lead_id": "lead-4"},
+    ]
+    report = {"leads": [
+        {"lead_id": "lead-1", "learning_label": "positive", "conflicting_signals": False},
+        {"lead_id": "lead-2", "learning_label": "negative", "conflicting_signals": False},
+        {"lead_id": "lead-3", "learning_label": "positive", "conflicting_signals": True},
+    ]}
+    enriched = attach_crm_outcomes_to_saas_precedents(cases, report)
+    assert [row["observed_outcome"] for row in enriched] == [
+        "positive", "negative", "unknown", "unknown"
+    ]
+    assert enriched[0]["outcome_evidence"] == "human_recorded_crm_outcome"
+    assert enriched[2]["outcome_evidence"] == "neutral_or_unavailable"
+
+
+def test_saas_learning_context_uses_minimum_outcome_sample_and_separates_reviews():
+    memory = [
+        {"recommended_saas": "Inventory SaaS", "observed_outcome": "positive",
+         "decision": "approved", "price_signal": "paid_pilot"},
+        {"recommended_saas": "Inventory SaaS", "observed_outcome": "positive",
+         "decision": "approved", "price_signal": "budget_confirmed"},
+        {"recommended_saas": "Inventory SaaS", "observed_outcome": "negative",
+         "decision": "rejected", "price_signal": "unverified"},
+        {"recommended_saas": "Payroll SaaS", "observed_outcome": "positive",
+         "decision": "approved", "price_signal": "paid_customer"},
+        {"recommended_saas": "Payroll SaaS", "observed_outcome": "no_response",
+         "decision": "rejected", "price_signal": "unverified"},
+    ]
+    context = build_saas_learning_context(
+        memory,
+        [
+            {"confidence_bucket": "high", "decision_sample_count": 12,
+             "observed_positive_rate": 0.75, "eligible_for_calibration": True},
+            {"confidence_bucket": "low", "decision_sample_count": 2,
+             "observed_positive_rate": 0.5, "eligible_for_calibration": False},
+        ],
+        min_decision_samples=3,
+    )
+    inventory = next(
+        row for row in context["similar_company_outcomes"]
+        if row["recommended_saas"] == "Inventory SaaS"
+    )
+    payroll = next(
+        row for row in context["similar_company_outcomes"]
+        if row["recommended_saas"] == "Payroll SaaS"
+    )
+    assert inventory["eligible_for_directional_learning"] is True
+    assert inventory["observed_positive_rate"] == pytest.approx(2 / 3, abs=5e-5)
+    assert inventory["accepted_reviews"] == 2
+    assert inventory["rejected_reviews"] == 1
+    assert inventory["verified_pricing_signals"] == 2
+    assert payroll["eligible_for_directional_learning"] is False
+    assert payroll["observed_positive_rate"] is None
+    assert [row["confidence_bucket"] for row in context["research_confidence_calibration"]] == ["high"]
+    assert context["automatic_score_updates"] is False
+
+
+
+def test_learning_context_ignores_malformed_cases_and_keeps_neutral_outcomes_out_of_rate():
+    context = build_saas_learning_context(
+        [
+            None,
+            {
+                "recommended_saas": "Operations SaaS",
+                "observed_outcome": "engagement",
+                "decision": "shortlisted",
+                "price_signal": "price_accepted",
+            },
+        ],
+        confidence_calibration=[
+            None,
+            {"confidence_bucket": "low", "eligible_for_calibration": False},
+        ],
+    )
+    cohort = context["similar_company_outcomes"][0]
+    assert cohort["case_count"] == 1
+    assert cohort["neutral_or_unknown_outcomes"] == 1
+    assert cohort["accepted_reviews"] == 1
+    assert cohort["verified_pricing_signals"] == 1
+    assert cohort["observed_positive_rate"] is None
+    assert context["research_confidence_calibration"] == []
+
+def test_saas_learning_context_rejects_unsafe_sample_thresholds():
+    with pytest.raises(ValueError, match="min_decision_samples"):
+        build_saas_learning_context([], min_decision_samples=1)
+
+
+def test_prompt_includes_learning_context_without_claiming_probability_or_auto_scoring():
+    prompt = build_company_saas_recommendation_prompt(
+        company={"company_name": "Example Ltd"},
+        dossier={"facts": []},
+        pains=[],
+        saas_universe=[],
+        similar_company_memory=[],
+        historical_learning_context={
+            "similar_company_outcomes": [{
+                "recommended_saas": "Inventory SaaS",
+                "terminal_outcome_sample_count": 4,
+                "observed_positive_rate": 0.75,
+                "eligible_for_directional_learning": True,
+            }],
+            "automatic_score_updates": False,
+        },
+    )
+    assert "Inventory SaaS" in prompt
+    assert "observed_positive_rate" in prompt
+    assert "calibrated purchase probabilities" in prompt
