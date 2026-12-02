@@ -196,10 +196,16 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.set_viewport_size({"width": 1440, "height": 960})
                 page.wait_for_timeout(250)
                 login_password.fill("browser-test-password")
-                # Streamlit commits the latest text-input value on blur.
-                login_password.press("Tab")
-                page.wait_for_timeout(1000)
-                page.get_by_role("button", name="Belépés").click()
+                assert login_password.input_value() == "browser-test-password", (
+                    "Playwright did not populate the dashboard password field"
+                )
+                # Enter commits Streamlit's text-input widget to the server before
+                # the separate login button triggers the authentication rerun.
+                login_password.press("Enter")
+                try:
+                    page.get_by_text("Üdvözöllek!").wait_for(timeout=3000)
+                except Exception:
+                    page.get_by_role("button", name="Belépés").click()
                 try:
                     page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
                 except Exception as exc:
@@ -225,9 +231,14 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     mobile_page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
                     mobile_password = mobile_page.get_by_label("Dashboard jelszó")
                     mobile_password.fill("browser-test-password")
-                    mobile_password.press("Tab")
-                    mobile_page.wait_for_timeout(1000)
-                    mobile_page.get_by_role("button", name="Belépés").click()
+                    assert mobile_password.input_value() == "browser-test-password", (
+                        "Playwright did not populate the mobile dashboard password field"
+                    )
+                    mobile_password.press("Enter")
+                    try:
+                        mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=3000)
+                    except Exception:
+                        mobile_page.get_by_role("button", name="Belépés").click()
                     mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
                     def assert_mobile_topbar(width: int, height: int) -> None:
                         topbar = mobile_page.locator(".jarvis-topbar")
