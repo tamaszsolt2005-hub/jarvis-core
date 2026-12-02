@@ -837,13 +837,19 @@ def render_lead_review_page(
                                 except Exception:
                                     # Missing/older CRM schemas must not block a grounded recommendation.
                                     prior_confidence_calibration = []
+                            learning_memory = find_similar_company_precedents(
+                                current_company=company_profile,
+                                current_pains=company_pains,
+                                prior_cases=prior_cases,
+                                include_rejected=True,
+                            )
                             memory = find_similar_company_precedents(
                                 current_company=company_profile,
                                 current_pains=company_pains,
                                 prior_cases=prior_cases,
                             )
                             historical_learning_context = build_saas_learning_context(
-                                memory,
+                                learning_memory,
                                 prior_confidence_calibration,
                                 min_decision_samples=3,
                             )
