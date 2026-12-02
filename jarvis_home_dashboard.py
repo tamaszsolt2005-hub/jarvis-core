@@ -142,21 +142,22 @@ def _render_module_groups(show_research_ops: bool) -> None:
             for column, item in zip(columns, modules[start:start + 3]):
                 icon, title, description, page_key = item
                 with column:
-                    st.markdown(
-                        '<div class="jarvis-module-card">'
-                        f'<div class="jarvis-module-icon">{escape(icon)}</div>'
-                        f'<div class="jarvis-module-title">{escape(title)}</div>'
-                        f'<div class="jarvis-module-description">{escape(description)}</div>'
-                        '</div>',
-                        unsafe_allow_html=True,
-                    )
-                    if st.button(
-                        "Munkaterület megnyitása  →",
-                        key=f"jarvis_home_open_{title}",
-                        width="stretch",
-                    ):
-                        st.session_state["jarvis_page"] = page_key
-                        st.rerun()
+                    with st.container(border=True):
+                        st.markdown(
+                            '<div class="jarvis-module-card">'
+                            f'<div class="jarvis-module-icon">{escape(icon)}</div>'
+                            f'<div class="jarvis-module-title">{escape(title)}</div>'
+                            f'<div class="jarvis-module-description">{escape(description)}</div>'
+                            '</div>',
+                            unsafe_allow_html=True,
+                        )
+                        if st.button(
+                            "Munkafolyamat megnyitása  →",
+                            key=f"jarvis_home_open_{title}",
+                            width="stretch",
+                        ):
+                            st.session_state["jarvis_page"] = page_key
+                            st.rerun()
 
 
 def render_dashboard_home(
@@ -167,23 +168,6 @@ def render_dashboard_home(
     cache_scope: str,
 ) -> None:
     """Render a read-only, data-backed intelligence overview and module launcher."""
-    st.markdown(
-        """
-        <div class="jarvis-home-hero">
-          <div class="jarvis-home-kicker">JARVIS · BUSINESS INTELLIGENCE WORKSPACE</div>
-          <div class="jarvis-welcome">
-            <h1>Üdvözöllek!</h1>
-            <p>Miben segíthetek ma?</p>
-          </div>
-          <div class="jarvis-home-hero-subline">
-            A vállalatok mélyebb megértésétől a legjobban illeszkedő SaaS-megoldásig —
-            minden kutatás, bizonyíték és döntés egy helyen.
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
     refresh_col, freshness_col = st.columns([1, 4])
     with refresh_col:
         refresh = st.button("↻  Adatok frissítése", key="jarvis_home_refresh", width="stretch")
@@ -391,8 +375,4 @@ def render_dashboard_home(
             )
 
     st.markdown('<div class="jarvis-home-section-title">Munkaterületek</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="jarvis-home-section-note">Válaszd ki a feladatodhoz illő nézetet. A kezdőlap minden eleme csak navigál; kutatást, adatváltoztatást vagy e-mail-küldést nem indít.</div>',
-        unsafe_allow_html=True,
-    )
     _render_module_groups(show_research_ops=show_research_ops)
