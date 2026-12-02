@@ -83,13 +83,20 @@ def verify_claim(
         })
 
     domains = {source["domain"] for source in sources if source["domain"]}
-    has_contradiction = any(
+    reported_contradiction = any(
         str(raw.get("evidence_type") or "").casefold() == "contradicting"
         for raw in source_records if isinstance(raw, dict)
     )
     has_snippet = any(source["snippet"] for source in sources)
+    has_contradiction = reported_contradiction and any(
+        str(raw.get("snippet") or "").strip()
+        for raw in source_records
+        if isinstance(raw, dict) and str(raw.get("evidence_type") or "").casefold() == "contradicting"
+    )
     if has_contradiction:
         status = "conflicted"
+    elif reported_contradiction:
+        status = "potential_conflict_content_unavailable"
     elif not sources:
         status = "insufficient_evidence"
     elif len(domains) >= 2 and has_snippet:
@@ -111,7 +118,11 @@ def verify_claim(
             else "partially_known" if any(s["publication_date_status"] == "provided" for s in sources)
             else "unknown"
         ),
-        "contradiction_status": "detected" if has_contradiction else "not_assessed",
+        "contradiction_status": (
+            "detected" if has_contradiction
+            else "reported_content_unavailable" if reported_contradiction
+            else "not_assessed"
+        ),
         "limitations": [
             "A Google-grounded URL proves source discovery, not that the claim is true.",
             "Publisher type is descriptive metadata, not a credibility score.",
