@@ -327,7 +327,9 @@ def execute_company_research(
             raw_research.get("lead_fit_assessment"), grounding_records)
     except ValueError as exc:
         raise CompanyResearchExecutionError(str(exc)) from exc
-    dossier = build_company_dossier(raw_research, grounding_records)
+    dossier = build_company_dossier(
+        raw_research, grounding_records, company_domain=company_domain
+    )
     assessment = dossier.get("lead_fit_assessment") or {}
     if not dossier["facts"] and not dossier["decision_maker"] and not assessment.get("evidence"):
         raise CompanyResearchExecutionError("no_grounded_company_research")
