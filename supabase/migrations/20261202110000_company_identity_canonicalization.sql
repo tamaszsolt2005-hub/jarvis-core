@@ -36,7 +36,437 @@ AS $$
     FROM candidate
   )
   SELECT CASE
+    WHEN host = '' OR host ~ ':[0-9]+
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+, ''), '^www[.]', ''), ':(80|443)
+    ) AS host
+    FROM candidate
+  )
+  SELECT CASE
     WHEN host = '' OR host ~ ':[0-9]+$' THEN NULL
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+, ''), '[.]
+    ) AS host
+    FROM candidate
+  )
+  SELECT CASE
+    WHEN host = '' OR host ~ ':[0-9]+$' THEN NULL
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+, ''
+    ) AS host
+    FROM candidate
+  )
+  SELECT CASE
+    WHEN host = '' OR host ~ ':[0-9]+$' THEN NULL
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+ OR host !~ '^[a-z0-9.-]+
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+, ''), '^www[.]', ''), ':(80|443)
+    ) AS host
+    FROM candidate
+  )
+  SELECT CASE
+    WHEN host = '' OR host ~ ':[0-9]+$' THEN NULL
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+, ''), '[.]
+    ) AS host
+    FROM candidate
+  )
+  SELECT CASE
+    WHEN host = '' OR host ~ ':[0-9]+$' THEN NULL
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+, ''
+    ) AS host
+    FROM candidate
+  )
+  SELECT CASE
+    WHEN host = '' OR host ~ ':[0-9]+$' THEN NULL
+    ELSE host
+  END
+  FROM cleaned;
+$$;
+
+-- Rebuild only the comparison keys after normalization. Abort on collisions;
+-- never pick a winner or merge leads implicitly.
+DO $canonical_alias_preflight$
+DECLARE
+  duplicate_names bigint;
+  duplicate_domains bigint;
+BEGIN
+  SELECT count(*) INTO duplicate_names
+  FROM (
+    SELECT public.normalize_lead_company_name(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'name'
+    GROUP BY public.normalize_lead_company_name(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  SELECT count(*) INTO duplicate_domains
+  FROM (
+    SELECT public.normalize_lead_company_domain(alias_value)
+    FROM public.lead_company_aliases
+    WHERE alias_type = 'domain'
+    GROUP BY public.normalize_lead_company_domain(alias_value)
+    HAVING count(*) > 1
+  ) collisions;
+
+  IF duplicate_names > 0 OR duplicate_domains > 0 THEN
+    RAISE EXCEPTION
+      'Canonical company alias normalization found conflicts (names %, domains %); manual review required',
+      duplicate_names, duplicate_domains;
+  END IF;
+END;
+$canonical_alias_preflight$;
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_name(alias_value)
+WHERE alias_type = 'name'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_name(alias_value);
+
+UPDATE public.lead_company_aliases
+SET alias_value = public.normalize_lead_company_domain(alias_value)
+WHERE alias_type = 'domain'
+  AND alias_value IS DISTINCT FROM public.normalize_lead_company_domain(alias_value);
+
+COMMIT;
+ OR host !~ '[.]' THEN NULL
     ELSE host
   END
   FROM cleaned;
