@@ -1,4 +1,4 @@
-# JARVIS – dokumentációs audit és aktuális végrehajtási alap
+> **Dokumentációs frissítés – 2026-12-02 15:20 UTC:** az audit során a funkciókód áttekintésének alapja a `6a612875e33df7823aa368803df1754c4804c7df` volt. Ezt követően dokumentációs hivatkozás- és státuszfrissítések készültek; a jelenlegi branch HEAD `f36dd572beb311d192a43290bfbf002a6cf0b0de`. Az új HEAD CI-je elindult (`46913360053`, PR esemény; `46913354628`, push esemény), mindkettő a lekérdezéskor pending/queued volt. Az alábbi korábbi CI állapotot az akkori HEAD pillanatképeként kell értelmezni.\n\n# JARVIS – dokumentációs audit és aktuális végrehajtási alap
 **Dátum:** 2026-12-02  
 **Vizsgált repository:** `tamaszsolt2005-hub/jarvis-core`  
 **Vizsgált branch / HEAD:** `feature/security-evidence-market-monitoring-2026-12-02` / `6a612875e33df7823aa368803df1754c4804c7df`  
