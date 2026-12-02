@@ -544,6 +544,9 @@ def test_gemini_cost_extractor_includes_search_grounding_fee():
 
 def test_execution_returns_only_grounded_pain_hypotheses():
     response = grounded_response()
+    response["grounded_sources"][0]["snippet"] = (
+        "The company says invoices are reconciled manually and may take several days."
+    )
     response["research"]["pain_hypotheses"] = [
         {
             "statement": "Manual invoice reconciliation may create delays.",
