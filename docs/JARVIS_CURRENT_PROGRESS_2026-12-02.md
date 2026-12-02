@@ -18,6 +18,7 @@
 ### Dashboard és működési stabilitás
 - A dashboard induló felületi végrehajtása `main()` belépési pont mögé került, így az importálás nem indítja el önmagában az alkalmazás teljes UI-folyamatát.
 - A régi, egymásba ágyazott Streamlit login-form szerkezet helyett külön beviteli mező és gomb kezeli a belépést, a meglévő jelszóellenőrzés megtartásával.
+- A jelenlegi alapértelmezett belépés egyetlen dashboard-jelszót használ a `JARVIS_DASHBOARD_PASSWORD` titkos konfigurációból; nem igényel Supabase Auth-felhasználói fiókot. A külön Supabase Auth-alapú belépés csak a `JARVIS_SUPABASE_AUTH_LOGIN_ENABLED` vagy `JARVIS_AUTH_RBAC_ENFORCED` konfiguráció bekapcsolásával aktív. A mostani, egyfelhasználós fejlesztési szakaszban a belépést nem kapcsoljuk ki, és az Auth-módra sem váltunk át addig, amíg az egyetlen tulajdonosi fiók és a jogosultsági folyamat nincs végigtesztelve.
 - A tesztkörnyezet böngészős belépési hitelesítő adatai el vannak választva a helyi secrets konfigurációtól; ez kizárólag tesztelési izoláció, nem a JARVIS hitelesítésének gyengítése.
 
 ### Tesztelési javítások
