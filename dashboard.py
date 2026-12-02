@@ -128,7 +128,7 @@ inject_jarvis_visual_system()
 
 def render_tasks_page(db: Any) -> None:
     """Render a read-only task workspace; all mutations remain in chat approval flow."""
-    render_page_header("Feladatközpont", "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás a chatben, külön jóváhagyással történik.", "NAPI MŰKÖDÉS / FELADATKÖZPONT", streamlit_api=st))
+    render_page_header("Feladatközpont", "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás a chatben, külön jóváhagyással történik.", "NAPI MŰKÖDÉS / FELADATKÖZPONT", streamlit_api=st)
     task_status: dict[str, Any] = {}
     tasks = _safe_rows(
         db, "tasks",
@@ -329,7 +329,7 @@ def render_tasks_page(db: Any) -> None:
 
 def render_opportunity_center_page(db: Any) -> None:
     """Evidence-linked opportunity browser with explicit, RBAC-protected approval."""
-    render_page_header("Opportunity Center", "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba.", "CÉGINTELLIGENCIA / PIACI LEHETŐSÉGEK", streamlit_api=st))
+    render_page_header("Opportunity Center", "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba.", "CÉGINTELLIGENCIA / PIACI LEHETŐSÉGEK", streamlit_api=st)
     if st.button("◈  Adatminőség-figyelő megnyitása", key="jarvis_opportunity_data_quality_guardian"):
         st.session_state["_jarvis_show_data_quality_guardian"] = True
     if st.session_state.get("_jarvis_show_data_quality_guardian"):
@@ -1185,7 +1185,7 @@ def _safe_research_source_url(value: Any) -> str | None:
 
 def render_settings_page() -> None:
     """Render safe, read-only runtime settings and explicitly triggered diagnostics."""
-    render_page_header("Beállítások", "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat.", "RENDSZER / KONFIGURÁCIÓ ÉS HOZZÁFÉRÉS", streamlit_api=st))
+    render_page_header("Beállítások", "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat.", "RENDSZER / KONFIGURÁCIÓ ÉS HOZZÁFÉRÉS", streamlit_api=st)
 
     auth_mode = _auth_login_enabled()
     role = str(st.session_state.get("_jarvis_user_role") or "legacy dashboard")
@@ -1622,7 +1622,7 @@ def render_company_research_page(db: Any) -> None:
 
 def render_audit_admin_page() -> None:
     """Render the audit viewer only after a separately verified Supabase admin login."""
-    render_page_header("Központi auditnapló", "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó nem ad hozzáférést az auditbejegyzésekhez.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st))
+    render_page_header("Központi auditnapló", "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó nem ad hozzáférést az auditbejegyzésekhez.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st)
     session_key = "_jarvis_audit_admin_session"
     session = st.session_state.get(session_key)
 
