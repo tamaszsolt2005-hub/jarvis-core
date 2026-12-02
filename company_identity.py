@@ -43,9 +43,7 @@ def normalize_company_domain(value: str | None) -> str:
     host = host.rstrip(".").casefold()
     if not host:
         return ""
-    try:
-        host = host.encode("idna").decode("ascii")
-    except UnicodeError:
+    if not host.isascii():
         return ""
     if port is not None and port not in {80, 443}:
         # Non-default ports may identify a different service; do not silently
