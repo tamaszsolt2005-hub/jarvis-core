@@ -76,6 +76,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .jarvis-kpi-spark{position:absolute;left:14px;right:14px;bottom:7px;height:28px;opacity:.8}
 .jarvis-kpi-spark svg{display:block;width:100%;height:100%}
 .jarvis-panel-title{font-size:1.02rem;font-weight:650;color:var(--j-text);margin:0 0 4px}
+.jarvis-home-hero{margin:0 0 1.15rem;padding:22px 24px;border:1px solid var(--j-line);border-left:3px solid var(--j-accent);border-radius:var(--j-r-hero);background:var(--j-surface);overflow:hidden}
+.jarvis-home-hero h1{margin:.15rem 0 .4rem!important;font-size:clamp(1.75rem,3vw,2.25rem)!important;font-weight:650!important;letter-spacing:-.045em!important;line-height:1.12!important}
+.jarvis-home-hero p{margin:0;max-width:760px;color:var(--j-muted);font-size:.93rem;line-height:1.55}
 .jarvis-home-kicker{color:var(--j-accent);font-size:.8rem;font-weight:500;margin-bottom:8px}
 .jarvis-home-hero-subline{max-width:760px;margin:14px 0 0;color:var(--j-muted);font-size:.92rem;line-height:1.6}
 .jarvis-home-status{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1px solid rgba(63,207,155,.3);background:rgba(63,207,155,.08);color:var(--j-ok);font-size:.76rem;font-weight:500}
