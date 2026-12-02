@@ -16,7 +16,7 @@ import re
 
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 MAX_ROWS = 5000
@@ -459,22 +459,23 @@ def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
 @st.fragment(run_every=900)
 def render_data_quality_guardian_page(db: Any) -> None:
     """Render a read-only scan that refreshes every 15 minutes while the page is open."""
-    render_workspace_eyebrow("GOVERNANCE / DATA QUALITY", st)
-    st.title("JARVIS Data Quality Guardian")
-    st.caption(
-        "Read-only adatminőségi ellenőrzés. A Guardian nem javít, nem töröl és nem módosít üzleti rekordot."
-    )
+    render_page_header("JARVIS Data Quality Guardian", "Olvasási célú adatminőségi ellenőrzés. A Guardian nem javít, nem töröl és nem módosít üzleti rekord.", "ADATGOVERNANCIA / MINŐSÉGELLENŐRZÉS", streamlit_api=st)
     st.button("Ellenőrzés futtatása", key="data_quality_guardian_run")
     with st.spinner("Üzleti adatok konzisztenciájának ellenőrzése…"):
         report = run_data_quality_guardian(db)
     st.session_state["_jarvis_data_quality_report"] = report
 
     counts = report["counts"]
-    cols = st.columns(4)
-    cols[0].metric("Kritikus", counts["critical"])
-    cols[1].metric("Magas", counts["high"])
-    cols[2].metric("Közepes", counts["medium"])
-    cols[3].metric("Vizsgált sor", report["rows_scanned"])
+    render_summary_metrics(
+        [
+            ("Kritikus", counts["critical"]),
+            ("Magas", counts["high"]),
+            ("Közepes", counts["medium"]),
+            ("Vizsgált sor", report["rows_scanned"]),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
     st.caption(
         f"Utolsó vizsgálat: {report['scanned_at']} · "
         f"Elérhető táblák: {report['tables_available']}/{report['tables_total']}"
