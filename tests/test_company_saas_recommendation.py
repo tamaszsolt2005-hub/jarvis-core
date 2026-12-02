@@ -52,6 +52,26 @@ def test_similar_company_memory_is_ranked_and_anonymized():
     assert matches[0]["observed_outcome"] == "positive"
 
 
+def test_rejected_precedents_are_available_only_for_explicit_learning_context():
+    cases = [{
+        "case_id": "rejected-case", "industry": "manufacturing",
+        "pain_summary": "manual inventory reconciliation",
+        "recommended_saas": "Inventory SaaS", "decision": "rejected",
+        "is_rejected": True,
+    }]
+    current = {"industry": "manufacturing"}
+    pains = [{"statement": "manual inventory reconciliation"}]
+    assert find_similar_company_precedents(
+        current_company=current, current_pains=pains, prior_cases=cases
+    ) == []
+    learning = find_similar_company_precedents(
+        current_company=current, current_pains=pains,
+        prior_cases=cases, include_rejected=True,
+    )
+    assert len(learning) == 1
+    assert learning[0]["decision"] == "rejected"
+
+
 def test_rejected_and_privacy_excluded_precedents_are_never_used():
     matches = find_similar_company_precedents(
         current_company={"industry": "manufacturing"},
