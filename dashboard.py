@@ -78,7 +78,7 @@ from decision_support import decision_support_instructions
 from health_check import run_self_diagnostics
 from data_quality_guardian import render_data_quality_guardian_page
 from company_research_store import get_company_research_history
-from company_research_execution import GeminiGoogleSearchCompanyResearchProvider
+from company_research_execution import GeminiUrlContextCompanyResearchProvider
 from opportunity_evaluator import evaluate_opportunity_candidate
 from intelligence_graph import build_graph_snapshot, to_graphviz_dot
 from lead_review_dashboard import render_lead_review_page
@@ -2968,7 +2968,7 @@ def main() -> None:
                 st.error("A leadek megtekintéséhez nincs megfelelő jogosultság.")
             else:
                 def _research_company_saas_market(prompt: str) -> dict[str, Any]:
-                    provider = GeminiGoogleSearchCompanyResearchProvider(
+                    provider = GeminiUrlContextCompanyResearchProvider(
                         client=jarvis_common.get_gemini_client(),
                         model=get_model_name(),
                         max_attempts=1,
