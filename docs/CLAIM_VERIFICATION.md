@@ -1,0 +1,25 @@
+# Bizonyítékellenőrzés és önkritikus állításkezelés
+
+**Állapot:** első, read-only implementáció a feature branch-en.  
+**Hatókör:** cégdosszié-tényállítások, fájdalompont-hipotézisek és lead-fit értékelések.
+
+## Állításkategóriák
+
+- **Tény:** a kutatási modell által tényként megjelölt, pontos Google-grounding URL-hez kötött állítás. Ez még nem jelent független igazolást.
+- **Következtetés:** a lead-fit értékelés és annak indoklása.
+- **Feltételezés:** a pain hypothesis; nem jelenhet meg bizonyított tényként.
+
+## Mit ellenőriz a réteg?
+
+- A forrás URL-je szerepel-e a provider által visszaadott grounding rekordok között.
+- Elérhető-e cím és forráskivonat a grounding metaadatban.
+- Hány különböző forrástartomány támasztja alá az állítást.
+- A forrás kiadó-típusa: cég elsődleges forrása, nyilvános hatóság, akadémiai domain vagy egyelőre nem minősített harmadik fél.
+- Van-e explicit, strukturált ellentmondó bizonyíték.
+- Ismert-e a forrás publikációs dátuma.
+
+## Fontos korlátok
+
+A Google grounding URL és kivonat a forrás megtalálását igazolja, nem az állítás igazságát. A jelenlegi provider-adapter nem ad megbízható publikációs dátumot, ezért a kutatás/capture időpontját nem szabad a forrás megjelenési dátumaként feltüntetni. A kiadó-típus nem hitelességi pontszám. A szemantikus ellentmondásvizsgálatot a rendszer nem színleli: csak explicit, strukturált `evidence_type=contradicting` rekord esetén jelöl konfliktust; egyébként `not_assessed`.
+
+A rendszer nem generál mesterséges bizalmi százalékot, nem módosít lead-score-t, nem ír adatbázist, nem hív külső URL-t, nem indít workert és nem küld e-mailt. Hiányos bizonyíték esetén az állapot ezt nyíltan jelzi.
