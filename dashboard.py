@@ -1918,6 +1918,17 @@ def render_company_research_page(db: Any) -> None:
                     f"{verification.get('publication_date_status', 'ismeretlen')} · ellentmondás: "
                     f"{verification.get('contradiction_status', 'nincs ellenőrizve')}"
                 )
+                publisher_types = sorted({
+                    str(source.get("publisher_type") or "")
+                    for source in verification.get("sources", [])
+                    if isinstance(source, dict) and source.get("publisher_type")
+                })
+                if publisher_types:
+                    st.caption("Forráskiadó-típusok: " + ", ".join(publisher_types))
+                if verification.get("status") in {
+                    "conflicted", "potential_conflict_content_unavailable"
+                }:
+                    st.warning("Az állításnál ellentmondó forrásjelzés van; emberi tartalmi ellenőrzés szükséges.")
                 if fact.get("source_title"):
                     st.caption("Forrás címe: " + str(fact.get("source_title"))[:300])
                 if fact.get("source_snippet"):
