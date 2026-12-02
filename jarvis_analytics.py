@@ -12,6 +12,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from jarvis_errors import report_error
+from jarvis_visual_system import render_page_header
 
 
 _ANALYTICS_TZ = ZoneInfo("Europe/Budapest")
@@ -19,12 +20,12 @@ _ANALYTICS_TZ = ZoneInfo("Europe/Budapest")
 _SUPABASE_PROJECT_CREATED_AT = datetime(2026, 11, 13, 16, 2, 24, 276230, tzinfo=timezone.utc)
 _RANGE_DAYS = {"7 nap": 7, "30 nap": 30, "90 nap": 90, "1 év": 365}
 _COLORS = {
-    "blue": "#168BFF",
-    "cyan": "#00CFFF",
-    "purple": "#8B5CF6",
-    "green": "#22D989",
-    "orange": "#FFB547",
-    "red": "#FF667A",
+    "blue": "#4DA6FF",
+    "cyan": "#4DA6FF",
+    "purple": "#4DA6FF",
+    "green": "#3FCF9B",
+    "orange": "#F0B866",
+    "red": "#F2788A",
 }
 
 
@@ -377,73 +378,37 @@ def _chart_layout(fig: go.Figure, height: int = 300) -> go.Figure:
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font={"family": "Inter, Arial, sans-serif", "color": "#DCE8FA", "size": 12},
+        font={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#B4C0D4", "size": 12},
         margin={"l": 8, "r": 8, "t": 12, "b": 8},
         height=height,
         showlegend=False,
-        hoverlabel={"bgcolor": "#101E35", "bordercolor": "#2474BB", "font": {"color": "#F4F7FF"}},
+        hoverlabel={"bgcolor": "#141D2D", "bordercolor": "#32415C", "font": {"color": "#E9EEF6"}},
+    )
+    fig.update_xaxes(
+        showgrid=False, zeroline=False, linecolor="#222D42",
+        tickfont={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#8393AD"},
+    )
+    fig.update_yaxes(
+        showgrid=True, gridcolor="#222D42", zeroline=False, linecolor="#222D42",
+        tickfont={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#8393AD"},
     )
     return fig
 
 
 def render_analytics(db: Any) -> None:
     """Render a truthful analytics page from the private public.logs table."""
-    st.markdown(
-        """
-        <style>
-        .jarvis-analytics-head {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:4px 0 18px;border-bottom:1px solid #1B3553;margin-bottom:22px;}
-        .jarvis-analytics-title {display:flex;align-items:center;gap:15px;}
-        .jarvis-analytics-title .glyph {font-size:2.35rem;color:#20BFFF;text-shadow:0 0 16px rgba(22,139,255,.55);}
-        .jarvis-analytics-title h1 {font-size:1.9rem;line-height:1.1;margin:0;color:#F4F7FF;font-weight:760;}
-        .jarvis-analytics-title p {font-size:.9rem;color:#9AAAC5;margin:6px 0 0;}
-        .jarvis-analytics-status {display:flex;align-items:center;gap:14px;color:#DCE8FA;font-size:.9rem;white-space:nowrap;}
-        .jarvis-kpi {height:142px;position:relative;overflow:hidden;padding:17px 18px 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--kpi-accent) 45%,#203957);background:linear-gradient(145deg,rgba(17,30,53,.98),rgba(5,15,31,.98));box-shadow:0 8px 22px rgba(0,0,0,.16);}
-        .jarvis-kpi:after {content:"";position:absolute;right:-25px;top:-35px;width:105px;height:105px;border-radius:50%;background:var(--kpi-accent);opacity:.06;filter:blur(20px);}
-        .jarvis-kpi-top {display:flex;align-items:center;gap:13px;position:relative;z-index:1;}
-        .jarvis-kpi-icon {font-size:1.8rem;color:var(--kpi-accent);text-shadow:0 0 14px color-mix(in srgb,var(--kpi-accent) 55%,transparent);}
-        .jarvis-kpi-value {font-size:2rem;line-height:1;font-weight:780;color:#F4F7FF;letter-spacing:-.04em;}
-        .jarvis-kpi-label {margin-top:9px;color:#DCE8FA;font-size:.9rem;font-weight:650;}
-        .jarvis-kpi-detail {margin-top:4px;color:#9AAAC5;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-        .jarvis-kpi-spark {position:absolute;left:14px;right:14px;bottom:6px;height:30px;opacity:.9;}
-        .jarvis-kpi-spark svg {width:100%;height:100%;}
-        .jarvis-panel-title {font-size:1.05rem;font-weight:720;color:#F4F7FF;margin:0 0 3px;}
-        .jarvis-panel-subtitle {font-size:.76rem;color:#8FA4C2;margin:0 0 10px;}
-        .jarvis-empty {min-height:135px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:#9AAAC5;font-size:.9rem;border:1px dashed #284362;border-radius:12px;background:rgba(8,22,43,.45);}
-        .jarvis-recent {display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid rgba(43,66,96,.5);}
-        .jarvis-recent:last-child {border-bottom:0;}
-        .jarvis-recent-dot {width:9px;height:9px;min-width:9px;border-radius:50%;background:#168BFF;box-shadow:0 0 9px rgba(22,139,255,.6);}
-        .jarvis-recent-dot.error {background:#FF667A;box-shadow:0 0 9px rgba(255,102,122,.5);}
-        .jarvis-recent-time {width:76px;min-width:76px;color:#9AAAC5;font-size:.76rem;font-variant-numeric:tabular-nums;}
-        .jarvis-recent-label {color:#E7EFFC;font-size:.82rem;line-height:1.35;}
-        .jarvis-data-note {padding:12px 15px;border:1px solid #244365;border-radius:12px;background:rgba(9,26,48,.7);color:#AFC1DC;font-size:.8rem;line-height:1.6;margin-top:14px;}
-        div[data-testid="stVerticalBlockBorderWrapper"] {border-color:#203957 !important;border-radius:17px !important;background:linear-gradient(145deg,rgba(11,23,43,.78),rgba(6,15,30,.9)) !important;}
-        div[data-testid="stRadio"] > label {display:none;}
-        div[data-testid="stRadio"] div[role="radiogroup"] {gap:6px;flex-wrap:wrap;}
-        div[data-testid="stRadio"] div[role="radiogroup"] label {background:#0C1B31;border:1px solid #243D5B;border-radius:9px;padding:5px 12px;color:#B9C9E2;}
-        div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {background:#1266C2;border-color:#168BFF;color:#fff;box-shadow:0 0 12px rgba(22,139,255,.22);}
-        @media(max-width:900px) {
-            .jarvis-kpi {height:132px;padding:14px;}
-            .jarvis-kpi-value {font-size:1.7rem;}
-        }
-        @media(max-width:650px) {
-            .jarvis-analytics-head {align-items:flex-start;flex-direction:column;}
-            .jarvis-analytics-status {align-self:flex-end;}
-            .jarvis-analytics-title h1 {font-size:1.55rem;}
-            .jarvis-kpi {height:128px;}
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    
 
     now_local = datetime.now(_ANALYTICS_TZ)
     header_time = now_local.strftime("%H:%M")
+    render_page_header(
+        "Analitika",
+        "Részletes betekintés a JARVIS működésébe és naplózott aktivitásába.",
+        "ÜZLETI INTELLIGENCIA / ANALITIKA",
+        streamlit_api=st,
+    )
     st.markdown(
-        '<div class="jarvis-analytics-head">'
-        '<div class="jarvis-analytics-title"><span class="glyph">▥</span><div>'
-        '<div class="jarvis-page-eyebrow">BUSINESS INTELLIGENCE / ANALYTICS</div>'
-        '<h1>Analitika</h1><p>Részletes betekintés a JARVIS működésébe és naplózott aktivitásába</p></div></div>'
-        f'<div class="jarvis-analytics-status"><span>◷ &nbsp; Helyi idő · {header_time}</span></div></div>',
+        f'<div class="jarvis-analytics-status jarvis-analytics-title">◷ &nbsp; Helyi idő · {escape(header_time)} (Europe/Budapest)</div>',
         unsafe_allow_html=True,
     )
 
@@ -551,11 +516,15 @@ def render_analytics(db: Any) -> None:
         ("Aktív modulok", f"{current_modules:,}".replace(",", " "), _change_label(current_modules, previous_modules), "✦", _COLORS["orange"], daily_active_modules),
     ]
 
-    metric_columns = st.columns(5)
-    for column, metric in zip(metric_columns, metrics):
-        title, value, detail, icon, color, spark = metric
-        with column:
-            st.markdown(_metric_card(title, value, detail, icon, color, spark), unsafe_allow_html=True)
+    st.markdown(
+        '<div class="jarvis-kpi-grid">'
+        + "".join(
+            _metric_card(title, value, detail, icon, color, spark)
+            for title, value, detail, icon, color, spark in metrics
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
     st.markdown("<div style='height:16px'></div>", unsafe_allow_html=True)
     left, right = st.columns([1.9, 1.05], gap="medium")
