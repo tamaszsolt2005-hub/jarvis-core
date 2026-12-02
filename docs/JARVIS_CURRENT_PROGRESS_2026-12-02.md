@@ -130,6 +130,10 @@ A production Supabase projekten (`kiutreccucbegskxowek`) sikeresen alkalmazva:
 - `20261125170000_enforce_atomic_task_write_privileges.sql`
 - `20261126130000_enforce_atomic_company_lead_writes.sql`
 
+A Supabase production migration ledger a két alkalmazást a végrehajtási idő szerinti verzióval tartja nyilván:
+- `20261202181005` → `enforce_atomic_task_write_privileges`
+- `20261202181010` → `enforce_atomic_company_lead_writes`
+
 Ellenőrzés:
 - Mindkét migráció megjelent a production migrációs naplóban; a napló 48 migrációt tartalmaz.
 - A `tasks` és `leads` táblákon az `anon`, `authenticated` és `service_role` szerepköröknek nincs táblaszintű INSERT/UPDATE/DELETE jogosultságuk.
