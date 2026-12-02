@@ -111,6 +111,12 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 /* KPI cards stay readable at laptop and phone widths without horizontal overflow. */
 .jarvis-kpi-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:stretch}
 .jarvis-kpi-grid>.jarvis-kpi{width:100%;min-width:0;max-width:none;min-height:146px;margin:0;box-sizing:border-box}
+/* Compact, responsive summary metrics used by operational workspaces. */
+.jarvis-summary-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:stretch}
+.jarvis-summary-metric{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:96px;padding:14px 16px;background:var(--j-surface);border:1px solid var(--j-line);border-radius:var(--j-r-panel);box-sizing:border-box}
+.jarvis-summary-label{color:var(--j-muted);font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
+.jarvis-summary-value{color:var(--j-text);font-size:clamp(1.35rem,2vw,1.8rem);font-weight:650;line-height:1.1;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:760px){.jarvis-summary-grid{gap:10px}.jarvis-summary-metric{min-height:84px;padding:12px}}
 @media(max-width:760px){.jarvis-kpi-grid{gap:12px}.jarvis-kpi-grid>.jarvis-kpi{min-height:128px}}
 
 """
@@ -177,6 +183,33 @@ def render_empty_state(title: str, hint: str = "", streamlit_api=None) -> None:
         f'{escape(str(hint))}</div>',
         unsafe_allow_html=True,
     )
+
+
+
+def render_summary_metrics(metrics, streamlit_api=None) -> None:
+    """Render accessible, responsive summary cards with consistent spacing."""
+    ui = streamlit_api if streamlit_api is not None else st
+    cards = []
+    for item in metrics or []:
+        if not isinstance(item, (tuple, list)) or len(item) < 2:
+            continue
+        label, value = item[0], item[1]
+        safe_label = escape(str(label or "")[:120])
+        safe_value = escape("—" if value is None else str(value)[:100])
+        cards.append(
+            '<article class="jarvis-summary-metric">'
+            f'<div class="jarvis-summary-label">{safe_label}</div>'
+            f'<div class="jarvis-summary-value">{safe_value}</div>'
+            '</article>'
+        )
+    if cards:
+        ui.markdown(
+            '<section class="jarvis-summary-grid" role="group" aria-label="Összefoglaló mutatók">'
+            + "".join(cards)
+            + '</section>',
+            unsafe_allow_html=True,
+        )
+
 
 
 def hide_chat_composer(streamlit_api=None) -> None:
