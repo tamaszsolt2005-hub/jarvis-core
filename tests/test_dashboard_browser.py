@@ -197,7 +197,14 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.wait_for_timeout(250)
                 login_password.fill("browser-test-password")
                 page.get_by_role("button", name="Belépés").click()
-                page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
+                try:
+                    page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
+                except Exception as exc:
+                    raise AssertionError(
+                        "Dashboard login did not reach the welcome state; "
+                        f"page text={page.locator('body').inner_text()[-5000:]}; "
+                        f"server log={server_log.read_text(encoding='utf-8')[-5000:]}"
+                    ) from exc
 
                 chat_input = page.get_by_placeholder("Írj üzenetet a JARVIS-nak...")
                 chat_input.fill("Szia JARVIS, böngészős ellenőrzés.")
