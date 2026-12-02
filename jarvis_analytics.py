@@ -516,11 +516,15 @@ def render_analytics(db: Any) -> None:
         ("Aktív modulok", f"{current_modules:,}".replace(",", " "), _change_label(current_modules, previous_modules), "✦", _COLORS["orange"], daily_active_modules),
     ]
 
-    metric_columns = st.columns(5)
-    for column, metric in zip(metric_columns, metrics):
-        title, value, detail, icon, color, spark = metric
-        with column:
-            st.markdown(_metric_card(title, value, detail, icon, color, spark), unsafe_allow_html=True)
+    st.markdown(
+        '<div class="jarvis-kpi-grid">'
+        + "".join(
+            _metric_card(title, value, detail, icon, color, spark)
+            for title, value, detail, icon, color, spark in metrics
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
     st.markdown("<div style='height:16px'></div>", unsafe_allow_html=True)
     left, right = st.columns([1.9, 1.05], gap="medium")
