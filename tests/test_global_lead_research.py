@@ -424,6 +424,51 @@ def test_global_research_uses_tavily_candidates_and_free_url_context(monkeypatch
     assert "https://example.com/about" in client.models.last_contents
 
 
+def test_global_research_wires_free_tavily_search_before_gemini_url_context(monkeypatch):
+    captured = {"search_calls": []}
+    response = {
+        "text": json.dumps({"companies": []}),
+        "candidates": [{
+            "url_context_metadata": {
+                "url_metadata": [{
+                    "retrieved_url": "https://example.com/about",
+                    "url_retrieval_status": "URL_RETRIEVAL_STATUS_SUCCESS",
+                }]
+            }
+        }],
+    }
+    client = FakeClient(response)
+
+    def fake_search(query, *, api_key, max_results):
+        captured["search_calls"].append((query, api_key, max_results))
+        return [{
+            "url": "https://example.com/about",
+            "title": "Example company",
+            "content": "Public business profile",
+        }]
+
+    monkeypatch.setattr(research, "get_secret", lambda name: "test-tavily-key" if name == "TAVILY_API_KEY" else None)
+    monkeypatch.setattr(research, "search_public_web", fake_search)
+    monkeypatch.setattr(research, "get_gemini_client", lambda: client)
+    monkeypatch.setattr(research.types, "GenerateContentConfig", lambda **kwargs: captured.update({"config": kwargs}) or kwargs)
+    monkeypatch.setattr(research, "get_model_name", lambda: "test-model")
+    monkeypatch.setattr(research, "log_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(research, "audit_event", lambda *_args, **_kwargs: True)
+
+    result = research.research_global_companies(
+        FakeDB(), "industrial automation prospects", market_country="Germany"
+    )
+
+    assert result["saved_count"] == 0
+    assert len(captured["search_calls"]) == 1
+    query, key, limit = captured["search_calls"][0]
+    assert "Germany" in query
+    assert key == "test-tavily-key"
+    assert limit == 12
+    assert captured["config"]["tools"] == [{"url_context": {}}]
+    assert "https://example.com/about" in client.models.last_contents
+
+
 def test_lead_research_and_market_write_deny_missing_auth_session_when_enforced(monkeypatch):
     import jarvis_common
     import pytest
