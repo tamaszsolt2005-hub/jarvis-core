@@ -206,8 +206,11 @@ def test_normal_chat_uses_retrieved_context_and_bounded_recent_history():
 def test_empty_model_response_is_treated_as_failure_not_success():
     branch = _top_level_prompt_branch()
     source = ast.get_source_segment(SOURCE, branch)
-    normal_start = source.index('else:\n            with st.chat_message("assistant"):')
-    normal_chat = source[normal_start:]
+    normal_branch = re.search(
+        r'else:\\s+with st\\.chat_message\\("assistant"\\):', source
+    )
+    assert normal_branch, "normal assistant response branch must be present"
+    normal_chat = source[normal_branch.start():]
     _call_positions(normal_chat, [
         "answer = generate_text(",
         'if not answer:',
