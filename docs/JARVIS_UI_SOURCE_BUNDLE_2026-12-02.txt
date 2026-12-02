@@ -1,22 +1,22 @@
 JARVIS — UI SOURCE BUNDLE
 Generated from GitHub branch: preview/jarvis-latest-main-2026-12-02
-Source base commit: latest branch state at bundle generation
+Source base commit: 80d48a66ab0d4b90f5e03fcb483f313ee4eb9489
 Generated: 2026-12-02
 Included complete UI source files: 10
-Total source lines: 8204
-Total characters (excluding separators): 448785
+Total source lines: 8406
+Total characters (excluding separators): 459958
 
 CONTENTS
-01. dashboard.py — 3602 lines
-02. jarvis_visual_system.py — 95 lines
-03. jarvis_home_dashboard.py — 379 lines
-04. company_research_ops_dashboard.py — 239 lines
-05. system_control_dashboard.py — 231 lines
-06. lead_review_dashboard.py — 1243 lines
-07. lead_customer_dashboard.py — 496 lines
-08. lead_email_dashboard.py — 758 lines
-09. data_quality_guardian.py — 496 lines
-10. jarvis_analytics.py — 665 lines
+01. dashboard.py — 3674 lines
+02. jarvis_visual_system.py — 219 lines
+03. jarvis_home_dashboard.py — 389 lines
+04. company_research_ops_dashboard.py — 238 lines
+05. system_control_dashboard.py — 227 lines
+06. lead_review_dashboard.py — 1239 lines
+07. lead_customer_dashboard.py — 495 lines
+08. lead_email_dashboard.py — 753 lines
+09. data_quality_guardian.py — 492 lines
+10. jarvis_analytics.py — 680 lines
 
 NOTE: Files are concatenated verbatim below. Each file begins and ends with an explicit separator.
 
@@ -39,7 +39,7 @@ import json
 import secrets
 import time
 from uuid import uuid4
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from html import escape as html_escape
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -115,7 +115,12 @@ from company_research_ops_dashboard import render_company_research_ops_page
 from system_control_dashboard import render_system_control_page
 from lead_research_actions import enqueue_single_lead_research
 from jarvis_home_dashboard import render_dashboard_home
-from jarvis_visual_system import inject_jarvis_visual_system, render_workspace_eyebrow
+from jarvis_visual_system import (
+    hide_chat_composer,
+    inject_jarvis_visual_system,
+    render_nav_label,
+    render_page_header,
+)
 
 
 def audit_event(*args: Any, **kwargs: Any) -> bool:
@@ -148,14 +153,72 @@ inject_jarvis_visual_system()
 
 
 
+def _build_crm_task_bridge_rows(
+    lifecycle_rows: list[dict[str, Any]],
+    approved_lead_ids: set[str],
+    lead_rows: list[dict[str, Any]],
+    task_rows: list[dict[str, Any]],
+    *,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """Build a read-only CRM next-action view joined only to approved, known leads."""
+    today_value = today if isinstance(today, date) else date.today()
+    approved_ids = {str(value) for value in approved_lead_ids if value}
+    leads_by_id = {
+        str(lead.get("id")): lead
+        for lead in lead_rows
+        if isinstance(lead, dict) and lead.get("id")
+    }
+    closed_statuses = {
+        "done", "completed", "complete", "closed", "cancelled", "canceled",
+        "kész", "befejezett", "archived",
+    }
+    open_tasks_by_lead: dict[str, list[dict[str, Any]]] = {}
+    for task in task_rows:
+        if not isinstance(task, dict):
+            continue
+        lead_id = str(task.get("lead_id") or "")
+        status = str(task.get("status") or "open").strip().casefold()
+        if lead_id and status not in closed_statuses:
+            open_tasks_by_lead.setdefault(lead_id, []).append(task)
+
+    rows: list[dict[str, Any]] = []
+    for state in lifecycle_rows:
+        if not isinstance(state, dict):
+            continue
+        lead_id = str(state.get("lead_id") or "")
+        lead = leads_by_id.get(lead_id)
+        action = str(state.get("next_action") or "").strip()
+        if not lead_id or lead_id not in approved_ids or not lead or not action:
+            continue
+        raw_due = str(state.get("next_action_due") or "").strip()
+        due_date = None
+        if raw_due:
+            try:
+                due_date = date.fromisoformat(raw_due[:10])
+            except (TypeError, ValueError):
+                due_date = None
+        overdue = due_date is not None and due_date < today_value
+        linked_tasks = open_tasks_by_lead.get(lead_id, [])
+        first_task_title = next(
+            (str(task.get("title") or "").strip() for task in linked_tasks if str(task.get("title") or "").strip()),
+            "—",
+        )
+        rows.append({
+            "Cég": str(lead.get("company_name") or "Névtelen cég"),
+            "Következő teendő": action[:240],
+            "Határidő": due_date.isoformat() if due_date else (raw_due[:32] or "—"),
+            "Állapot": "LEJÁRT" if overdue else "Aktív",
+            "Kapcsolt nyitott feladat": len(linked_tasks),
+            "Feladatcím": first_task_title,
+            "Leadazonosító": lead_id,
+        })
+    return rows
+
+
 def render_tasks_page(db: Any) -> None:
     """Render a read-only task workspace; all mutations remain in chat approval flow."""
-    render_workspace_eyebrow("DAILY OPERATIONS / TASK MANAGEMENT", st)
-    st.title("Feladatközpont")
-    st.caption(
-        "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás "
-        "a chatben, külön jóváhagyással történik."
-    )
+    render_page_header("Feladatközpont", "A feladatok itt áttekinthetők és szűrhetők. Létrehozás, módosítás és lezárás a chatben, külön jóváhagyással történik.", "NAPI MŰKÖDÉS / FELADATKÖZPONT", streamlit_api=st)
     task_status: dict[str, Any] = {}
     tasks = _safe_rows(
         db, "tasks",
@@ -356,12 +419,7 @@ def render_tasks_page(db: Any) -> None:
 
 def render_opportunity_center_page(db: Any) -> None:
     """Evidence-linked opportunity browser with explicit, RBAC-protected approval."""
-    render_workspace_eyebrow("COMPANY INTELLIGENCE / MARKET OPPORTUNITIES", st)
-    st.title("Opportunity Center")
-    st.caption(
-        "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. "
-        "Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba."
-    )
+    render_page_header("Opportunity Center", "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba.", "CÉGINTELLIGENCIA / PIACI LEHETŐSÉGEK", streamlit_api=st)
     if st.button("◈  Adatminőség-figyelő megnyitása", key="jarvis_opportunity_data_quality_guardian"):
         st.session_state["_jarvis_show_data_quality_guardian"] = True
     if st.session_state.get("_jarvis_show_data_quality_guardian"):
@@ -538,30 +596,6 @@ def render_opportunity_center_page(db: Any) -> None:
                 "A WTP- és pilot-kapukhoz külön bizonyíték és emberi jóváhagyás szükséges."
             )
 
-
-def _safe_research_source_url(value: Any) -> str | None:
-    """Allow only public-looking HTTP(S) source links from stored dossier data."""
-    from urllib.parse import urlparse
-
-    raw = str(value or "").strip()
-    if not raw or len(raw) > 2048:
-        return None
-    try:
-        parsed = urlparse(raw)
-        host = (parsed.hostname or "").casefold()
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not host
-            or parsed.username
-            or parsed.password
-            or host in {"localhost", "localhost.localdomain"}
-            or host.endswith(".localhost")
-            or host.endswith(".local")
-        ):
-            return None
-        return raw
-    except ValueError:
-        return None
 
     with intelligence_tab:
         st.subheader("Közös bizonyíték- és forrásnyilvántartás")
@@ -1215,14 +1249,33 @@ def _safe_research_source_url(value: Any) -> str | None:
                                 st.markdown(f"[Forrás megnyitása]({url})")
 
 
+
+def _safe_research_source_url(value: Any) -> str | None:
+    """Allow only public-looking HTTP(S) source links from stored dossier data."""
+    from urllib.parse import urlparse
+
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 2048:
+        return None
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").casefold()
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not host
+            or parsed.username
+            or parsed.password
+            or host in {"localhost", "localhost.localdomain"}
+            or host.endswith(".localhost")
+            or host.endswith(".local")
+        ):
+            return None
+        return raw
+    except ValueError:
+        return None
 def render_settings_page() -> None:
     """Render safe, read-only runtime settings and explicitly triggered diagnostics."""
-    render_workspace_eyebrow("SYSTEM / CONFIGURATION & ACCESS", st)
-    st.title("Beállítások")
-    st.caption(
-        "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, "
-        "és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat."
-    )
+    render_page_header("Beállítások", "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat.", "RENDSZER / KONFIGURÁCIÓ ÉS HOZZÁFÉRÉS", streamlit_api=st)
 
     auth_mode = _auth_login_enabled()
     role = str(st.session_state.get("_jarvis_user_role") or "legacy dashboard")
@@ -1324,16 +1377,7 @@ def render_settings_page() -> None:
 
 def render_company_research_page(db: Any) -> None:
     """Render a read-only, evidence-first company dossier workspace."""
-    st.markdown(
-        '<div class="jarvis-page-eyebrow">COMPANY INTELLIGENCE / RESEARCH</div>',
-        unsafe_allow_html=True,
-    )
-    st.title("Cégkutatási előzmények")
-    st.caption(
-        "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és "
-        "bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást "
-        "és nem módosít üzleti rekordot."
-    )
+    render_page_header("Cégkutatási előzmények", "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást és nem módosít üzleti rekord.", "CÉGINTELLIGENCIA / KUTATÁSI ELŐZMÉNYEK", streamlit_api=st)
     if _auth_login_enabled():
         st.info(
             "Az egyéni Supabase Auth-munkamenetekhez a cégkutatási előzménytábla "
@@ -1668,12 +1712,7 @@ def render_company_research_page(db: Any) -> None:
 
 def render_audit_admin_page() -> None:
     """Render the audit viewer only after a separately verified Supabase admin login."""
-    render_workspace_eyebrow("GOVERNANCE / AUDIT & COMPLIANCE", st)
-    st.title("Központi auditnapló")
-    st.caption(
-        "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó "
-        "nem ad hozzáférést az auditbejegyzésekhez."
-    )
+    render_page_header("Központi auditnapló", "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó nem ad hozzáférést az auditbejegyzésekhez.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st)
     session_key = "_jarvis_audit_admin_session"
     session = st.session_state.get(session_key)
 
@@ -1953,6 +1992,7 @@ def _auth_session_kwargs() -> dict[str, Any]:
     return {"auth_session": st.session_state.get("_jarvis_auth_session")}
 
 
+AUTH_SESSION_TTL_SECONDS = 8 * 60 * 60  # 8 órás dashboard munkamenet
 PENDING_APPROVAL_TTL_SECONDS = 5 * 60
 
 
@@ -2225,6 +2265,7 @@ def authenticated() -> bool:
         session = st.session_state.get("_jarvis_auth_session")
         if isinstance(session, dict):
             try:
+                # Verify once per rerun and cache only inside authenticated workspaces.
                 dashboard_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = dashboard_db
                 st.session_state["authenticated"] = True
@@ -2763,48 +2804,68 @@ with st.sidebar:
                 st.session_state.pop(key, None)
             st.rerun()
 
+    render_nav_label("MUNKATERÜLET")
+
     chat_clicked = st.button(
         "◉   Chat",
         key="jarvis_nav_chat",
         type="primary" if current_page == "chat" else "secondary",
         width="stretch",
     )
+
     leads_clicked = st.button(
         "▣   Leadkezelő",
         key="jarvis_nav_leads",
         type="primary" if current_page == "leads" else "secondary",
         width="stretch",
     )
-    email_center_clicked = st.button(
-        "✉   E-mail központ",
-        key="jarvis_nav_email_center",
-        type="primary" if current_page == "email_center" else "secondary",
-        width="stretch",
-    )
-    customer_clicked = st.button(
-        "♧   Ügyfélkapcsolatok",
-        key="jarvis_nav_customers",
-        type="primary" if current_page == "customers" else "secondary",
-        width="stretch",
-    )
-    tasks_clicked = st.button(
-        "☑   Feladatok",
-        key="jarvis_nav_tasks",
-        type="primary" if current_page == "tasks" else "secondary",
-        width="stretch",
-    )
-    analytics_clicked = st.button(
-        "▥   Analitika",
-        key="jarvis_nav_analytics",
-        type="primary" if current_page == "analytics" else "secondary",
-        width="stretch",
-    )
+
     research_clicked = st.button(
         "⌕   Cégkutatás",
         key="jarvis_nav_research",
         type="primary" if current_page == "research" else "secondary",
         width="stretch",
     )
+
+    opportunity_clicked = st.button(
+        "✧   Opportunity Center",
+        key="jarvis_nav_opportunities",
+        type="primary" if current_page == "opportunities" else "secondary",
+        width="stretch",
+    )
+
+    render_nav_label("ÜGYFÉLKEZELÉS")
+
+    customer_clicked = st.button(
+        "♧   Ügyfélkapcsolatok",
+        key="jarvis_nav_customers",
+        type="primary" if current_page == "customers" else "secondary",
+        width="stretch",
+    )
+
+    email_center_clicked = st.button(
+        "✉   E-mail központ",
+        key="jarvis_nav_email_center",
+        type="primary" if current_page == "email_center" else "secondary",
+        width="stretch",
+    )
+
+    tasks_clicked = st.button(
+        "☑   Feladatok",
+        key="jarvis_nav_tasks",
+        type="primary" if current_page == "tasks" else "secondary",
+        width="stretch",
+    )
+
+    render_nav_label("FELÜGYELET ÉS ELEMZÉS")
+
+    analytics_clicked = st.button(
+        "▥   Analitika",
+        key="jarvis_nav_analytics",
+        type="primary" if current_page == "analytics" else "secondary",
+        width="stretch",
+    )
+
     research_ops_clicked = False
     if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"):
         research_ops_clicked = st.button(
@@ -2813,6 +2874,7 @@ with st.sidebar:
             type="primary" if current_page == "research_ops" else "secondary",
             width="stretch",
         )
+
     system_control_clicked = False
     if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.manage"):
         system_control_clicked = st.button(
@@ -2821,24 +2883,23 @@ with st.sidebar:
             type="primary" if current_page == "system_control" else "secondary",
             width="stretch",
         )
-    opportunity_clicked = st.button(
-        "✧   Opportunity Center",
-        key="jarvis_nav_opportunities",
-        type="primary" if current_page == "opportunities" else "secondary",
-        width="stretch",
-    )
+
+    render_nav_label("ADMINISZTRÁCIÓ")
+
     audit_clicked = st.button(
         "▤   Audit napló",
         key="jarvis_nav_audit",
         type="primary" if current_page == "audit" else "secondary",
         width="stretch",
     )
+
     settings_clicked = st.button(
         "⚙   Beállítások",
         key="jarvis_nav_settings",
         type="primary" if current_page == "settings" else "secondary",
         width="stretch",
     )
+
     st.markdown(
         '<div class="jarvis-sidebar-status">'
         '<span class="jarvis-status-dot"></span><strong>Munkamenet aktív</strong>'
@@ -2885,12 +2946,12 @@ if settings_clicked:
     st.rerun()
 
 if st.session_state.get("jarvis_page") == "settings":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     render_settings_page()
     st.stop()
 
 if st.session_state.get("jarvis_page") == "leads":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         lead_db = st.session_state.get("_jarvis_db")
         if lead_db is None:
@@ -2925,7 +2986,7 @@ if st.session_state.get("jarvis_page") == "leads":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "email_center":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         email_db = st.session_state.get("_jarvis_db")
         if email_db is None:
@@ -2949,7 +3010,7 @@ if st.session_state.get("jarvis_page") == "email_center":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "customers":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         customer_db = st.session_state.get("_jarvis_db")
         if customer_db is None:
@@ -2971,7 +3032,7 @@ if st.session_state.get("jarvis_page") == "customers":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "opportunities":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         opportunity_db = st.session_state.get("_jarvis_db")
         if opportunity_db is None:
@@ -2985,12 +3046,22 @@ if st.session_state.get("jarvis_page") == "opportunities":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "audit":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
+    # Keep the ordinary workspace client available, but never use it for audit rows.
+    # Audit access remains gated by the independent, verified Supabase Auth admin session.
+    if "_jarvis_db" not in st.session_state:
+        try:
+            st.session_state["_jarvis_db"] = _get_dashboard_supabase()
+        except Exception as exc:
+            report_error(
+                exc, module="dashboard", operation="audit_workspace_client",
+                severity="warning",
+            )
     render_audit_admin_page()
     st.stop()
 
 if st.session_state.get("jarvis_page") == "tasks":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         tasks_db = st.session_state.get("_jarvis_db")
         if tasks_db is None:
@@ -3015,7 +3086,7 @@ if st.session_state.get("jarvis_page") == "analytics":
         st.error("Az analitika megtekintéséhez admin jogosultság szükséges.")
         st.stop()
     # st.chat_input is anchored in Streamlit's global bottom container; hide it on this page.
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         analytics_db = st.session_state.get("_jarvis_db")
         if analytics_db is None:
@@ -3029,7 +3100,7 @@ if st.session_state.get("jarvis_page") == "analytics":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "system_control":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     system_role = st.session_state.get("_jarvis_user_role")
     try:
         system_db = st.session_state.get("_jarvis_db")
@@ -3046,7 +3117,7 @@ if st.session_state.get("jarvis_page") == "system_control":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "research_ops":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     ops_role = st.session_state.get("_jarvis_user_role")
     if not _auth_login_enabled() or not has_permission(ops_role, "research.read"):
         st.error("A kutatási műveletek megtekintéséhez ellenőrzött Auth-fiók szükséges.")
@@ -3066,7 +3137,7 @@ if st.session_state.get("jarvis_page") == "research_ops":
     st.stop()
 
 if st.session_state.get("jarvis_page") == "research":
-    st.markdown('<style>[data-testid="stBottom"] { display:none !important; }</style>', unsafe_allow_html=True)
+    hide_chat_composer()
     try:
         research_db = st.session_state.get("_jarvis_db")
         if research_db is None:
@@ -3104,7 +3175,8 @@ home_db = st.session_state.get("_jarvis_db")
 if home_db is None:
     try:
         home_db = _get_dashboard_supabase()
-        st.session_state["_jarvis_db"] = home_db
+        if _auth_login_enabled():
+            st.session_state["_jarvis_db"] = home_db
     except Exception as exc:
         report_error(exc, module="dashboard", operation="load_home_overview_client", severity="warning")
         home_db = None
@@ -3627,10 +3699,10 @@ if prompt:
         st.session_state.chat.append(("assistant", f"A művelet itt akadt el: {stage}. {guidance}"))
 
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: dashboard.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: jarvis_visual_system.py
@@ -3651,7 +3723,7 @@ _CSS = r"""
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 :root{--j-bg:#090e17;--j-surface:#0f1623;--j-surface-2:#141d2d;--j-surface-3:#1a2538;--j-line:#222d42;--j-line-strong:#32415c;--j-text:#e9eef6;--j-text-2:#b4c0d4;--j-muted:#8393ad;--j-accent:#4da6ff;--j-accent-strong:#2f8bea;--j-accent-soft:rgba(77,166,255,.12);--j-ok:#3fcf9b;--j-warn:#f0b866;--j-danger:#f2788a;--j-r-ctl:8px;--j-r-panel:12px;--j-r-hero:18px;--j-font:"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
 html,body,[data-testid="stApp"],[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stMainBlockContainer"]{background:var(--j-bg)!important;color:var(--j-text)!important;font-family:var(--j-font)!important;font-size:15px;-webkit-font-smoothing:antialiased}
-[data-testid="stAppViewContainer"]{background:radial-gradient(ellipse 60% 40% at 90% -10%,rgba(47,139,234,.10),transparent 70%),var(--j-bg)!important}[data-testid="stHeader"]{background:transparent!important}#MainMenu,footer,[data-testid="stDecoration"],[data-testid="stToolbar"]{visibility:hidden;height:0}
+[data-testid="stAppViewContainer"]{background:var(--j-bg)!important}[data-testid="stHeader"]{background:transparent!important}#MainMenu,footer,[data-testid="stDecoration"]{visibility:hidden;height:0}
 .block-container{max-width:1600px!important;padding:2rem clamp(18px,3vw,48px) 6.5rem!important}[data-testid="stVerticalBlock"]{gap:.85rem}[data-testid="stHorizontalBlock"]{gap:1rem}hr{border-color:var(--j-line)!important}::selection{background:rgba(77,166,255,.35)}
 [data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{color:var(--j-text-2);line-height:1.65;font-size:.95rem}[data-testid="stMarkdownContainer"] strong{color:var(--j-text);font-weight:600}[data-testid="stMarkdownContainer"] a{color:var(--j-accent);text-underline-offset:3px}[data-testid="stMarkdownContainer"] code{background:var(--j-surface-3);color:#cfe4ff;border-radius:5px;padding:.1em .4em}
 h1,[data-testid="stHeading"] h1,[data-testid="stMarkdownContainer"] h1{color:var(--j-text)!important;font-family:var(--j-font)!important;font-size:clamp(1.7rem,2.5vw,2.2rem)!important;font-weight:600!important;letter-spacing:-.025em!important;line-height:1.15!important}h2,[data-testid="stHeading"] h2,[data-testid="stMarkdownContainer"] h2{color:var(--j-text)!important;font-size:1.35rem!important;font-weight:600!important}h3,[data-testid="stHeading"] h3,[data-testid="stMarkdownContainer"] h3{color:var(--j-text)!important;font-size:1.05rem!important;font-weight:600!important}[data-testid="stCaptionContainer"] p{color:var(--j-muted)!important;font-size:.82rem!important;line-height:1.55!important}
@@ -3668,12 +3740,95 @@ h1,[data-testid="stHeading"] h1,[data-testid="stMarkdownContainer"] h1{color:var
 div.stButton>button,div[data-testid="stFormSubmitButton"]>button,[data-testid="stDownloadButton"] button{min-height:40px!important;padding:.5rem 1rem!important;border-radius:var(--j-r-ctl)!important;color:var(--j-text)!important;background:var(--j-surface-2)!important;border:1px solid var(--j-line-strong)!important;font-weight:500!important;box-shadow:none!important;transition:background .15s ease,border-color .15s ease!important}div.stButton>button:hover,div[data-testid="stFormSubmitButton"]>button:hover{background:var(--j-surface-3)!important;border-color:var(--j-accent)!important}div.stButton>button[kind="primary"],div[data-testid="stFormSubmitButton"]>button[kind="primary"]{color:#fff!important;background:var(--j-accent-strong)!important;border-color:var(--j-accent-strong)!important}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,[role="combobox"]:focus-visible{outline:2px solid var(--j-accent)!important;outline-offset:2px!important}
 [data-testid="stChatMessage"]{max-width:900px;margin:0 auto 1rem!important;padding:1rem 1.15rem!important;background:var(--j-surface)!important;border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;box-shadow:none!important}[data-testid="stChatMessage"] p,[data-testid="stChatMessage"] li{color:var(--j-text)!important;line-height:1.7!important}[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]){background:var(--j-accent-soft)!important;border-color:rgba(77,166,255,.3)!important}
-[data-testid="stBottom"]{background:linear-gradient(180deg,rgba(9,14,23,0),var(--j-bg) 35%)!important;border-top:0!important;padding:1rem clamp(16px,4vw,56px) 1.3rem!important}[data-testid="stChatInput"]{background:var(--j-surface-2)!important;border:1px solid var(--j-line-strong)!important;border-radius:14px!important;box-shadow:none!important}[data-testid="stChatInput"] textarea{color:var(--j-text)!important;caret-color:var(--j-accent)!important}
+[data-testid="stBottom"]{background:var(--j-bg)!important;border-top:0!important;padding:1rem clamp(16px,4vw,56px) 1.3rem!important}[data-testid="stChatInput"]{background:var(--j-surface-2)!important;border:1px solid var(--j-line-strong)!important;border-radius:14px!important;box-shadow:none!important}[data-testid="stChatInput"] textarea{color:var(--j-text)!important;caret-color:var(--j-accent)!important}
 .jarvis-home-hero{padding:clamp(20px,2.6vw,32px);margin:2px 0 20px;background:var(--j-surface);border:1px solid var(--j-line);border-left:3px solid var(--j-accent);border-radius:var(--j-r-hero)}.jarvis-welcome{text-align:left!important;padding:0!important}.jarvis-welcome h1{margin:0 0 6px!important;font-size:clamp(1.9rem,3.4vw,2.6rem)!important;font-weight:600!important}.jarvis-welcome p{color:var(--j-text-2)!important;line-height:1.5!important}.jarvis-prompts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 28px}.jarvis-prompt{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:0 14px;border:1px solid var(--j-line-strong);border-radius:var(--j-r-ctl);background:var(--j-surface);color:var(--j-text-2)}.jarvis-prompt:hover{border-color:var(--j-accent);background:var(--j-surface-2)}.jarvis-prompt-icon{color:var(--j-accent)}
 .jarvis-home-section-title{color:var(--j-text);font-size:1.08rem;font-weight:600}.jarvis-home-section-note,.jarvis-home-panel-note,.jarvis-module-description{color:var(--j-muted);font-size:.84rem;line-height:1.55}.jarvis-home-panel-title,.jarvis-module-title{color:var(--j-text);font-weight:600}.jarvis-home-stage,.jarvis-saas-option,.jarvis-evidence-card{padding:14px 16px;margin:8px 0;background:var(--j-surface);border:1px solid var(--j-line);border-radius:var(--j-r-panel)}.jarvis-home-stage-index,.jarvis-module-icon{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:var(--j-r-ctl);color:var(--j-accent);background:var(--j-accent-soft)}.jarvis-home-stage-label,.jarvis-evidence-text{color:var(--j-text)}.jarvis-home-stage-detail,.jarvis-home-activity-meta,.jarvis-saas-option-meta{color:var(--j-muted);font-size:.8rem}.jarvis-home-stage-value{color:var(--j-text);font-variant-numeric:tabular-nums}.jarvis-home-activity{display:flex;gap:12px;padding:11px 2px;border-bottom:1px solid var(--j-line)}.jarvis-home-activity-title{color:var(--j-text);font-weight:500}.jarvis-module-card{min-height:120px;padding:14px;display:flex;flex-direction:column;gap:7px}.jarvis-evidence-card{border-left:3px solid var(--j-accent)}.jarvis-empty-state,.jarvis-empty{padding:26px 20px;text-align:center;color:var(--j-text-2);border:1px dashed var(--j-line-strong);border-radius:var(--j-r-panel);background:var(--j-surface)}.jarvis-empty-state strong{display:block;color:var(--j-text)}
 .jarvis-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:.76rem;border:1px solid var(--j-line-strong);color:var(--j-text-2)}.jarvis-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.jarvis-pill.ok{color:var(--j-ok)}.jarvis-pill.warn{color:var(--j-warn)}.jarvis-pill.danger{color:var(--j-danger)}.jarvis-pill.info{color:var(--j-accent)}
 .jarvis-analytics-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:4px 0 18px;border-bottom:1px solid var(--j-line);margin-bottom:22px}.jarvis-analytics-title{display:flex;align-items:center;gap:15px}.jarvis-analytics-title .glyph{font-size:2rem;color:var(--j-accent)}.jarvis-analytics-title h1{font-size:1.9rem;line-height:1.1;margin:0;color:var(--j-text)}.jarvis-analytics-title p,.jarvis-analytics-status{color:var(--j-muted)}.jarvis-kpi{height:142px;position:relative;padding:17px;border-radius:var(--j-r-panel);border:1px solid var(--j-line);background:var(--j-surface)}.jarvis-kpi-value{color:var(--j-text);font-size:2rem;font-variant-numeric:tabular-nums}.jarvis-kpi-label{color:var(--j-text-2)}.jarvis-kpi-detail,.jarvis-panel-subtitle,.jarvis-recent-time{color:var(--j-muted)}.jarvis-empty{min-height:135px}.jarvis-recent{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--j-line)}.jarvis-recent-dot{width:9px;height:9px;border-radius:50%;background:var(--j-accent)}.jarvis-recent-dot.error{background:var(--j-danger)}.jarvis-recent-label{color:var(--j-text-2)}.jarvis-data-note{padding:12px 15px;border:1px solid var(--j-line);border-radius:var(--j-r-panel);background:var(--j-surface-2);color:var(--j-text-2)}
-@media(max-width:1100px){.block-container{padding-left:18px!important;padding-right:18px!important}[data-testid="stHorizontalBlock"]{gap:.75rem}}@media(max-width:760px){.block-container{padding:104px 14px 6rem!important}[data-testid="stSidebar"]>div:first-child{position:relative}.jarvis-sidebar-status{position:absolute;left:14px;bottom:14px;width:220px}[data-testid="stMain"]{margin-left:0!important;width:100%!important}.jarvis-topbar{position:fixed;top:60px;left:14px;right:14px;width:auto;z-index:1000;min-height:44px;padding:7px 12px;gap:10px;border:1px solid var(--j-line);border-radius:0 0 var(--j-r-panel) var(--j-r-panel);background:rgba(9,14,23,.96);backdrop-filter:blur(10px)}[data-testid="stMetric"]{min-height:92px;padding:12px!important}[data-testid="stTabs"] [role="tablist"]{overflow-x:auto;flex-wrap:nowrap}.jarvis-home-hero{padding:18px 16px}.jarvis-welcome h1{font-size:1.85rem!important}.jarvis-analytics-head{align-items:flex-start;flex-direction:column}.jarvis-analytics-status{align-self:flex-end}[data-testid="stBottom"]{padding:.7rem 12px 1rem!important}}@media(max-width:360px){.block-container{padding-top:112px!important}.jarvis-topbar{margin-bottom:40px!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media(max-width:1100px){.block-container{padding-left:18px!important;padding-right:18px!important}[data-testid="stHorizontalBlock"]{gap:.75rem}}@media(max-width:760px){[data-testid="stToolbar"]{visibility:visible!important;height:auto!important;display:flex!important;}.block-container{padding:104px 14px 6rem!important}[data-testid="stSidebar"]>div:first-child{position:relative}.jarvis-sidebar-status{position:absolute;left:14px;bottom:14px;width:220px}[data-testid="stMain"]{margin-left:0!important;width:100%!important}.jarvis-topbar{position:fixed;top:60px;left:14px;right:14px;width:auto;z-index:1000;min-height:44px;padding:7px 12px;gap:10px;border:1px solid var(--j-line);border-radius:0 0 var(--j-r-panel) var(--j-r-panel);background:rgba(9,14,23,.96);backdrop-filter:blur(10px)}[data-testid="stMetric"]{min-height:92px;padding:12px!important}[data-testid="stTabs"] [role="tablist"]{overflow-x:auto;flex-wrap:nowrap}.jarvis-home-hero{padding:18px 16px}.jarvis-welcome h1{font-size:1.85rem!important}.jarvis-analytics-head{align-items:flex-start;flex-direction:column}.jarvis-analytics-status{align-self:flex-end}[data-testid="stBottom"]{padding:.7rem 12px 1rem!important}}@media(max-width:360px){.block-container{padding-top:112px!important}.jarvis-topbar{margin-bottom:40px!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+
+[data-testid="stForm"]:has(input[placeholder="Írd be a jelszavad"]),[data-testid="stForm"]:has(input[autocomplete="current-password"]){max-width:740px;margin-left:auto!important;margin-right:auto!important}
+/* Shared component refinements: consistent hierarchy, density and responsive behavior. */
+[data-testid="stAppDeployButton"]{display:none!important}
+.jarvis-page-eyebrow{display:block;text-transform:uppercase;letter-spacing:.075em!important;font-size:.72rem!important;font-weight:600!important;margin:0 0 .45rem!important}
+.jarvis-page-subtitle{margin:.25rem 0 1.45rem!important;max-width:900px}
+[data-testid="stCaptionContainer"]{max-width:960px}
+[data-testid="stCaptionContainer"] p{color:var(--j-text-2)!important;font-size:.88rem!important;line-height:1.55!important}
+[data-testid="stHeading"]{margin-bottom:.2rem}
+[data-testid="stHeading"] h1{margin-bottom:.2rem!important}
+[data-testid="stHeading"] h2{margin-top:1.35rem!important;margin-bottom:.35rem!important}
+[data-testid="stHeading"] h3{margin-top:1rem!important;margin-bottom:.25rem!important}
+.jarvis-nav-label{padding-top:5px;text-transform:uppercase;letter-spacing:.09em;font-size:.68rem!important;font-weight:700!important}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.42rem}
+.jarvis-sidebar-status{position:static;left:auto;bottom:auto;width:auto;margin:22px 0 4px;box-shadow:none}
+.jarvis-home-section-title{margin:1.45rem 0 .25rem;font-size:1.02rem;letter-spacing:-.01em}
+.jarvis-home-section-note{margin:0 0 .7rem}
+.jarvis-home-stage{display:flex;align-items:center;gap:12px;min-height:84px;overflow:hidden}
+.jarvis-home-stage-copy{min-width:0;flex:1}
+.jarvis-home-stage-label{font-weight:600;line-height:1.35}
+.jarvis-home-stage-detail{line-height:1.4;overflow-wrap:anywhere}
+.jarvis-home-stage-value{margin-left:auto;text-align:right;font-size:1.15rem;font-weight:600;white-space:nowrap}
+.jarvis-home-activity{display:flex;align-items:flex-start;gap:12px;padding:13px 2px}
+.jarvis-home-activity-mark{width:7px;height:7px;flex:0 0 7px;margin-top:7px;border-radius:50%;background:var(--j-accent)}
+.jarvis-home-activity-main{flex:1;min-width:0}
+.jarvis-home-activity-title{line-height:1.4;overflow-wrap:anywhere}
+.jarvis-home-activity-meta{line-height:1.45;overflow-wrap:anywhere}
+.jarvis-module-card{min-height:142px;padding:16px;gap:9px}
+.jarvis-module-title{font-size:.96rem;line-height:1.4}
+.jarvis-module-description{line-height:1.55}
+.jarvis-evidence-card{overflow-wrap:anywhere}
+.jarvis-evidence-label{color:var(--j-accent);font-size:.76rem;font-weight:600;letter-spacing:.04em;margin-bottom:6px}
+.jarvis-kpi{height:auto;min-height:146px;padding:16px 16px 48px;border-top:2px solid var(--kpi-accent,var(--j-accent));overflow:hidden}
+.jarvis-kpi-top{display:flex;align-items:center;gap:13px;min-width:0}
+.jarvis-kpi-icon{flex:0 0 auto;font-size:1.55rem;color:var(--kpi-accent,var(--j-accent))}
+.jarvis-kpi-value{min-width:0;overflow-wrap:anywhere;font-size:clamp(1.45rem,2vw,1.9rem);font-weight:650}
+.jarvis-kpi-label{margin-top:7px;font-size:.86rem;font-weight:600;line-height:1.35}
+.jarvis-kpi-detail{font-size:.76rem;line-height:1.4;margin-top:3px}
+.jarvis-kpi-spark{position:absolute;left:14px;right:14px;bottom:7px;height:28px;opacity:.8}
+.jarvis-kpi-spark svg{display:block;width:100%;height:100%}
+.jarvis-panel-title{font-size:1.02rem;font-weight:650;color:var(--j-text);margin:0 0 4px}
+.jarvis-home-hero{margin:0 0 1.15rem;padding:22px 24px;border:1px solid var(--j-line);border-left:3px solid var(--j-accent);border-radius:var(--j-r-hero);background:var(--j-surface);overflow:hidden}
+.jarvis-home-hero h1{margin:.15rem 0 .4rem!important;font-size:clamp(1.75rem,3vw,2.25rem)!important;font-weight:650!important;letter-spacing:-.045em!important;line-height:1.12!important}
+.jarvis-home-hero p{margin:0;max-width:760px;color:var(--j-muted);font-size:.93rem;line-height:1.55}
+.jarvis-home-kicker{color:var(--j-accent);font-size:.8rem;font-weight:500;margin-bottom:8px}
+.jarvis-home-hero-subline{max-width:760px;margin:14px 0 0;color:var(--j-muted);font-size:.92rem;line-height:1.6}
+.jarvis-home-status{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1px solid rgba(63,207,155,.3);background:rgba(63,207,155,.08);color:var(--j-ok);font-size:.76rem;font-weight:500}
+.jarvis-home-status-dot{width:6px;height:6px;border-radius:50%;background:var(--j-ok)}
+.jarvis-analytics-status{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--j-line);border-radius:999px;background:var(--j-surface);font-size:.78rem}
+.jarvis-analytics-title{display:flex;align-items:center;gap:8px}
+.jarvis-empty-state,.jarvis-empty{line-height:1.6}
+[data-testid="stDataFrame"],[data-testid="stTable"]{max-width:100%;background:var(--j-surface)}
+[data-testid="stPlotlyChart"]{background:var(--j-surface)}
+[data-testid="stFileUploader"] section{border:1px dashed var(--j-line-strong)!important;border-radius:var(--j-r-panel)!important;background:var(--j-surface-2)!important}
+[data-testid="stProgressBar"]>div>div{background:var(--j-accent)!important}
+[data-testid="stCheckbox"] label,[data-testid="stRadio"] label,[data-testid="stToggle"] label{color:var(--j-text-2)!important}
+[data-testid="stTextArea"] textarea{line-height:1.55!important}
+[data-testid="stMarkdownContainer"] blockquote{border-left:3px solid var(--j-accent);color:var(--j-text-2);background:var(--j-surface-2);padding:.65rem 1rem;border-radius:0 var(--j-r-ctl) var(--j-r-ctl) 0}
+[data-testid="stAlert"] p{line-height:1.55}
+a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
+@media(max-width:900px){.jarvis-module-card{min-height:126px}.jarvis-kpi{min-height:134px;padding:13px 12px 45px}}
+@media(max-width:760px){
+.jarvis-sidebar-status{position:static;width:auto;margin:18px 0 4px}
+.jarvis-home-stage{gap:9px;padding:12px}.jarvis-home-stage-index{flex:0 0 30px}
+.jarvis-home-stage-value{font-size:1rem}.jarvis-module-card{min-height:0;padding:14px}
+.jarvis-analytics-head{gap:10px}.jarvis-home-hero{padding:18px 16px}.jarvis-kpi{min-height:128px}
+[data-testid="stMetricValue"]{font-size:clamp(1.25rem,5vw,1.65rem)!important}
+[data-testid="stTabs"] button[role="tab"]{padding:.45rem .7rem!important}
+[data-testid="stDataFrame"]{overflow-x:auto!important}
+}
+@media(prefers-reduced-motion:reduce){[data-testid="stButton"] button{transition:none!important}}
+/* KPI cards stay readable at laptop and phone widths without horizontal overflow. */
+.jarvis-kpi-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:stretch}
+.jarvis-kpi-grid>.jarvis-kpi{width:100%;min-width:0;max-width:none;min-height:146px;margin:0;box-sizing:border-box}
+/* Compact, responsive summary metrics used by operational workspaces. */
+.jarvis-summary-grid{display:grid;width:100%;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px;align-items:stretch}
+.jarvis-summary-metric{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:96px;padding:14px 16px;background:var(--j-surface);border:1px solid var(--j-line);border-radius:var(--j-r-panel);box-sizing:border-box}
+.jarvis-summary-label{color:var(--j-muted);font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
+.jarvis-summary-value{color:var(--j-text);font-size:clamp(1.35rem,2vw,1.8rem);font-weight:650;line-height:1.1;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:760px){.jarvis-summary-grid{gap:10px}.jarvis-summary-metric{min-height:84px;padding:12px}}
+@media(max-width:760px){.jarvis-kpi-grid{gap:12px}.jarvis-kpi-grid>.jarvis-kpi{min-height:128px}}
+
 """
 
 
@@ -3683,25 +3838,44 @@ def inject_jarvis_visual_system() -> None:
 
 
 def render_workspace_eyebrow(label: str, streamlit_api=None) -> None:
-    """Egységes, visszafogott oldalcímke."""
+    """Egységes, visszafogott oldalcímke, a bevett rövidítések megőrzésével."""
     ui = streamlit_api if streamlit_api is not None else st
-    text = str(label)[:100]
-    pretty = " / ".join(part.strip().capitalize() for part in text.split("/")) if text.isupper() else text
+    raw = str(label)[:100]
+    acronyms = {
+        "AI": "AI", "API": "API", "B2B": "B2B", "CRM": "CRM",
+        "JARVIS": "JARVIS", "KPI": "KPI", "RBAC": "RBAC",
+        "SAAS": "SaaS", "SQL": "SQL", "UI": "UI", "UX": "UX",
+    }
+    if raw.isupper():
+        pretty = " / ".join(
+            " ".join(acronyms.get(word, word.capitalize()) for word in part.strip().split())
+            for part in raw.split("/")
+        )
+    else:
+        pretty = raw
     ui.markdown(f'<div class="jarvis-page-eyebrow">{escape(pretty)}</div>', unsafe_allow_html=True)
 
 
 def render_page_header(title: str, subtitle: str = "", eyebrow: str = "", streamlit_api=None) -> None:
-    """Egységes oldalfej: címke, cím és leírás."""
+    """Egységes oldalfej, szemantikus Streamlit-címmel és leírással."""
     ui = streamlit_api if streamlit_api is not None else st
     if eyebrow:
         render_workspace_eyebrow(eyebrow, ui)
-    ui.title(title)
+    title_writer = getattr(ui, "title", None)
+    if callable(title_writer):
+        title_writer(str(title))
+    else:
+        ui.markdown(f"### {escape(str(title))}")
     if subtitle:
-        ui.markdown(f'<div class="jarvis-page-subtitle">{escape(subtitle)}</div>', unsafe_allow_html=True)
+        caption_writer = getattr(ui, "caption", None)
+        if callable(caption_writer):
+            caption_writer(str(subtitle))
+        else:
+            ui.markdown(escape(str(subtitle)))
 
 
 def render_nav_label(label: str) -> None:
-    """Oldalsávi csoportcímke."""
+    """Oldalsávi csoportcímke a navigáció logikai tagolásához."""
     st.markdown(f'<div class="jarvis-nav-label">{escape(str(label)[:40])}</div>', unsafe_allow_html=True)
 
 
@@ -3712,29 +3886,51 @@ def status_pill(text: str, tone: str = "info") -> str:
 
 
 def render_empty_state(title: str, hint: str = "", streamlit_api=None) -> None:
-    """Üres állapot és rövid útmutatás.
-/* Additional retained component classes used by the home and analytics views. */
-.jarvis-home-kicker{color:var(--j-accent);font-size:.8rem;font-weight:500;margin-bottom:8px}
-.jarvis-home-hero-subline{max-width:760px;margin:14px 0 0;color:var(--j-muted);font-size:.92rem;line-height:1.6}
-.jarvis-home-stage-copy{min-width:0;flex:1}
-.jarvis-home-activity-mark{width:7px;height:7px;flex:0 0 7px;margin-top:7px;border-radius:50%;background:var(--j-accent)}
-.jarvis-home-activity-main{flex:1;min-width:0}
-.jarvis-home-status{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1px solid rgba(63,207,155,.3);background:rgba(63,207,155,.08);color:var(--j-ok);font-size:.76rem;font-weight:500}
-.jarvis-home-status-dot{width:6px;height:6px;border-radius:50%;background:var(--j-ok)}
-.jarvis-evidence-label{color:var(--j-accent);font-size:.78rem;font-weight:500;margin-bottom:5px}
-.jarvis-kpi-top{display:flex;align-items:center;gap:13px;position:relative;z-index:1}
-.jarvis-kpi-icon{font-size:1.8rem;color:var(--j-accent)}
-.jarvis-kpi-spark{position:absolute;left:14px;right:14px;bottom:6px;height:30px;opacity:.9}
-.jarvis-kpi-spark svg{width:100%;height:100%}
-.jarvis-panel-title{font-size:1.05rem;font-weight:600;color:var(--j-text);margin:0 0 3px}
-"""
+    """Üres állapot és rövid útmutatás."""
     ui = streamlit_api if streamlit_api is not None else st
-    ui.markdown(f'<div class="jarvis-empty-state"><strong>{escape(title)}</strong>{escape(hint)}</div>', unsafe_allow_html=True)
+    ui.markdown(
+        f'<div class="jarvis-empty-state"><strong>{escape(str(title))}</strong>'
+        f'{escape(str(hint))}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+
+def render_summary_metrics(metrics, streamlit_api=None) -> None:
+    """Render accessible, responsive summary cards with consistent spacing."""
+    ui = streamlit_api if streamlit_api is not None else st
+    cards = []
+    for item in metrics or []:
+        if not isinstance(item, (tuple, list)) or len(item) < 2:
+            continue
+        label, value = item[0], item[1]
+        safe_label = escape(str(label or "")[:120])
+        safe_value = escape("—" if value is None else str(value)[:100])
+        cards.append(
+            '<article class="jarvis-summary-metric">'
+            f'<div class="jarvis-summary-label">{safe_label}</div>'
+            f'<div class="jarvis-summary-value">{safe_value}</div>'
+            '</article>'
+        )
+    if cards:
+        ui.markdown(
+            '<section class="jarvis-summary-grid" role="group" aria-label="Összefoglaló mutatók">'
+            + "".join(cards)
+            + '</section>',
+            unsafe_allow_html=True,
+        )
+
+
+
+def hide_chat_composer(streamlit_api=None) -> None:
+    """Hide Streamlit's global chat composer on non-chat workspaces."""
+    ui = streamlit_api if streamlit_api is not None else st
+    ui.markdown('<style>[data-testid="stBottom"]{display:none!important}</style>', unsafe_allow_html=True)
+
 
 ----------------------------------------------------------------------------------------------------
 END FILE: jarvis_visual_system.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: jarvis_home_dashboard.py
@@ -3879,9 +4075,11 @@ def _render_module_groups(show_research_ops: bool) -> None:
             f'<div class="jarvis-home-section-title">{escape(group_title)}</div>',
             unsafe_allow_html=True,
         )
-        for start in range(0, len(modules), 3):
-            columns = st.columns(3, gap="large")
-            for column, item in zip(columns, modules[start:start + 3]):
+        # Four-card groups use a balanced 2x2 grid; three-card groups stay on one row.
+        column_count = 3 if len(modules) == 3 else 2
+        for start in range(0, len(modules), column_count):
+            columns = st.columns(column_count, gap="large")
+            for column, item in zip(columns, modules[start:start + column_count]):
                 icon, title, description, page_key = item
                 with column:
                     with st.container(border=True):
@@ -3910,6 +4108,14 @@ def render_dashboard_home(
     cache_scope: str,
 ) -> None:
     """Render a read-only, data-backed intelligence overview and module launcher."""
+    st.markdown(
+        '<section class="jarvis-home-hero jarvis-welcome">'
+        '<div class="jarvis-home-kicker">PRIVATE BUSINESS INTELLIGENCE</div>'
+        '<h1>Üdvözöllek!</h1>'
+        '<p>Vállalati bizonyítékok, piaci lehetőségek és következő üzleti lépések egyetlen munkaterületen.</p>'
+        '</section>',
+        unsafe_allow_html=True,
+    )
     refresh_col, freshness_col = st.columns([1, 4])
     with refresh_col:
         refresh = st.button("↻  Adatok frissítése", key="jarvis_home_refresh", width="stretch")
@@ -4119,10 +4325,10 @@ def render_dashboard_home(
     st.markdown('<div class="jarvis-home-section-title">Munkaterületek</div>', unsafe_allow_html=True)
     _render_module_groups(show_research_ops=show_research_ops)
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: jarvis_home_dashboard.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: company_research_ops_dashboard.py
@@ -4140,7 +4346,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 def _rpc_payload(response: Any, *, operation: str) -> dict[str, Any]:
@@ -4248,9 +4454,7 @@ def set_worker_paused(db: Any, *, paused: bool, note: str) -> dict[str, Any]:
 
 
 def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
-    render_workspace_eyebrow("SYSTEM OPERATIONS / RESEARCH WORKERS", st)
-    st.title("Kutatási műveletek")
-    st.caption("A cégkutatási worker állapota, feladatai és napi költségkerete.")
+    render_page_header("Kutatási műveletek", "A cégkutatási worker állapota, feladatai és napi költségkerete.", "SYSTEM OPERATIONS / RESEARCH WORKERS", streamlit_api=st)
     if not auth_enabled or role not in {"admin", "operator", "reader"}:
         st.error("Ehhez az oldalhoz ellenőrzött Supabase Auth-fiók szükséges.")
         return
@@ -4279,9 +4483,10 @@ def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str |
         ("Sikeres", "succeeded"),
         ("Hibazsák", "dead_letter"),
     )
-    columns = st.columns(len(labels))
-    for column, (label, key) in zip(columns, labels):
-        column.metric(label, _nonnegative_int(counts.get(key, 0)))
+    render_summary_metrics(
+        [(label, _nonnegative_int(counts.get(key, 0))) for label, key in labels],
+        streamlit_api=st,
+    )
 
     budget = state.get("budget_today") if isinstance(state.get("budget_today"), dict) else {}
     reserved = _nonnegative_int(budget.get("reserved_microusd", 0)) / 1_000_000
@@ -4367,10 +4572,10 @@ def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str |
     else:
         st.caption("Még nincs worker-audit esemény.")
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: company_research_ops_dashboard.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: system_control_dashboard.py
@@ -4395,7 +4600,7 @@ from company_research_ops_dashboard import (
     load_worker_control_state,
     set_worker_paused,
 )
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics, render_workspace_eyebrow  # legacy test seam
 
 
 def _render_automation_card(
@@ -4425,12 +4630,7 @@ def render_system_control_page(
     role: str | None,
 ) -> None:
     """Render the central automation and safety-control page."""
-    render_workspace_eyebrow("SYSTEM CONTROL / AUTOMATION GOVERNANCE", st)
-    st.title("Rendszervezérlő")
-    st.caption(
-        "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk "
-        "egyetlen felügyeleti nézetben."
-    )
+    render_page_header("Rendszervezérlő", "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk egyetlen felügyeleti nézetben.", "SYSTEM CONTROL / AUTOMATION GOVERNANCE", streamlit_api=st)
 
     if not auth_enabled or not has_permission(role, "research.manage"):
         st.error("A Rendszervezérlő használatához adminisztrátori vagy operátori jogosultság szükséges.")
@@ -4555,9 +4755,10 @@ def render_system_control_page(
     counts = state.get("counts") if isinstance(state.get("counts"), dict) else {}
     labels = (("Várakozik", "queued"), ("Fut", "running"), ("Újrapróbálás", "retry_wait"),
               ("Sikeres", "succeeded"), ("Hibazsák", "dead_letter"))
-    metrics = st.columns(len(labels))
-    for column, (label, key) in zip(metrics, labels):
-        column.metric(label, _nonnegative_int(counts.get(key, 0)))
+    render_summary_metrics(
+        [(label, _nonnegative_int(counts.get(key, 0))) for label, key in labels],
+        streamlit_api=st,
+    )
 
     budget = state.get("budget_today") if isinstance(state.get("budget_today"), dict) else {}
     reserved = _nonnegative_int(budget.get("reserved_microusd", 0)) / 1_000_000
@@ -4607,10 +4808,10 @@ def render_system_control_page(
         "- Minden módosítás admin/operator jogosultságot és kötelező indoklást igényel, auditnaplóba kerül."
     )
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: system_control_dashboard.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: lead_review_dashboard.py
@@ -4630,7 +4831,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
@@ -4865,15 +5066,7 @@ def render_lead_review_page(
     research_saas_fn: Any = None,
 ) -> None:
     """Render the ranked lead queue; outbound email is deliberately out of scope."""
-    # Page-local styling. The JARVIS sidebar and global application shell are untouched.
-    
-    render_workspace_eyebrow("COMPANY INTELLIGENCE / LEAD & SAAS", st)
-    st.title("Leadkezelő")
-    st.caption(
-        "A 0–100 pontos kutatási prioritás kizárólag a legfrissebb, forrásolt snapshot strukturált értékeléséből "
-        "készül; hiányzó vagy elégtelen bizonyíték esetén a lead pontozatlan marad. "
-        "A pontszám kutatási triázs, nem vásárlási szándék vagy kapcsolatfelvételi engedély."
-    )
+    render_page_header("Leadkezelő", "A 0–100 pontos kutatási prioritás kizárólag a legfrissebb, forrásolt snapshot strukturált értékeléséből készül; hiányzó vagy elégtelen bizonyíték esetén a lead pontozatlan marad. A pontszám kutatási triázs, nem vásárlási szándék vagy kapcsolatfelvételi engedély.", "CÉGINTELLIGENCIA / LEAD ÉS SAAS", streamlit_api=st)
     can_decide = auth_enabled and str(role or "") in {"admin", "operator"}
     if not auth_enabled:
         st.info("A leadek megtekinthetők, de döntést csak egyéni Supabase Auth + RBAC munkamenetben lehet rögzíteni.")
@@ -4960,12 +5153,16 @@ def render_lead_review_page(
     pending = [row for row in ranked if row["_review_status"] == "pending"]
     approved = [row for row in ranked if row["_review_status"] == "approved"]
     rejected = [row for row in ranked if row["_review_status"] == "rejected"]
-    metrics = st.columns(5)
-    metrics[0].metric("Összes lead", len(ranked))
-    metrics[1].metric("Jóváhagyásra vár", len(pending))
-    metrics[2].metric("Jóváhagyott", len(approved))
-    metrics[3].metric("Elutasított", len(rejected))
-    metrics[4].metric("Pontozott", sum(1 for row in ranked if row["_score"].get("priority_score") is not None))
+    render_summary_metrics(
+        [
+            ("Összes lead", len(ranked)),
+            ("Jóváhagyásra vár", len(pending)),
+            ("Jóváhagyott", len(approved)),
+            ("Elutasított", len(rejected)),
+            ("Pontozott", sum(1 for row in ranked if row["_score"].get("priority_score") is not None)),
+        ],
+        streamlit_api=st,
+    )
 
     search_col, hint_col = st.columns([2.2, 1])
     with search_col:
@@ -5859,10 +6056,10 @@ def render_lead_review_page(
         f"Az AI-modell: {str(model_name_fn())[:120]}. E-mail-küldés ezen az oldalon nem történik."
     )
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: lead_review_dashboard.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: lead_customer_dashboard.py
@@ -5877,7 +6074,7 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 
 _STAGES = {
@@ -6021,12 +6218,7 @@ def _parse_due_date(value: str) -> str | None:
 
 def render_lead_customer_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
     """Render a read-first CRM pipeline with explicit authenticated event writes."""
-    render_workspace_eyebrow("CUSTOMER OPERATIONS / CRM", st)
-    st.title("Ügyfélkapcsolatok")
-    st.caption(
-        "A jóváhagyott leadek ügyfél-életciklusát és kézzel rögzített interakcióit követi. "
-        "Egyetlen művelet sem küld e-mailt vagy automatikus választ."
-    )
+    render_page_header("Ügyfélkapcsolatok", "A jóváhagyott leadek ügyfél-életciklusát és kézzel rögzített interakcióit követi. Egyetlen művelet sem küld e-mailt vagy automatikus választ.", "CUSTOMER OPERATIONS / CRM", streamlit_api=st)
     can_manage = auth_enabled and str(role or "") in {"admin", "operator"}
     if not auth_enabled:
         st.info("A CRM megtekinthető, de módosítani csak egyéni Supabase Auth + RBAC munkamenetben lehet.")
@@ -6099,12 +6291,16 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool, role: str | None) 
         for lead in approved_leads
         if _is_overdue(state_by_lead.get(str(lead["id"]), {}), today=today)
     }
-    metric_columns = st.columns(5)
-    metric_columns[0].metric("Jóváhagyott lead", len(approved_leads))
-    metric_columns[1].metric("Lejárt teendő", len(overdue_ids))
-    metric_columns[2].metric("Minősített", counts["qualified"])
-    metric_columns[3].metric("Ajánlat / pilot", counts["proposal"] + counts["pilot"])
-    metric_columns[4].metric("Ügyfél", counts["customer"])
+    render_summary_metrics(
+        [
+            ("Jóváhagyott lead", len(approved_leads)),
+            ("Lejárt teendő", len(overdue_ids)),
+            ("Minősített", counts["qualified"]),
+            ("Ajánlat / pilot", counts["proposal"] + counts["pilot"]),
+            ("Ügyfél", counts["customer"]),
+        ],
+        streamlit_api=st,
+    )
 
     st.markdown("#### Értékesítési konverziós tölcsér")
     funnel_rows = _build_crm_conversion_funnel(
@@ -6364,10 +6560,10 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool, role: str | None) 
                         st.error("A teendő nem menthető. Ellenőrizd a határidő formátumát.")
                         st.caption(f"Hibatípus: {type(exc).__name__}")
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: lead_customer_dashboard.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: lead_email_dashboard.py
@@ -6385,7 +6581,7 @@ from urllib.parse import urlparse
 
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header
 
 
 _FEEDBACK_LABELS = {
@@ -6632,12 +6828,7 @@ def render_email_center(
     model_name_fn: Any,
 ) -> None:
     """Render the email drafting and approval workspace; delivery is never invoked."""
-    render_workspace_eyebrow("CUSTOMER OPERATIONS / COMMUNICATION", st)
-    st.title("E-mail központ")
-    st.caption(
-        "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; "
-        "a jóváhagyás nem indít küldést."
-    )
+    render_page_header("E-mail központ", "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; a jóváhagyás nem indít küldést.", "ÜGYFÉLMŰKÖDÉS / KOMMUNIKÁCIÓ", streamlit_api=st)
     can_edit = auth_enabled and str(role or "") in {"admin", "operator"}
     if not can_edit:
         st.info("Olvasási mód. Szerkesztéshez és döntéshez egyéni Supabase Auth admin/operator jogosultság kell.")
@@ -7131,10 +7322,10 @@ def render_email_center(
 
     st.caption(f"AI-modell: {str(model_name_fn())[:120]}. Küldés nincs bekapcsolva; e-mail-küldés nincs végrehajtva ezen az oldalon.")
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: lead_email_dashboard.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: data_quality_guardian.py
@@ -7158,7 +7349,7 @@ import re
 
 import streamlit as st
 
-from jarvis_visual_system import render_workspace_eyebrow
+from jarvis_visual_system import render_page_header
 
 
 MAX_ROWS = 5000
@@ -7601,11 +7792,7 @@ def run_data_quality_guardian(db: Any, *, limit: int = MAX_ROWS,
 @st.fragment(run_every=900)
 def render_data_quality_guardian_page(db: Any) -> None:
     """Render a read-only scan that refreshes every 15 minutes while the page is open."""
-    render_workspace_eyebrow("GOVERNANCE / DATA QUALITY", st)
-    st.title("JARVIS Data Quality Guardian")
-    st.caption(
-        "Read-only adatminőségi ellenőrzés. A Guardian nem javít, nem töröl és nem módosít üzleti rekordot."
-    )
+    render_page_header("JARVIS Data Quality Guardian", "Olvasási célú adatminőségi ellenőrzés. A Guardian nem javít, nem töröl és nem módosít üzleti rekord.", "ADATGOVERNANCIA / MINŐSÉGELLENŐRZÉS", streamlit_api=st)
     st.button("Ellenőrzés futtatása", key="data_quality_guardian_run")
     with st.spinner("Üzleti adatok konzisztenciájának ellenőrzése…"):
         report = run_data_quality_guardian(db)
@@ -7636,10 +7823,10 @@ def render_data_quality_guardian_page(db: Any) -> None:
             for table, info in report["table_status"].items()
         ], hide_index=True, width="stretch")
 
+
 ----------------------------------------------------------------------------------------------------
 END FILE: data_quality_guardian.py
 ----------------------------------------------------------------------------------------------------
-
 
 ====================================================================================================
 BEGIN FILE: jarvis_analytics.py
@@ -7659,6 +7846,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from jarvis_errors import report_error
+from jarvis_visual_system import render_page_header
 
 
 _ANALYTICS_TZ = ZoneInfo("Europe/Budapest")
@@ -7666,12 +7854,12 @@ _ANALYTICS_TZ = ZoneInfo("Europe/Budapest")
 _SUPABASE_PROJECT_CREATED_AT = datetime(2026, 11, 13, 16, 2, 24, 276230, tzinfo=timezone.utc)
 _RANGE_DAYS = {"7 nap": 7, "30 nap": 30, "90 nap": 90, "1 év": 365}
 _COLORS = {
-    "blue": "#168BFF",
-    "cyan": "#00CFFF",
-    "purple": "#8B5CF6",
-    "green": "#22D989",
-    "orange": "#FFB547",
-    "red": "#FF667A",
+    "blue": "#4DA6FF",
+    "cyan": "#4DA6FF",
+    "purple": "#4DA6FF",
+    "green": "#3FCF9B",
+    "orange": "#F0B866",
+    "red": "#F2788A",
 }
 
 
@@ -8024,11 +8212,19 @@ def _chart_layout(fig: go.Figure, height: int = 300) -> go.Figure:
         template="plotly_dark",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font={"family": "Inter, Arial, sans-serif", "color": "#DCE8FA", "size": 12},
+        font={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#B4C0D4", "size": 12},
         margin={"l": 8, "r": 8, "t": 12, "b": 8},
         height=height,
         showlegend=False,
-        hoverlabel={"bgcolor": "#101E35", "bordercolor": "#2474BB", "font": {"color": "#F4F7FF"}},
+        hoverlabel={"bgcolor": "#141D2D", "bordercolor": "#32415C", "font": {"color": "#E9EEF6"}},
+    )
+    fig.update_xaxes(
+        showgrid=False, zeroline=False, linecolor="#222D42",
+        tickfont={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#8393AD"},
+    )
+    fig.update_yaxes(
+        showgrid=True, gridcolor="#222D42", zeroline=False, linecolor="#222D42",
+        tickfont={"family": "IBM Plex Sans, Arial, sans-serif", "color": "#8393AD"},
     )
     return fig
 
@@ -8039,12 +8235,14 @@ def render_analytics(db: Any) -> None:
 
     now_local = datetime.now(_ANALYTICS_TZ)
     header_time = now_local.strftime("%H:%M")
+    render_page_header(
+        "Analitika",
+        "Részletes betekintés a JARVIS működésébe és naplózott aktivitásába.",
+        "ÜZLETI INTELLIGENCIA / ANALITIKA",
+        streamlit_api=st,
+    )
     st.markdown(
-        '<div class="jarvis-analytics-head">'
-        '<div class="jarvis-analytics-title"><span class="glyph">▥</span><div>'
-        '<div class="jarvis-page-eyebrow">BUSINESS INTELLIGENCE / ANALYTICS</div>'
-        '<h1>Analitika</h1><p>Részletes betekintés a JARVIS működésébe és naplózott aktivitásába</p></div></div>'
-        f'<div class="jarvis-analytics-status"><span>◷ &nbsp; Helyi idő · {header_time}</span></div></div>',
+        f'<div class="jarvis-analytics-status jarvis-analytics-title">◷ &nbsp; Helyi idő · {escape(header_time)} (Europe/Budapest)</div>',
         unsafe_allow_html=True,
     )
 
@@ -8152,11 +8350,15 @@ def render_analytics(db: Any) -> None:
         ("Aktív modulok", f"{current_modules:,}".replace(",", " "), _change_label(current_modules, previous_modules), "✦", _COLORS["orange"], daily_active_modules),
     ]
 
-    metric_columns = st.columns(5)
-    for column, metric in zip(metric_columns, metrics):
-        title, value, detail, icon, color, spark = metric
-        with column:
-            st.markdown(_metric_card(title, value, detail, icon, color, spark), unsafe_allow_html=True)
+    st.markdown(
+        '<div class="jarvis-kpi-grid">'
+        + "".join(
+            _metric_card(title, value, detail, icon, color, spark)
+            for title, value, detail, icon, color, spark in metrics
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
     st.markdown("<div style='height:16px'></div>", unsafe_allow_html=True)
     left, right = st.columns([1.9, 1.05], gap="medium")
@@ -8309,6 +8511,7 @@ def render_analytics(db: Any) -> None:
         'és a munkamenet időtartamát a rendszer jelenleg nem méri, ezért ezekhez nem jelenítünk meg kitalált értékeket.</div>',
         unsafe_allow_html=True,
     )
+
 
 ----------------------------------------------------------------------------------------------------
 END FILE: jarvis_analytics.py
