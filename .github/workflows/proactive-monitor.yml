@@ -20,7 +20,6 @@ jobs:
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,17 +34,21 @@ jobs:
         id: config
         shell: bash
         run: |
-          if [[ -n "$SUPABASE_URL" && ( -n "$SUPABASE_SERVICE_ROLE_KEY" || -n "$SUPABASE_KEY" ) ]]; then
+          if [[ -n "$SUPABASE_URL" && -n "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Proactive monitor skipped: required GitHub Actions secrets are not configured."
           fi
-      - name: Run daily proactive monitor
+      - name: Read database automation switch
+        id: automation_gate
         if: steps.config.outputs.ready == 'true'
+        run: python automation_control.py proactive_monitor
+      - name: Run daily proactive monitor
+        if: steps.config.outputs.ready == 'true' && steps.automation_gate.outputs.enabled == 'true'
         run: python proactive_monitor_job.py > proactive_monitor.md
       - name: Publish report artifact
-        if: steps.config.outputs.ready == 'true'
+        if: steps.config.outputs.ready == 'true' && steps.automation_gate.outputs.enabled == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: jarvis-proactive-monitor

@@ -253,42 +253,44 @@ def test_daily_briefing_propagates_non_schema_database_errors():
         build_daily_briefing(BrokenDB(), today=date(2026, 11, 15))
 
 
-def test_daily_briefing_main_writes_report_and_appends_monitor(monkeypatch, tmp_path, capsys):
+def test_daily_briefing_main_writes_only_briefing_and_uses_its_own_switch(monkeypatch, tmp_path, capsys):
     import jarvis_common
-    import proactive_monitor
     import daily_briefing
+    import automation_control
 
     monkeypatch.chdir(tmp_path)
+    checked = []
+    monkeypatch.setattr(
+        automation_control, "is_automation_enabled",
+        lambda _db, key: checked.append(key) or key == "daily_briefing",
+    )
     monkeypatch.setattr(jarvis_common, "get_service_supabase", lambda: FakeDB())
     monkeypatch.setattr(daily_briefing, "build_daily_briefing", lambda _db: "# Daily report")
-    monkeypatch.setattr(proactive_monitor, "run_proactive_monitor", lambda _db: "## Monitor\n- No changes")
 
     daily_briefing.main()
 
     output = (tmp_path / "daily_briefing.md").read_text(encoding="utf-8")
-    assert output == "# Daily report\n## Monitor\n- No changes"
+    assert output == "# Daily report"
     assert output in capsys.readouterr().out
+    assert checked == ["daily_briefing"]
 
 
-def test_daily_briefing_main_keeps_report_when_monitor_fails(monkeypatch, tmp_path):
+def test_daily_briefing_disabled_switch_skips_report_generation(monkeypatch, tmp_path):
     import jarvis_common
-    import proactive_monitor
     import daily_briefing
+    import automation_control
 
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, _key: False)
     monkeypatch.setattr(jarvis_common, "get_service_supabase", lambda: FakeDB())
-    monkeypatch.setattr(daily_briefing, "build_daily_briefing", lambda _db: "# Daily report")
     monkeypatch.setattr(
-        proactive_monitor, "run_proactive_monitor",
-        lambda _db: (_ for _ in ()).throw(RuntimeError("mock monitor failure")),
+        daily_briefing, "build_daily_briefing",
+        lambda _db: (_ for _ in ()).throw(AssertionError("briefing must not run when disabled")),
     )
 
     daily_briefing.main()
 
-    output = (tmp_path / "daily_briefing.md").read_text(encoding="utf-8")
-    assert "# Daily report" in output
-    assert "Proaktív változásfigyelés" in output
-    assert "RuntimeError" in output
+    assert not (tmp_path / "daily_briefing.md").exists()
 
 
 def test_daily_briefing_main_reports_and_reraises_build_failure(monkeypatch, tmp_path):
@@ -298,7 +300,9 @@ def test_daily_briefing_main_reports_and_reraises_build_failure(monkeypatch, tmp
 
     failure = RuntimeError("mock report build failure")
     reports = []
+    import automation_control
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(automation_control, "is_automation_enabled", lambda _db, key: key in {"daily_briefing", "proactive_monitor"})
     monkeypatch.setattr(jarvis_common, "get_service_supabase", lambda: FakeDB())
     monkeypatch.setattr(
         daily_briefing, "build_daily_briefing",

@@ -875,6 +875,7 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205250_optimize_rls_policy_initplans_and_remove_duplicate_reads.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127205410_make_backend_only_rls_denials_explicit.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201000524_fix_worker_control_auth_and_market_pattern_index.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201100000_jarvis_database_automation_controls.sql
           worker_forward_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_research_worker_ops.test.sql)"
           printf '%s\\n' "$worker_forward_output"
           if grep -q '^not ok ' <<< "$worker_forward_output"; then
@@ -953,6 +954,13 @@ jobs:
             exit 1
           fi
           grep -q '1..10' <<< "$service_role_output"
+          automation_control_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/jarvis_automation_controls.test.sql)"
+          printf '%s\n' "$automation_control_output"
+          if grep -q '^not ok ' <<< "$automation_control_output"; then
+            echo "pgTAP reported failed JARVIS automation-control security assertions."
+            exit 1
+          fi
+          grep -q '1..26' <<< "$automation_control_output"
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
           recommendation_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendations.test.sql)"

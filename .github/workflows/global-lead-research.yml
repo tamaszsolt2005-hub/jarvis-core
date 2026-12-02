@@ -19,7 +19,6 @@ jobs:
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
     steps:
@@ -36,12 +35,16 @@ jobs:
         id: config
         shell: bash
         run: |
-          if [[ -n "$SUPABASE_URL" && -n "$GEMINI_API_KEY" && ( -n "$SUPABASE_SERVICE_ROLE_KEY" || -n "$SUPABASE_KEY" ) ]]; then
+          if [[ -n "$SUPABASE_URL" && -n "$GEMINI_API_KEY" && -n "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Global lead research skipped: required GitHub Actions secrets are not configured."
           fi
-      - name: Research up to 15 new global companies
+      - name: Read database automation switch
+        id: automation_gate
         if: steps.config.outputs.ready == 'true'
+        run: python automation_control.py global_lead_research
+      - name: Research up to 15 new global companies
+        if: steps.config.outputs.ready == 'true' && steps.automation_gate.outputs.enabled == 'true'
         run: python global_lead_research_job.py

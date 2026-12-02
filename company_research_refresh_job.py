@@ -152,28 +152,21 @@ def _repository(db: Any):
     return SupabaseCompanyResearchJobRepository(db)
 
 
-def _schedule_enabled(environ: Any = None) -> bool:
-    """Require an explicit opt-in before the scheduled entrypoint can do any work."""
-    import os
-
-    source = os.environ if environ is None else environ
-    return str(source.get("JARVIS_COMPANY_RESEARCH_SCHEDULE_ENABLED") or "").strip().lower() == "true"
-
-
 def main() -> None:
-    if not _schedule_enabled():
+    from automation_control import is_automation_enabled
+    from jarvis_common import get_gemini_client, get_model_name, get_service_supabase
+
+    db = get_service_supabase()
+    if not is_automation_enabled(db, "company_research_schedule"):
         print(json.dumps({
             "status": "disabled",
-            "reason": "schedule_not_enabled",
+            "reason": "database_automation_switch_off",
         }, ensure_ascii=False, sort_keys=True))
         return
-
-    from jarvis_common import get_gemini_client, get_model_name, get_service_supabase
 
     config = CompanyResearchRuntimeConfig.from_env()
     model = get_model_name()
     config.validate_model(model)
-    db = get_service_supabase()
     result = run_company_research_refresh_cycle(
         db,
         client=get_gemini_client(),

@@ -664,7 +664,8 @@ def test_audit_page_requires_separate_supabase_auth_login(monkeypatch):
     assert len(app.text_input) == 2
     assert any("Külön Supabase Auth-admin belépés szükséges" in item.value for item in app.caption)
     assert "_jarvis_audit_admin_session" not in app.session_state
-    assert "_jarvis_db" not in app.session_state
+    assert "_jarvis_db" in app.session_state
+    assert app.session_state["_jarvis_db"].rpc_calls == []
 
 
 
@@ -1065,7 +1066,7 @@ def test_streamlit_chat_home_exposes_module_launcher_without_running_actions(mon
 
     assert not app.exception
     values = _markdown_values(app)
-    assert any("Gyors elérés" in value for value in values)
+    assert any("Munkaterületek" in value for value in values)
     assert any("Cégfelderítés és Leadek" in value for value in values)
     assert any("Cégspecifikus SaaS-ajánló" in value for value in values)
     assert any("Piaci lehetőségek" in value for value in values)
