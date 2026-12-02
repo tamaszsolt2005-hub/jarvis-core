@@ -1926,6 +1926,7 @@ def _auth_session_kwargs() -> dict[str, Any]:
     return {"auth_session": st.session_state.get("_jarvis_auth_session")}
 
 
+AUTH_SESSION_TTL_SECONDS = 8 * 60 * 60  # 8 órás dashboard munkamenet
 PENDING_APPROVAL_TTL_SECONDS = 5 * 60
 
 
