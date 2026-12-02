@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_page_header, render_summary_metrics
+from jarvis_visual_system import render_page_header, render_summary_metrics, render_summary_metrics
 
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
@@ -966,33 +966,28 @@ def render_lead_review_page(
                                     "problem_fit", "business_value", "urgency",
                                     "willingness_to_pay", "feasibility", "implementation_fit", "risk",
                                 ]
-                                score_columns = st.columns(4)
                                 visible_scores = [
                                     (key, scores.get(key)) for key in score_keys
                                     if isinstance(scores.get(key), (int, float))
                                     and not isinstance(scores.get(key), bool)
                                 ]
-                                for score_index, (dimension, score_value) in enumerate(visible_scores):
-                                    with score_columns[score_index % len(score_columns)]:
-                                        st.metric(
-                                            dimension_labels[dimension],
-                                            f"{score_value:.0f}/100",
-                                        )
-                                detail_cols = st.columns(3)
-                                detail_cols[0].metric(
-                                    "Ügyféloldali fizetési jel",
-                                    str(option.get("price_signal") or "unverified").replace("_", " "),
+                                render_summary_metrics(
+                                    [
+                                        (dimension_labels[dimension], f"{score_value:.0f}/100")
+                                        for dimension, score_value in visible_scores
+                                    ],
+                                    streamlit_api=st,
+                                    min_card_width=150,
                                 )
                                 confidence = option.get("confidence")
-                                detail_cols[1].metric(
-                                    "Modell-bizonyosság",
-                                    f"{confidence:.0%}"
-                                    if isinstance(confidence, (int, float)) and not isinstance(confidence, bool)
-                                    else "—",
-                                )
-                                detail_cols[2].metric(
-                                    "Kapcsolt előzmény",
-                                    len(option.get("similar_company_precedents") or []),
+                                render_summary_metrics(
+                                    [
+                                        ("Ügyféloldali fizetési jel", str(option.get("price_signal") or "unverified").replace("_", " ")),
+                                        ("Modell-bizonyosság", f"{confidence:.0%}" if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else "—"),
+                                        ("Kapcsolt előzmény", len(option.get("similar_company_precedents") or [])),
+                                    ],
+                                    streamlit_api=st,
+                                    min_card_width=150,
                                 )
                                 with st.expander("Ellenérvek, árazás és bizonyítékok", expanded=False):
                                     st.markdown("**Mi szól ellene?**")
