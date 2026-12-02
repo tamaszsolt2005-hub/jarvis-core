@@ -36,6 +36,72 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .jarvis-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:.76rem;border:1px solid var(--j-line-strong);color:var(--j-text-2)}.jarvis-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.jarvis-pill.ok{color:var(--j-ok)}.jarvis-pill.warn{color:var(--j-warn)}.jarvis-pill.danger{color:var(--j-danger)}.jarvis-pill.info{color:var(--j-accent)}
 .jarvis-analytics-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:4px 0 18px;border-bottom:1px solid var(--j-line);margin-bottom:22px}.jarvis-analytics-title{display:flex;align-items:center;gap:15px}.jarvis-analytics-title .glyph{font-size:2rem;color:var(--j-accent)}.jarvis-analytics-title h1{font-size:1.9rem;line-height:1.1;margin:0;color:var(--j-text)}.jarvis-analytics-title p,.jarvis-analytics-status{color:var(--j-muted)}.jarvis-kpi{height:142px;position:relative;padding:17px;border-radius:var(--j-r-panel);border:1px solid var(--j-line);background:var(--j-surface)}.jarvis-kpi-value{color:var(--j-text);font-size:2rem;font-variant-numeric:tabular-nums}.jarvis-kpi-label{color:var(--j-text-2)}.jarvis-kpi-detail,.jarvis-panel-subtitle,.jarvis-recent-time{color:var(--j-muted)}.jarvis-empty{min-height:135px}.jarvis-recent{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--j-line)}.jarvis-recent-dot{width:9px;height:9px;border-radius:50%;background:var(--j-accent)}.jarvis-recent-dot.error{background:var(--j-danger)}.jarvis-recent-label{color:var(--j-text-2)}.jarvis-data-note{padding:12px 15px;border:1px solid var(--j-line);border-radius:var(--j-r-panel);background:var(--j-surface-2);color:var(--j-text-2)}
 @media(max-width:1100px){.block-container{padding-left:18px!important;padding-right:18px!important}[data-testid="stHorizontalBlock"]{gap:.75rem}}@media(max-width:760px){.block-container{padding:104px 14px 6rem!important}[data-testid="stSidebar"]>div:first-child{position:relative}.jarvis-sidebar-status{position:absolute;left:14px;bottom:14px;width:220px}[data-testid="stMain"]{margin-left:0!important;width:100%!important}.jarvis-topbar{position:fixed;top:60px;left:14px;right:14px;width:auto;z-index:1000;min-height:44px;padding:7px 12px;gap:10px;border:1px solid var(--j-line);border-radius:0 0 var(--j-r-panel) var(--j-r-panel);background:rgba(9,14,23,.96);backdrop-filter:blur(10px)}[data-testid="stMetric"]{min-height:92px;padding:12px!important}[data-testid="stTabs"] [role="tablist"]{overflow-x:auto;flex-wrap:nowrap}.jarvis-home-hero{padding:18px 16px}.jarvis-welcome h1{font-size:1.85rem!important}.jarvis-analytics-head{align-items:flex-start;flex-direction:column}.jarvis-analytics-status{align-self:flex-end}[data-testid="stBottom"]{padding:.7rem 12px 1rem!important}}@media(max-width:360px){.block-container{padding-top:112px!important}.jarvis-topbar{margin-bottom:40px!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+
+/* Shared component refinements: consistent hierarchy, density and responsive behavior. */
+.jarvis-page-eyebrow{display:block;text-transform:uppercase;letter-spacing:.075em!important;font-size:.72rem!important;font-weight:600!important;margin:0 0 .45rem!important}
+.jarvis-page-subtitle{margin:.25rem 0 1.45rem!important;max-width:900px}
+[data-testid="stHeading"]{margin-bottom:.2rem}
+[data-testid="stHeading"] h1{margin-bottom:.2rem!important}
+[data-testid="stHeading"] h2{margin-top:1.35rem!important;margin-bottom:.35rem!important}
+[data-testid="stHeading"] h3{margin-top:1rem!important;margin-bottom:.25rem!important}
+.jarvis-nav-label{padding-top:5px;text-transform:uppercase;letter-spacing:.09em;font-size:.68rem!important;font-weight:700!important}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.42rem}
+.jarvis-sidebar-status{position:static;left:auto;bottom:auto;width:auto;margin:22px 0 4px;box-shadow:none}
+.jarvis-home-section-title{margin:1.45rem 0 .25rem;font-size:1.02rem;letter-spacing:-.01em}
+.jarvis-home-section-note{margin:0 0 .7rem}
+.jarvis-home-stage{display:flex;align-items:center;gap:12px;min-height:84px;overflow:hidden}
+.jarvis-home-stage-copy{min-width:0;flex:1}
+.jarvis-home-stage-label{font-weight:600;line-height:1.35}
+.jarvis-home-stage-detail{line-height:1.4;overflow-wrap:anywhere}
+.jarvis-home-stage-value{margin-left:auto;text-align:right;font-size:1.15rem;font-weight:600;white-space:nowrap}
+.jarvis-home-activity{display:flex;align-items:flex-start;gap:12px;padding:13px 2px}
+.jarvis-home-activity-mark{width:7px;height:7px;flex:0 0 7px;margin-top:7px;border-radius:50%;background:var(--j-accent)}
+.jarvis-home-activity-main{flex:1;min-width:0}
+.jarvis-home-activity-title{line-height:1.4;overflow-wrap:anywhere}
+.jarvis-home-activity-meta{line-height:1.45;overflow-wrap:anywhere}
+.jarvis-module-card{min-height:142px;padding:16px;gap:9px}
+.jarvis-module-title{font-size:.96rem;line-height:1.4}
+.jarvis-module-description{line-height:1.55}
+.jarvis-evidence-card{overflow-wrap:anywhere}
+.jarvis-evidence-label{color:var(--j-accent);font-size:.76rem;font-weight:600;letter-spacing:.04em;margin-bottom:6px}
+.jarvis-kpi{height:auto;min-height:146px;padding:16px 16px 48px;border-top:2px solid var(--kpi-accent,var(--j-accent));overflow:hidden}
+.jarvis-kpi-top{display:flex;align-items:center;gap:13px;min-width:0}
+.jarvis-kpi-icon{flex:0 0 auto;font-size:1.55rem;color:var(--kpi-accent,var(--j-accent))}
+.jarvis-kpi-value{min-width:0;overflow-wrap:anywhere;font-size:clamp(1.45rem,2vw,1.9rem);font-weight:650}
+.jarvis-kpi-label{margin-top:7px;font-size:.86rem;font-weight:600;line-height:1.35}
+.jarvis-kpi-detail{font-size:.76rem;line-height:1.4;margin-top:3px}
+.jarvis-kpi-spark{position:absolute;left:14px;right:14px;bottom:7px;height:28px;opacity:.8}
+.jarvis-kpi-spark svg{display:block;width:100%;height:100%}
+.jarvis-panel-title{font-size:1.02rem;font-weight:650;color:var(--j-text);margin:0 0 4px}
+.jarvis-home-kicker{color:var(--j-accent);font-size:.8rem;font-weight:500;margin-bottom:8px}
+.jarvis-home-hero-subline{max-width:760px;margin:14px 0 0;color:var(--j-muted);font-size:.92rem;line-height:1.6}
+.jarvis-home-status{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1px solid rgba(63,207,155,.3);background:rgba(63,207,155,.08);color:var(--j-ok);font-size:.76rem;font-weight:500}
+.jarvis-home-status-dot{width:6px;height:6px;border-radius:50%;background:var(--j-ok)}
+.jarvis-analytics-status{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--j-line);border-radius:999px;background:var(--j-surface);font-size:.78rem}
+.jarvis-analytics-title{display:flex;align-items:center;gap:8px}
+.jarvis-empty-state,.jarvis-empty{line-height:1.6}
+[data-testid="stDataFrame"],[data-testid="stTable"]{max-width:100%;background:var(--j-surface)}
+[data-testid="stPlotlyChart"]{background:var(--j-surface)}
+[data-testid="stFileUploader"] section{border:1px dashed var(--j-line-strong)!important;border-radius:var(--j-r-panel)!important;background:var(--j-surface-2)!important}
+[data-testid="stProgressBar"]>div>div{background:var(--j-accent)!important}
+[data-testid="stCheckbox"] label,[data-testid="stRadio"] label,[data-testid="stToggle"] label{color:var(--j-text-2)!important}
+[data-testid="stTextArea"] textarea{line-height:1.55!important}
+[data-testid="stMarkdownContainer"] blockquote{border-left:3px solid var(--j-accent);color:var(--j-text-2);background:var(--j-surface-2);padding:.65rem 1rem;border-radius:0 var(--j-r-ctl) var(--j-r-ctl) 0}
+[data-testid="stAlert"] p{line-height:1.55}
+a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
+@media(max-width:900px){.jarvis-module-card{min-height:126px}.jarvis-kpi{min-height:134px;padding:13px 12px 45px}}
+@media(max-width:760px){
+.jarvis-sidebar-status{position:static;width:auto;margin:18px 0 4px}
+.jarvis-home-stage{gap:9px;padding:12px}.jarvis-home-stage-index{flex:0 0 30px}
+.jarvis-home-stage-value{font-size:1rem}.jarvis-module-card{min-height:0;padding:14px}
+.jarvis-analytics-head{gap:10px}.jarvis-kpi{min-height:128px}
+[data-testid="stMetricValue"]{font-size:clamp(1.25rem,5vw,1.65rem)!important}
+[data-testid="stTabs"] button[role="tab"]{padding:.45rem .7rem!important}
+[data-testid="stDataFrame"]{overflow-x:auto!important}
+}
+@media(prefers-reduced-motion:reduce){[data-testid="stButton"] button{transition:none!important}}
+
 """
 
 
@@ -45,25 +111,36 @@ def inject_jarvis_visual_system() -> None:
 
 
 def render_workspace_eyebrow(label: str, streamlit_api=None) -> None:
-    """Egységes, visszafogott oldalcímke."""
+    """Egységes, visszafogott oldalcímke, a bevett rövidítések megőrzésével."""
     ui = streamlit_api if streamlit_api is not None else st
-    text = str(label)[:100]
-    pretty = " / ".join(part.strip().capitalize() for part in text.split("/")) if text.isupper() else text
+    raw = str(label)[:100]
+    acronyms = {
+        "AI": "AI", "API": "API", "B2B": "B2B", "CRM": "CRM",
+        "JARVIS": "JARVIS", "KPI": "KPI", "RBAC": "RBAC",
+        "SAAS": "SaaS", "SQL": "SQL", "UI": "UI", "UX": "UX",
+    }
+    if raw.isupper():
+        pretty = " / ".join(
+            " ".join(acronyms.get(word, word.capitalize()) for word in part.strip().split())
+            for part in raw.split("/")
+        )
+    else:
+        pretty = raw
     ui.markdown(f'<div class="jarvis-page-eyebrow">{escape(pretty)}</div>', unsafe_allow_html=True)
 
 
 def render_page_header(title: str, subtitle: str = "", eyebrow: str = "", streamlit_api=None) -> None:
-    """Egységes oldalfej: címke, cím és leírás."""
+    """Egységes oldalfej: témacímke, egyértelmű cím és rövid leírás."""
     ui = streamlit_api if streamlit_api is not None else st
     if eyebrow:
         render_workspace_eyebrow(eyebrow, ui)
-    ui.title(title)
+    ui.title(str(title))
     if subtitle:
-        ui.markdown(f'<div class="jarvis-page-subtitle">{escape(subtitle)}</div>', unsafe_allow_html=True)
+        ui.markdown(f'<div class="jarvis-page-subtitle">{escape(str(subtitle))}</div>', unsafe_allow_html=True)
 
 
 def render_nav_label(label: str) -> None:
-    """Oldalsávi csoportcímke."""
+    """Oldalsávi csoportcímke a navigáció logikai tagolásához."""
     st.markdown(f'<div class="jarvis-nav-label">{escape(str(label)[:40])}</div>', unsafe_allow_html=True)
 
 
@@ -74,21 +151,16 @@ def status_pill(text: str, tone: str = "info") -> str:
 
 
 def render_empty_state(title: str, hint: str = "", streamlit_api=None) -> None:
-    """Üres állapot és rövid útmutatás.
-/* Additional retained component classes used by the home and analytics views. */
-.jarvis-home-kicker{color:var(--j-accent);font-size:.8rem;font-weight:500;margin-bottom:8px}
-.jarvis-home-hero-subline{max-width:760px;margin:14px 0 0;color:var(--j-muted);font-size:.92rem;line-height:1.6}
-.jarvis-home-stage-copy{min-width:0;flex:1}
-.jarvis-home-activity-mark{width:7px;height:7px;flex:0 0 7px;margin-top:7px;border-radius:50%;background:var(--j-accent)}
-.jarvis-home-activity-main{flex:1;min-width:0}
-.jarvis-home-status{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1px solid rgba(63,207,155,.3);background:rgba(63,207,155,.08);color:var(--j-ok);font-size:.76rem;font-weight:500}
-.jarvis-home-status-dot{width:6px;height:6px;border-radius:50%;background:var(--j-ok)}
-.jarvis-evidence-label{color:var(--j-accent);font-size:.78rem;font-weight:500;margin-bottom:5px}
-.jarvis-kpi-top{display:flex;align-items:center;gap:13px;position:relative;z-index:1}
-.jarvis-kpi-icon{font-size:1.8rem;color:var(--j-accent)}
-.jarvis-kpi-spark{position:absolute;left:14px;right:14px;bottom:6px;height:30px;opacity:.9}
-.jarvis-kpi-spark svg{width:100%;height:100%}
-.jarvis-panel-title{font-size:1.05rem;font-weight:600;color:var(--j-text);margin:0 0 3px}
-"""
+    """Üres állapot és rövid útmutatás."""
     ui = streamlit_api if streamlit_api is not None else st
-    ui.markdown(f'<div class="jarvis-empty-state"><strong>{escape(title)}</strong>{escape(hint)}</div>', unsafe_allow_html=True)
+    ui.markdown(
+        f'<div class="jarvis-empty-state"><strong>{escape(str(title))}</strong>'
+        f'{escape(str(hint))}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def hide_chat_composer(streamlit_api=None) -> None:
+    """Hide Streamlit's global chat composer on non-chat workspaces."""
+    ui = streamlit_api if streamlit_api is not None else st
+    ui.markdown('<style>[data-testid="stBottom"]{display:none!important}</style>', unsafe_allow_html=True)
