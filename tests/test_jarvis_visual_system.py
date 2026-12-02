@@ -180,3 +180,13 @@ def test_five_metric_workspaces_use_the_shared_responsive_summary_grid():
     assert ".jarvis-summary-grid" in css
     assert "repeat(auto-fit,minmax(min(100%,180px),1fr))" in css
 
+def test_home_dashboard_uses_breakpoint_aware_process_grid_and_two_column_module_cards():
+    home = (ROOT / "jarvis_home_dashboard.py").read_text(encoding="utf-8")
+    css = _visual_css()
+    assert "column_count = 2" in home
+    assert '<div class="jarvis-home-stage-grid">' in home
+    assert ".jarvis-home-stage-grid{display:grid" in css
+    assert "@media(max-width:1100px){.jarvis-home-stage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}" in css
+    assert "@media(max-width:480px){.jarvis-home-stage-grid{grid-template-columns:minmax(0,1fr)}}" in css
+    assert "min_card_width=165" in home
+    assert ".jarvis-summary-grid-compact" in css
