@@ -59,7 +59,10 @@ def verify_claim(
         if not isinstance(raw, dict):
             continue
         url = str(raw.get("source_url") or "").strip()
-        parsed = urlparse(url)
+        try:
+            parsed = urlparse(url)
+        except ValueError:
+            continue
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             continue
         normalized_url = url.split("#", 1)[0]
