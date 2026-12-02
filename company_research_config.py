@@ -1,7 +1,8 @@
-"""Single source of truth for bounded company-research admission and execution.
+"""Single source of truth for bounded, free-tier URL Context company research.
 
-Prices and budget limits are required from deployment configuration. This
-module never guesses provider pricing or creates clients at import time.
+Token budgets remain explicit for conservative internal admission accounting.
+Google Search grounding fees and query allowances are forced to zero in the
+Free-Tier execution path. This module never creates clients at import time.
 """
 from __future__ import annotations
 
