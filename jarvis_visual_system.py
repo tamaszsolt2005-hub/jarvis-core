@@ -41,6 +41,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 /* Shared component refinements: consistent hierarchy, density and responsive behavior. */
 .jarvis-page-eyebrow{display:block;text-transform:uppercase;letter-spacing:.075em!important;font-size:.72rem!important;font-weight:600!important;margin:0 0 .45rem!important}
 .jarvis-page-subtitle{margin:.25rem 0 1.45rem!important;max-width:900px}
+[data-testid="stCaptionContainer"]{max-width:960px}
+[data-testid="stCaptionContainer"] p{color:var(--j-text-2)!important;font-size:.88rem!important;line-height:1.55!important}
 [data-testid="stHeading"]{margin-bottom:.2rem}
 [data-testid="stHeading"] h1{margin-bottom:.2rem!important}
 [data-testid="stHeading"] h2{margin-top:1.35rem!important;margin-bottom:.35rem!important}
@@ -130,13 +132,21 @@ def render_workspace_eyebrow(label: str, streamlit_api=None) -> None:
 
 
 def render_page_header(title: str, subtitle: str = "", eyebrow: str = "", streamlit_api=None) -> None:
-    """Egységes oldalfej: témacímke, egyértelmű cím és rövid leírás."""
+    """Egységes oldalfej, szemantikus Streamlit-címmel és leírással."""
     ui = streamlit_api if streamlit_api is not None else st
     if eyebrow:
         render_workspace_eyebrow(eyebrow, ui)
-    ui.title(str(title))
+    title_writer = getattr(ui, "title", None)
+    if callable(title_writer):
+        title_writer(str(title))
+    else:
+        ui.markdown(f"### {escape(str(title))}")
     if subtitle:
-        ui.markdown(f'<div class="jarvis-page-subtitle">{escape(str(subtitle))}</div>', unsafe_allow_html=True)
+        caption_writer = getattr(ui, "caption", None)
+        if callable(caption_writer):
+            caption_writer(str(subtitle))
+        else:
+            ui.markdown(escape(str(subtitle)))
 
 
 def render_nav_label(label: str) -> None:
