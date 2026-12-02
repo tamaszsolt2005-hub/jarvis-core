@@ -1,0 +1,101 @@
+name: JARVIS One-shot Company Research Provider Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      company_name:
+        description: Company to research (no data will be saved)
+        required: true
+        default: MOL Group
+        type: string
+      company_domain:
+        description: Public company domain, without URL path
+        required: true
+        default: molgroup.info
+        type: string
+      market:
+        description: Research market
+        required: true
+        default: Hungary
+        type: string
+      acknowledge_variable_search_cost:
+        description: Acknowledge that Google Search grounding has no per-request query-count hard cap
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jarvis-provider-smoke
+  cancel-in-progress: false
+
+jobs:
+  provider-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+      JARVIS_COMPANY_RESEARCH_INPUT_PRICE_MICROUSD_PER_MILLION_TOKENS: ${{ secrets.JARVIS_COMPANY_RESEARCH_INPUT_PRICE_MICROUSD_PER_MILLION_TOKENS }}
+      JARVIS_COMPANY_RESEARCH_OUTPUT_PRICE_MICROUSD_PER_MILLION_TOKENS: ${{ secrets.JARVIS_COMPANY_RESEARCH_OUTPUT_PRICE_MICROUSD_PER_MILLION_TOKENS }}
+      JARVIS_COMPANY_RESEARCH_PRICING_MODEL: ${{ secrets.JARVIS_COMPANY_RESEARCH_PRICING_MODEL }}
+      JARVIS_COMPANY_RESEARCH_SEARCH_PRICE_MICROUSD_PER_THOUSAND_QUERIES: ${{ secrets.JARVIS_COMPANY_RESEARCH_SEARCH_PRICE_MICROUSD_PER_THOUSAND_QUERIES }}
+      JARVIS_COMPANY_RESEARCH_MAX_SEARCH_QUERIES_PER_ATTEMPT: ${{ vars.JARVIS_COMPANY_RESEARCH_MAX_SEARCH_QUERIES_PER_ATTEMPT }}
+      JARVIS_COMPANY_RESEARCH_MAX_DAILY_COST_MICROUSD: ${{ secrets.JARVIS_COMPANY_RESEARCH_MAX_DAILY_COST_MICROUSD }}
+      JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_HOUR: ${{ secrets.JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_HOUR }}
+      JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_DOMAIN_PER_DAY: ${{ secrets.JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_DOMAIN_PER_DAY }}
+      JARVIS_COMPANY_RESEARCH_MAX_CONCURRENT_JOBS: ${{ secrets.JARVIS_COMPANY_RESEARCH_MAX_CONCURRENT_JOBS }}
+      JARVIS_COMPANY_RESEARCH_MAX_INPUT_TOKENS: ${{ vars.JARVIS_COMPANY_RESEARCH_MAX_INPUT_TOKENS }}
+      JARVIS_COMPANY_RESEARCH_MAX_OUTPUT_TOKENS: ${{ vars.JARVIS_COMPANY_RESEARCH_MAX_OUTPUT_TOKENS }}
+      JARVIS_COMPANY_RESEARCH_MAX_PROVIDER_ATTEMPTS: ${{ vars.JARVIS_COMPANY_RESEARCH_MAX_PROVIDER_ATTEMPTS }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Validate provider and cost configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            GEMINI_API_KEY
+            JARVIS_COMPANY_RESEARCH_INPUT_PRICE_MICROUSD_PER_MILLION_TOKENS
+            JARVIS_COMPANY_RESEARCH_OUTPUT_PRICE_MICROUSD_PER_MILLION_TOKENS
+            JARVIS_COMPANY_RESEARCH_PRICING_MODEL
+            JARVIS_COMPANY_RESEARCH_SEARCH_PRICE_MICROUSD_PER_THOUSAND_QUERIES
+            JARVIS_COMPANY_RESEARCH_MAX_SEARCH_QUERIES_PER_ATTEMPT
+            JARVIS_COMPANY_RESEARCH_MAX_DAILY_COST_MICROUSD
+            JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_HOUR
+            JARVIS_COMPANY_RESEARCH_MAX_JOBS_PER_DOMAIN_PER_DAY
+            JARVIS_COMPANY_RESEARCH_MAX_CONCURRENT_JOBS
+          )
+          missing=()
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            printf 'Missing required secret/variable names: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+      - name: Run one provider request (no database writes)
+        env:
+          COMPANY_NAME: ${{ inputs.company_name }}
+          COMPANY_DOMAIN: ${{ inputs.company_domain }}
+          MARKET: ${{ inputs.market }}
+          ACKNOWLEDGE_VARIABLE_SEARCH_COST: ${{ inputs.acknowledge_variable_search_cost }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$ACKNOWLEDGE_VARIABLE_SEARCH_COST" == "true" ]]; then
+            args+=(--acknowledge-variable-search-cost)
+          fi
+          python company_research_provider_smoke.py \
+            "$COMPANY_NAME" "$COMPANY_DOMAIN" --market "$MARKET" "${args[@]}"
