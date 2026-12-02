@@ -228,6 +228,116 @@ def find_similar_company_precedents(
     return sorted(matches, key=lambda item: (-item["similarity"], item["case_id"]))[:limit]
 
 
+def attach_crm_outcomes_to_saas_precedents(
+    prior_cases: list[dict[str, Any]],
+    outcome_report: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    """Attach only human-recorded terminal CRM outcomes to anonymized prior cases."""
+    outcomes = {
+        str(row.get("lead_id")): row
+        for row in (outcome_report or {}).get("leads", [])
+        if isinstance(row, dict) and row.get("lead_id")
+    }
+    enriched = []
+    for case in prior_cases or []:
+        if not isinstance(case, dict):
+            continue
+        outcome = outcomes.get(str(case.get("lead_id") or ""), {})
+        label = _text(outcome.get("learning_label"), 30).casefold()
+        if outcome.get("conflicting_signals") or label not in {"positive", "negative", "no_response", "engagement"}:
+            label = "unknown"
+        enriched.append({
+            **case,
+            "observed_outcome": label,
+            "outcome_evidence": (
+                "human_recorded_crm_outcome"
+                if label in {"positive", "negative"} else "neutral_or_unavailable"
+            ),
+        })
+    return enriched
+
+
+def build_saas_learning_context(
+    similar_company_memory: list[dict[str, Any]],
+    confidence_calibration: list[dict[str, Any]] | None = None,
+    *,
+    min_decision_samples: int = 3,
+) -> dict[str, Any]:
+    """Summarize prior human decisions/outcomes without turning them into model scores."""
+    if isinstance(min_decision_samples, bool) or not isinstance(min_decision_samples, int) or min_decision_samples < 2:
+        raise ValueError("min_decision_samples must be an integer >= 2")
+
+    cohorts: dict[str, dict[str, Any]] = {}
+    for case in similar_company_memory or []:
+        if not isinstance(case, dict):
+            continue
+        product = _text(case.get("recommended_saas"), 160) or "unspecified"
+        key = product.casefold()
+        cohort = cohorts.setdefault(key, {
+            "recommended_saas": product, "case_count": 0,
+            "positive_outcomes": 0, "negative_outcomes": 0,
+            "neutral_or_unknown_outcomes": 0,
+            "accepted_reviews": 0, "rejected_reviews": 0,
+            "verified_pricing_signals": 0,
+        })
+        cohort["case_count"] += 1
+        outcome = _text(case.get("observed_outcome"), 30).casefold()
+        if outcome == "positive":
+            cohort["positive_outcomes"] += 1
+        elif outcome == "negative":
+            cohort["negative_outcomes"] += 1
+        else:
+            cohort["neutral_or_unknown_outcomes"] += 1
+        decision = _text(case.get("decision"), 40).casefold()
+        if decision in {"approved", "accepted", "shortlisted"}:
+            cohort["accepted_reviews"] += 1
+        elif decision == "rejected":
+            cohort["rejected_reviews"] += 1
+        if _text(case.get("price_signal"), 40).casefold() in {
+            "price_accepted", "paid_pilot", "paid_customer", "budget_confirmed"
+        }:
+            cohort["verified_pricing_signals"] += 1
+
+    product_outcomes = []
+    for _key, cohort in sorted(cohorts.items()):
+        decisions = cohort["positive_outcomes"] + cohort["negative_outcomes"]
+        eligible = decisions >= min_decision_samples
+        product_outcomes.append({
+            **cohort,
+            "terminal_outcome_sample_count": decisions,
+            "observed_positive_rate": (
+                round(cohort["positive_outcomes"] / decisions, 4) if eligible else None
+            ),
+            "eligible_for_directional_learning": eligible,
+            "interpretation": (
+                "observed_human_recorded_outcomes_not_causality"
+                if eligible else "insufficient_terminal_outcome_sample"
+            ),
+        })
+
+    calibrated = []
+    for row in confidence_calibration or []:
+        if not isinstance(row, dict) or not row.get("eligible_for_calibration"):
+            continue
+        calibrated.append({
+            "confidence_bucket": _text(row.get("confidence_bucket"), 20),
+            "decision_sample_count": row.get("decision_sample_count", 0),
+            "observed_positive_rate": row.get("observed_positive_rate"),
+        })
+
+    return {
+        "similar_company_outcomes": product_outcomes[:8],
+        "research_confidence_calibration": calibrated[:4],
+        "minimum_decision_samples": min_decision_samples,
+        "interpretation": (
+            "Historical observations are directional context only, not causal proof, "
+            "purchase probability, target-company willingness-to-pay, or a score adjustment."
+        ),
+        "automatic_score_updates": False,
+    }
+
+
+
 def extract_company_saas_validation_signals(
     *,
     recommendations: list[dict[str, Any]],
@@ -288,6 +398,7 @@ def build_company_saas_recommendation_prompt(
     similar_company_memory: list[dict[str, Any]],
     company_pricing_validation: list[dict[str, Any]] | None = None,
     jarvis_business_memory: list[dict[str, Any]] | None = None,
+    historical_learning_context: dict[str, Any] | None = None,
 ) -> str:
     """Build a bounded prompt that exposes all retrieved options and evidence."""
     clean_pains = []
@@ -332,6 +443,7 @@ def build_company_saas_recommendation_prompt(
         ],
         "similar_company_memory": similar_company_memory[:3],
         "target_company_pricing_validation": (company_pricing_validation or [])[-10:],
+        "historical_learning_context": historical_learning_context or {},
         "jarvis_business_memory": [
             {
                 "category": _text(item.get("category"), 80),
@@ -348,6 +460,9 @@ def build_company_saas_recommendation_prompt(
         "of tools, a custom integration, or no purchase may be best. Never claim access to every "
         "SaaS product in existence; use supplied catalogue plus verifiable public-market evidence. "
         "Use prior company cases only as precedent, not proof this company will buy. "
+        "Use historical_learning_context only when its minimum sample gate is met; CRM outcomes, "
+        "human review decisions and pricing signals are distinct evidence types. They are directional "
+        "observations, not causal proof, calibrated purchase probabilities, or permission to change scores. "
         "Use jarvis_business_memory as JARVIS operating preferences, never as evidence about the target company. "
         "Return ONLY valid JSON with schema: {version, company_problem_summary, alternatives:["
         "{id,name,kind,provider,website,problem_fit,business_value,urgency,willingness_to_pay,"
