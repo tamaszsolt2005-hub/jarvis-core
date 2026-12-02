@@ -1,8 +1,8 @@
 """JARVIS long-term, user-directed business memory.
 
-Only explicit remember/forget commands can change memory. Records are scoped to
-business preferences, decisions and operating instructions; secrets and sensitive
-personal data are rejected. Reads are bounded and best-effort.
+Only explicit user-directed save, replace and forget commands can change memory.
+Corrections are versioned so superseded instructions remain auditable but are never
+recalled as active context. Secrets and sensitive personal data are rejected.
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def _matches_query(content: str, query_terms: set[str]) -> bool:
 
 
 def memory_command(message: str) -> tuple[str, str]:
-    """Return (save|list|forget|none, payload)."""
+    """Return an explicit memory action (save, replace, history, list, forget, none)."""
     text = (message or "").strip()
     q = text.casefold()
     if any(term in q for term in HISTORY_TERMS):
