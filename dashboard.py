@@ -61,7 +61,10 @@ from global_lead_research import (
     detect_market_change, get_research_market, research_global_companies, set_research_market,
 )
 from business_strategy import build_market_intelligence
-from jarvis_memory import memory_command, save_memory, get_memories, forget_memories
+from jarvis_memory import (
+    memory_command, save_memory, get_memories, forget_memories,
+    replace_memory, get_memory_history,
+)
 from intelligent_lead_scoring import rank_researched_leads
 from daily_briefing import build_daily_briefing, build_follow_up_queue
 from business_learning import build_business_learning
@@ -3483,6 +3486,44 @@ if prompt:
                 )
                 else "Ezt nem mentettem el: túl hosszú lehet, vagy titkot/személyes adatot tartalmazhat."
             )
+        elif memory_action == "replace":
+            stage = "JARVIS memória pontosítása"
+            old_phrase, new_content = (
+                part.strip() for part in memory_payload.split("=>", 1)
+            )
+            replacement = replace_memory(
+                db, old_phrase, new_content, **_auth_session_kwargs()
+            )
+            replacement_status = replacement.get("status")
+            if replacement_status == "replaced":
+                memory_notice = (
+                    "A memóriát új verzióra cseréltem. A korábbi változat megmaradt "
+                    "az előzményekben, de többé nem aktív."
+                )
+            elif replacement_status == "ambiguous":
+                memory_notice = (
+                    "Nem módosítottam semmit: a régi megfogalmazás több aktív emlékre "
+                    "is illik. Adj meg pontosabb, egyedibb részletet."
+                )
+            elif replacement_status == "invalid":
+                memory_notice = (
+                    "Nem módosítottam semmit: az új emlék túl hosszú vagy érzékeny adatot tartalmaz."
+                )
+            else:
+                memory_notice = (
+                    "Nem találtam egyértelműen egyező aktív emléket, ezért semmit nem módosítottam."
+                )
+        elif memory_action == "history":
+            stage = "JARVIS memória verziótörténete"
+            history = get_memory_history(db, limit=100, **_auth_session_kwargs())
+            memory_notice = "JARVIS MEMÓRIAELŐZMÉNYEK (az inaktív verziók is megmaradnak):\\n" + (
+                "\\n".join(
+                    f"- [{'aktív' if item.get('active') else 'archivált'}] "
+                    f"[{item.get('category', 'business_preference')}] {item.get('content', '')}"
+                    for item in history[:50]
+                )
+                if history else "Még nincs elmentett emlék."
+            )
         elif memory_action == "forget":
             stage = "JARVIS memória törlése"
             deleted = forget_memories(
@@ -3504,7 +3545,7 @@ if prompt:
 
         relevant_memories = get_memories(
             db, prompt, limit=100, **_auth_session_kwargs()
-        ) if memory_action != "list" else []
+        ) if memory_action not in {"list", "history"} else []
         q = prompt.casefold().strip()
         pending_action = st.session_state.get("_jarvis_pending_action")
         approval_notice = ""
