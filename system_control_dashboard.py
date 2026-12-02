@@ -184,11 +184,16 @@ def render_system_control_page(
     ) / 1_000_000
     actual = _nonnegative_int(budget.get("actual_microusd", 0)) / 1_000_000
     limit = _nonnegative_int(budget.get("limit_microusd", 0)) / 1_000_000
-    b1, b2, b3, b4 = st.columns(4)
-    b1.metric("Függő foglalás", f"${reserved:,.4f}")
-    b2.metric("Lekötött költség", f"${committed:,.4f}")
-    b3.metric("Tényleges költség", f"${actual:,.4f}")
-    b4.metric("Napi keret", f"${limit:,.4f}" if limit else "Nincs beállítva")
+    render_summary_metrics(
+        [
+            ("Függő foglalás", f"${reserved:,.4f}"),
+            ("Lekötött költség", f"${committed:,.4f}"),
+            ("Tényleges költség", f"${actual:,.4f}"),
+            ("Napi keret", f"${limit:,.4f}" if limit else "Nincs beállítva"),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
 
     with st.form("jarvis_system_worker_control"):
         note = st.text_input(
