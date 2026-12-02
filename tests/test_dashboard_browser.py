@@ -196,9 +196,9 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                 page.set_viewport_size({"width": 1440, "height": 960})
                 page.wait_for_timeout(250)
                 login_password.fill("browser-test-password")
-                # Streamlit processes widget changes over its websocket; wait for
-                # the password value to reach the server before the button event.
-                page.wait_for_timeout(500)
+                # Streamlit commits the latest text-input value on blur.
+                login_password.press("Tab")
+                page.wait_for_timeout(1000)
                 page.get_by_role("button", name="Belépés").click()
                 try:
                     page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
@@ -223,8 +223,10 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                     mobile_page.set_viewport_size({"width": 390, "height": 844})
                     mobile_page.route("**/*", route_without_external_network)
                     mobile_page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
-                    mobile_page.get_by_label("Dashboard jelszó").fill("browser-test-password")
-                    mobile_page.wait_for_timeout(500)
+                    mobile_password = mobile_page.get_by_label("Dashboard jelszó")
+                    mobile_password.fill("browser-test-password")
+                    mobile_password.press("Tab")
+                    mobile_page.wait_for_timeout(1000)
                     mobile_page.get_by_role("button", name="Belépés").click()
                     mobile_page.get_by_text("Üdvözöllek!").wait_for(timeout=30000)
                     def assert_mobile_topbar(width: int, height: int) -> None:
