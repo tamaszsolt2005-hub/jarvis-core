@@ -117,7 +117,12 @@ def test_system_control_page_renders_switches_audit_and_worker_budget(monkeypatc
     page.render_system_control_page(object(), auth_enabled=True, role="operator")
     assert any(item[0] == "title" and item[1] == "Rendszervezérlő" for item in fake_st.messages)
     assert any(item[0] == "dataframe" for item in fake_st.messages)
-    assert any(item[0] == "metric" and item[1] == "Napi keret" for item in fake_st.messages)
+    assert any(
+        item[0] == "markdown"
+        and "jarvis-summary-grid-compact" in item[1]
+        and "Napi keret" in item[1]
+        for item in fake_st.messages
+    )
     assert any(item[0] == "error" and item[1] == "Kódszinten tiltva" for item in fake_st.messages)
     assert not fake_st.rerun_called
 
