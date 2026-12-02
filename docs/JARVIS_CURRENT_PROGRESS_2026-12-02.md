@@ -2,7 +2,8 @@
 
 **Frissítve:** 2026-12-02  
 **Repository:** `tamaszsolt2005-hub/jarvis-core`  
-**Vizsgált main commit:** `55356e177b54cb7f49b3adc6551fc52a4c63d450`  
+**Teljes pytest futással ellenőrzött kódcommit:** `55356e177b54cb7f49b3adc6551fc52a4c63d450`  
+**Később mainre került provider-smoke kód:** `c5f2f1b6b9e01fd4bebdf37d92bf918893fca063` (a hozzá tartozó új tesztek még nincsenek lefuttatva)  
 **Állapot:** a kódtesztek zöldek; a teljes éles üzemi készültség még nincs igazolva.
 
 > Ez a dokumentum a 2026-12-02-i fejlesztési állapot elsődleges összefoglalója. A korábbi, eltérő commitra vagy release-állapotra vonatkozó dokumentumok történeti anyagok; az itt rögzített későbbi tények az irányadók.
