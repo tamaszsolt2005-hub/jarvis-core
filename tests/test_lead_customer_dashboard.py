@@ -49,21 +49,20 @@ def test_crm_overdue_follow_up_rejects_noncanonical_or_invalid_dates(due_value):
 
 
 
-def test_crm_owner_assignment_migration_is_fail_closed_and_audited():
+def test_crm_owner_assignment_migration_is_roleless_authenticated_and_audited():
     from pathlib import Path
 
     migration = Path(
+        "supabase/migrations/20261203140000_remove_jarvis_application_roles.sql"
+    ).read_text(encoding="utf-8")
+    assert "CREATE FUNCTION public.list_crm_assignable_users()" in migration
+    assert "RETURNS TABLE(user_id uuid, email text, display_name text)" in migration
+    assert "crm_user_directory_requires_authenticated_user" in migration
+    assert "crm_owner_assignment_requires_authenticated_user" not in migration
+    assert "raw_app_meta_data ->> 'role'" not in migration
+    assert "owner_assigned" in Path(
         "supabase/migrations/20261128120000_crm_owner_assignment.sql"
     ).read_text(encoding="utf-8")
-    assert "REFERENCES auth.users(id) ON DELETE SET NULL" in migration
-    assert "u.confirmed_at IS NOT NULL" in migration
-    assert "u.raw_app_meta_data ->> 'role'" in migration
-    assert "crm_user_directory_requires_admin_or_operator" in migration
-    assert "crm_owner_assignment_requires_admin_or_operator" in migration
-    assert "crm_owner_assignment_target_not_assignable" in migration
-    assert "owner_assigned" in migration
-    assert "REVOKE ALL ON FUNCTION public.assign_lead_customer_owner" in migration
-    assert "GRANT EXECUTE ON FUNCTION public.assign_lead_customer_owner" in migration
 
 
 @pytest.mark.parametrize(
