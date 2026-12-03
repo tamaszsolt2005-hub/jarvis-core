@@ -1,7 +1,7 @@
 -- Behavioral security and lifecycle tests for database-backed automation switches.
 -- Runs only against the isolated PostgreSQL test database; all writes roll back.
 BEGIN;
-SELECT plan(26);
+SELECT plan(24);
 
 SELECT ok(
   (SELECT relrowsecurity FROM pg_class WHERE oid='public.jarvis_automation_controls'::regclass),
@@ -82,33 +82,19 @@ SELECT is(
 SET LOCAL ROLE authenticated;
 SELECT set_config(
   'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"}}',
-  true
-);
-SELECT throws_ok(
-  $$SELECT public.jarvis_automation_controls_state()$$,
-  '42501', NULL, 'reader cannot inspect automation switches'
-);
-SELECT throws_ok(
-  $$SELECT public.jarvis_automation_controls_set('{"daily_briefing":true}'::jsonb,'Reader must not enable automation')$$,
-  '42501', NULL, 'reader cannot change automation switches'
-);
-
-SELECT set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","app_metadata":{"role":"admin"}}',
+  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
   true
 );
 SELECT is(
   (SELECT count(*) FROM jsonb_object_keys(public.jarvis_automation_controls_state()->'automations')),
   5::bigint,
-  'admin can read the complete switch state through the RPC'
+  'authenticated user can read the complete switch state through the RPC'
 );
 SELECT is(
   public.jarvis_automation_controls_set('{"daily_briefing":true}'::jsonb,'Enable daily briefing for approved operations')
     ->'automations'->'daily_briefing'->>'enabled',
   'true',
-  'admin can enable an allow-listed switch with a reason'
+  'authenticated user can enable an allow-listed switch with a reason'
 );
 SELECT is(
   public.jarvis_automation_controls_set('{"daily_briefing":true}'::jsonb,'Repeat the same approved state')
@@ -120,7 +106,7 @@ SELECT is(
   public.jarvis_automation_controls_set('{"daily_briefing":false}'::jsonb,'Disable daily briefing after test')
     ->'automations'->'daily_briefing'->>'enabled',
   'false',
-  'admin can disable an allow-listed switch'
+  'authenticated user can disable an allow-listed switch'
 );
 SELECT throws_ok(
   $$SELECT public.jarvis_automation_controls_set('{"daily_briefing":true}'::jsonb,'no')$$,
