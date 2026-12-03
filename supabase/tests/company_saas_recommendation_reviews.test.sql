@@ -22,14 +22,14 @@ SELECT ok(NOT has_table_privilege('authenticated','public.company_saas_recommend
 SELECT ok(NOT has_function_privilege('anon','public.record_company_saas_recommendation_review(uuid,text,text,text,text,text,numeric,text,text)','EXECUTE'),
   'anonymous users cannot record SaaS recommendation reviews');
 SELECT ok(has_function_privilege('authenticated','public.record_company_saas_recommendation_review(uuid,text,text,text,text,text,numeric,text,text)','EXECUTE'),
-  'authenticated users can invoke the role-checked review RPC');
+  'authenticated users can invoke the authenticated review RPC');
 
 INSERT INTO public.leads (company_name, website)
 VALUES ('Company SaaS review test','https://company-saas-review.invalid')
 RETURNING id \gset company_saas_review_lead_
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated"}',true);
 SELECT public.record_company_saas_recommendation(
   :'company_saas_review_lead_id',
   '{"version":"1.0","status":"provisional","winner_id":"vendor-1","alternatives":[{"id":"vendor-1","name":"Verified inventory SaaS"}]}'::jsonb,
