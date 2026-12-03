@@ -128,7 +128,7 @@ $lead_task_create_and_outcome$;
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims =
-  '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated","app_metadata":{"role":"operator"}}';
+  '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated"}';
 
 -- CRM status and interaction are intentionally human-controlled. The CRM
 -- event records the task identifier so the two append-only histories reconcile.
