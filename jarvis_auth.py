@@ -1,6 +1,6 @@
-"""Supabase Auth session primitives for the single-user-role JARVIS model.
+"""Supabase Auth session primitives for the single authenticated-user JARVIS model.
 
-JARVIS authenticates users but does not assign application roles or permissions.
+JARVIS authenticates users but does not assign application roles or permission tiers.
 This module never creates a service-role client.
 """
 from __future__ import annotations
