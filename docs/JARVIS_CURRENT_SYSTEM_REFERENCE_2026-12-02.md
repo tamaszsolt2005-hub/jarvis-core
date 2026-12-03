@@ -2,11 +2,11 @@
 
 **Frissítve:** 2026-12-03 (coverage/CI állapotkiegészítés)  
 **Korábbi teljes pytesttel ellenőrzött main commit:** `55356e177b54cb7f49b3adc6551fc52a4c63d450`  
-**Aktuális main HEAD a legutóbbi dokumentációs frissítéskor:** `7c929578dcbe11566547728fbd78856469d23a95`  
+**Legutóbbi tesztjavító main commit:** `21549148779152992e4aa614bb46abdaed0408ec`  
 **Aktuális dokumentációs állapot:** `main` ág  
 **Elsődleges állapotnapló:** [JARVIS_CURRENT_PROGRESS_2026-12-03.md](JARVIS_CURRENT_PROGRESS_2026-12-03.md)
 
-> **2026-12-03 coverage/CI kiegészítés:** a 2026-12-02-i teljes CI pytest naplója 81,90% coverage-t mutatott a 82,00%-os kötelező küszöb mellett; a tesztlog hibát jelzett, miközben a workflow összesített státusza success volt. A célzott edge-case tesztek bekerültek; a 7c92957 commit provider és teljes CI futásai a legutóbbi ellenőrzéskor folyamatban voltak. A coverage-kapu teljesülése és a pytest hibakódjának helyes CI-propagációja még nincs lezárva. Részletek: [2026-12-03-i fejlesztési napló](JARVIS_CURRENT_PROGRESS_2026-12-03.md).
+> **2026-12-03 coverage/CI kiegészítés:** a 2026-12-02-i teljes CI pytest naplója 81,90% coverage-t mutatott a 82,00%-os kötelező küszöb mellett; a tesztlog hibát jelzett, miközben a workflow összesített státusza success volt. A célzott edge-case tesztek bekerültek; a 7c92957 provider-tesztje 110 sikeres és 1 hibás teszttel zárult (hiányzó lokális `client` változó); a javítás a 2154914 commitban szerepel, amelynek provider és teljes CI futásai a legutóbbi ellenőrzéskor folyamatban voltak. A coverage-kapu teljesülése és a pytest hibakódjának helyes CI-propagációja még nincs lezárva. Részletek: [2026-12-03-i fejlesztési napló](JARVIS_CURRENT_PROGRESS_2026-12-03.md).
 >
 > **Állapotfrissítés:** ez a rendszerkézikönyv korábbi pillanatfelvételből indult. A production migrációk, a mainre merge-ölt fejlesztések és a rollback-only smoke tesztek legfrissebb állapotát az elsődleges állapotnapló tartalmazza. A GitHub mainre merge-elés nem jelent hosting deployt; a hosting, a worker/scheduler és a kimenő e-mail továbbra sincs aktiválva.
 
