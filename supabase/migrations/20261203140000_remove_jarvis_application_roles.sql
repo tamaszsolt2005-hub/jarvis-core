@@ -62,8 +62,8 @@ BEGIN
 
     SELECT string_agg(quote_ident(r.rolname), ', ' ORDER BY r.rolname)
       INTO v_roles
-    FROM unnest(policy_row.polroles) AS role_oid
-    JOIN pg_roles r ON r.oid = role_oid;
+    FROM unnest(policy_row.polroles) AS role_row(role_oid)
+    JOIN pg_roles r ON r.oid = role_row.role_oid;
 
     v_command := CASE policy_row.polcmd
       WHEN 'r' THEN 'SELECT'
