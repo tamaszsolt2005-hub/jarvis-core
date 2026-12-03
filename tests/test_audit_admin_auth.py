@@ -9,6 +9,7 @@ import audit_admin
 
 class FakeAuth:
     def __init__(self, user_id="user-123"):
+        self.user_id = user_id
         self.signed_out = False
         self.session = SimpleNamespace(
             access_token="access-token",
@@ -84,7 +85,7 @@ def test_public_client_never_uses_legacy_or_service_role_key(monkeypatch):
         audit_admin._public_supabase_config()
 
 
-def test_verified_client_rechecks_admin_claim_and_refreshes_tokens(monkeypatch):
+def test_verified_client_refreshes_tokens_without_application_roles(monkeypatch):
     client = FakeClient()
     monkeypatch.setattr(audit_admin, "_client", lambda: client)
     verified, session = audit_admin.verified_audit_user_client({
