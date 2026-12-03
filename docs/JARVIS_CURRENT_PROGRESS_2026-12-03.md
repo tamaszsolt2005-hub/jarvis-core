@@ -109,3 +109,25 @@ A workflow összesített státusza ennek ellenére success lett. Ez hibás vagy 
 - Production deploy, worker/scheduler futtatás, outbound e-mail, lead létrehozás és production adatbázis-módosítás nem történt.
 - A Gemini one-shot fizetős smoke a fenti, már befejezett, kifejezetten engedélyezett teszt volt; újabb provider API-kérés nincs engedélyezve.
 - A Supabase Auth/RLS live workflow és minden más Supabase DML/DDL futtatás külön jóváhagyásig tiltott.
+
+
+## 11. Friss, felülíró állapot – ellenőrzött main HEAD
+
+**Ellenőrzés ideje:** 2026-12-03  
+**Main HEAD:** `f965491e3eea97d513e83fb692e5e9eaacb3dd3e`
+
+A korábbi, a dokumentum elején szereplő 2154914 commitra és még futó CI-re vonatkozó pillanatkép történeti állapot; ezt az alábbi, későbbi ellenőrzés váltja fel.
+
+- [JARVIS CI – run 47131203632](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47131203632): **SUCCESS**.
+- Python/AppTest/browser tesztek: **1614 passed, 3 skipped**.
+- Coverage: **82,17%**; a kötelező 82,00%-os minimum teljesült.
+- PostgreSQL company-research worker-integráció: **SUCCESS**, izolált PostgreSQL környezetben.
+- Backup/restore integráció: **SUCCESS**, izolált környezetben.
+- [CodeQL – run 47131203759](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47131203759): **SUCCESS**.
+- [Dependency audit – run 47131204186](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47131204186): **SUCCESS**.
+
+Ez a jelenlegi main commit CI-állapota. Nem bizonyítja a valós Supabase Auth/JWT/PostgREST működést, a Gemini stabil élő működését, a teljes üzleti vertical slice-t vagy production deployt.
+
+## 12. MVP-következő lépések
+
+Az MVP pontos hatókörét, kész/részleges funkcióit, P0/P1 feladatait és kiadási feltételeit az új [JARVIS MVP readiness és release gate dokumentum](JARVIS_MVP_READINESS_2026-12-03.md) rögzíti. A következő technikai cél a teljes, izolált staging vertical slice: kutatás → dossier/evidence → snapshot → pain → cross-company pattern → draft SaaS opportunity → emberi assessment, majd a valódi Auth/JWT/RLS tesztmátrix.
