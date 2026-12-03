@@ -234,6 +234,37 @@ def test_dashboard_system_diagnostics_receives_auth_session():
 
 
 
+
+def test_runtime_application_code_has_no_role_based_authorization_surface():
+    modules = (
+        "jarvis_auth.py",
+        "jarvis_common.py",
+        "dashboard.py",
+        "audit_access.py",
+        "email_utils.py",
+        "jarvis_memory.py",
+        "global_lead_research.py",
+        "health_check.py",
+        "task_actions.py",
+        "automation_control.py",
+        "lead_research_actions.py",
+        "company_research_ops_dashboard.py",
+        "lead_review_dashboard.py",
+        "lead_customer_dashboard.py",
+        "lead_email_dashboard.py",
+        "system_control_dashboard.py",
+    )
+    for module in modules:
+        source = (ROOT / module).read_text(encoding="utf-8")
+        assert "app_metadata" not in source, module
+        assert "allowed_roles" not in source, module
+        assert "has_permission" not in source, module
+        assert "JARVIS_AUTH_RBAC_ENFORCED" not in source, module
+    assert not (ROOT / "audit_admin.py").exists()
+    assert (ROOT / "audit_access.py").is_file()
+
+
+
 def test_task_table_writes_are_restricted_to_the_atomic_approval_rpc():
     migration = (ROOT / "supabase/migrations/20261124130000_shared_workspace_role_access.sql").read_text()
     grant_start = migration.index("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE")
