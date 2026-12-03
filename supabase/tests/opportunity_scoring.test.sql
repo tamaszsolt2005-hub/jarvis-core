@@ -50,9 +50,9 @@ SELECT throws_ok(
 );
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
 SELECT is((SELECT weighted_score FROM public.saas_opportunities WHERE id=:'scored_id'),
-          76.50::numeric, 'reader role can inspect calculated scores');
+          76.50::numeric, 'authenticated user can inspect calculated scores');
 SELECT throws_ok(
   'UPDATE public.saas_opportunities SET score_business_value=99 WHERE id=' || quote_literal(:'scored_id'),
   '42501', NULL, 'reader cannot modify opportunity assessments'
