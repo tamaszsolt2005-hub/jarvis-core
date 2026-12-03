@@ -702,3 +702,40 @@ def test_snapshot_storage_failure_is_audited_and_propagated(monkeypatch):
     assert [event["status"] for event in snapshot_events] == ["pending", "failed"]
     assert snapshot_events[-1]["error"].args == ("snapshot storage unavailable",)
 
+
+def test_grounded_sources_accepts_only_successful_url_context_metadata():
+    response = {
+        "candidates": [{
+            "url_context_metadata": {
+                "url_metadata": [
+                    {"retrieved_url": "https://example.com/a", "url_retrieval_status": "URL_RETRIEVAL_STATUS_SUCCESS"},
+                    {"retrieved_url": "https://example.com/b", "url_retrieval_status": "URL_RETRIEVAL_STATUS_FAILED"},
+                ]
+            }
+        }]
+    }
+    assert research._grounded_sources(response) == ["https://example.com/a"]
+
+
+def test_parse_companies_rejects_invalid_json_and_non_object_items():
+    assert research._parse_companies("not json") == []
+    assert research._parse_companies('{"companies":[null, 1, {"company_name":"Acme"}]}') == [
+        {"company_name": "Acme"}
+    ]
+
+
+def test_research_quality_handles_invalid_score_and_unknown_confidence():
+    confidence, score, evidence = research._research_quality({
+        "research_confidence": "certain",
+        "business_fit_score": "not-a-number",
+        "potential_fit": "Specific operational fit",
+        "fit_evidence": ["First signal", "Second signal"],
+    })
+    assert confidence == "low"
+    assert score is None
+    assert evidence == ["First signal", "Second signal"]
+
+
+def test_domain_normalizes_www_and_case():
+    assert research._domain("https://WWW.Example.COM/about") == "example.com"
+
