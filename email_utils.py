@@ -113,9 +113,7 @@ def send_email(
     if not EMAIL_DELIVERY_ENABLED:
         raise RuntimeError("Kimenő e-mailküldés kódszinten letiltva; külön felülvizsgált kódmódosítás szükséges.")
 
-    enforced = get_enforced_user_supabase(
-        auth_session, "email.send", allowed_roles={"admin", "operator"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None and approved is not True:
         raise PermissionError("E-mail-küldéshez külön, explicit jóváhagyás szükséges.")
     if (
