@@ -89,3 +89,17 @@ Those workflow results must be checked against their exact head SHA before accep
 2. Confirm the production application version and run authorized RPC smoke tests only in a dedicated non-production test project with explicit approval.
 3. Validate real Auth-issued JWT, PostgREST, RLS, task approval/idempotency, and company lead upsert flows without creating production test data.
 4. Keep automation switches disabled and do not send outbound email until separately authorized.
+
+
+## CI follow-up – verified main HEAD (2026-12-03)
+
+The earlier queued-run note above is historical. The current main HEAD at verification was `f965491e3eea97d513e83fb692e5e9eaacb3dd3e`.
+
+- JARVIS CI run [47131203632](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47131203632): **SUCCESS**.
+- Python/AppTest/browser tests: **1614 passed, 3 skipped**; coverage **82.17%**, meeting the 82.00% threshold.
+- Company research PostgreSQL integration: **SUCCESS**.
+- Backup/restore integration: **SUCCESS**.
+- CodeQL run [47131203759](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47131203759): **SUCCESS**.
+- Dependency audit run [47131204186](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47131204186): **SUCCESS**.
+
+These are CI and isolated database results. They do not close the live Auth/JWT/PostgREST, real provider reliability, production application compatibility, or business end-to-end gates. The dedicated MVP release checklist is in [JARVIS_MVP_READINESS_2026-12-03.md](JARVIS_MVP_READINESS_2026-12-03.md).
