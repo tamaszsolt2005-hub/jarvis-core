@@ -121,9 +121,6 @@ BEGIN
       v_definition, E'(?m)^\\s*v_role\\s+text[^;]*;\\s*\\n', '', 'g'
     );
     v_definition := regexp_replace(
-      v_definition, E'(?m)^\\s*trusted_role\\s+text[^;]*;\\s*\\n', '', 'g'
-    );
-    v_definition := regexp_replace(
       v_definition,
       E'(?m)^\\s*v_role\\s*:=\\s*auth\\.jwt\\(\\)\\s*->\\s*''app_metadata''\\s*->>\\s*''role'';\\s*\\n',
       '', 'g'
@@ -153,19 +150,12 @@ BEGIN
       E'IF auth\\.uid\\(\\) IS NULL\\s+OR coalesce\\(auth\\.jwt\\(\\) -> ''app_metadata'' ->> ''role'', ''''\\) NOT IN \\(''admin'', ''operator''\\) THEN',
       'IF auth.uid() IS NULL THEN', 'gi'
     );
-    v_definition := regexp_replace(
-      v_definition,
-      E'\\s*IF p_require_writer AND trusted_role NOT IN \\(''admin'', ''operator''\\) THEN[\\s\\S]*?END IF;',
-      '', 'gi'
-    );
-
     -- CRM assignees are any confirmed Auth users; there is no role directory.
     v_definition := regexp_replace(
       v_definition,
       E'\\s+AND COALESCE\\(u\\.raw_app_meta_data ->> ''role'',\\s*''''\\) IN \\([^)]*\\)',
       '', 'gi'
     );
-    v_definition := replace(v_definition, 'requires_admin_or_operator', 'requires_authenticated_user');
     v_definition := replace(v_definition, 'requires_admin_or_operator', 'requires_authenticated_user');
     v_definition := replace(v_definition, 'Only an authenticated admin or operator may replace memory',
                             'Only an authenticated user may replace memory');
