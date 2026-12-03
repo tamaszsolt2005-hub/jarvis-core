@@ -72,7 +72,7 @@ SELECT is(
   'the same authenticated user can read settings without an application role'
 );
 SELECT lives_ok(
-  $UPDATE public.settings SET value='{"enabled":false}'::jsonb WHERE key='roleless_workspace_fixture'$$,
+  $$UPDATE public.settings SET value='{"enabled":false}'::jsonb WHERE key='roleless_workspace_fixture'$$,
   'the same authenticated user can manage settings without an application role'
 );
 SELECT is(
