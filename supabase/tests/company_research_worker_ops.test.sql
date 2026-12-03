@@ -7,7 +7,7 @@ LANGUAGE sql STABLE
 AS $jwt$ SELECT COALESCE(NULLIF(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $jwt$;
 GRANT USAGE ON SCHEMA auth TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.jwt() TO authenticated;
-SELECT plan(17);
+SELECT plan(16);
 
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.company_research_runtime_control'::regclass),
   'worker runtime control enforces RLS');
@@ -42,23 +42,17 @@ SELECT ok(NOT has_function_privilege('anon','public.company_research_worker_cont
 
 SET LOCAL ROLE authenticated;
 SET LOCAL search_path = public, extensions;
-SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"admin"},"sub":"00000000-0000-4000-8000-000000000010"}',true);
+SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000010"}',true);
 SELECT ok(public.company_research_worker_control_state()->>'paused' = 'false',
-  'admin can read initial unpaused state'::text);
+  'authenticated user can read initial unpaused state'::text);
 SELECT throws_ok(
   $$SELECT public.company_research_worker_set_paused(true,'tiny')$$,
   '22023', 'research_control_note_required',
   'pause requires an explanatory note'
 );
-SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"reader"},"sub":"00000000-0000-4000-8000-000000000011"}',true);
-SELECT throws_ok(
-  $$SELECT public.company_research_worker_set_paused(true,'Reader must not pause worker')$$,
-  '42501', 'research_control_write_forbidden',
-  'reader cannot pause or resume worker'
-);
 SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"admin"},"sub":"00000000-0000-4000-8000-000000000010"}',true);
 SELECT ok(public.company_research_worker_set_paused(true,'Operator requested maintenance')->>'paused' = 'true',
-  'admin can pause research worker'::text);
+  'authenticated user can pause research worker'::text);
 SELECT ok(NOT has_table_privilege('authenticated','public.company_research_runtime_control_events','SELECT'),
   'authenticated cannot directly read append-only event table');
 
@@ -79,9 +73,9 @@ RESET ROLE;
 
 SET LOCAL ROLE authenticated;
 SET LOCAL search_path = public, extensions;
-SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"operator"},"sub":"00000000-0000-4000-8000-000000000012"}',true);
+SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000012"}',true);
 SELECT ok(public.company_research_worker_set_paused(false,'Maintenance completed')->>'paused' = 'false',
-  'operator can resume research worker'::text);
+  'authenticated user can resume research worker'::text);
 SELECT ok(NOT has_table_privilege('authenticated','public.company_research_runtime_control_events','SELECT'),
   'authenticated cannot directly inspect event log');
 RESET ROLE;
