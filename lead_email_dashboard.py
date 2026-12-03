@@ -252,15 +252,14 @@ def render_email_center(
     db: Any,
     *,
     auth_enabled: bool,
-    role: str | None,
     generate_text_fn: Any,
     model_name_fn: Any,
 ) -> None:
     """Render the email drafting and approval workspace; delivery is never invoked."""
     render_page_header("E-mail központ", "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; a jóváhagyás nem indít küldést.", "ÜGYFÉLMŰKÖDÉS / KOMMUNIKÁCIÓ", streamlit_api=st)
-    can_edit = auth_enabled and str(role or "") in {"admin", "operator"}
+    can_edit = auth_enabled
     if not can_edit:
-        st.info("Olvasási mód. Szerkesztéshez és döntéshez egyéni Supabase Auth admin/operator jogosultság kell.")
+        st.info("A szerkesztéshez és döntéshez Supabase Auth-munkamenet szükséges.")
 
     try:
         leads = _rows(db, "leads", "id,company_name,website,notes", 1500)
@@ -464,7 +463,7 @@ def render_email_center(
                 st.success(f"Generálás kész. Sikertelen: {failures}.")
                 st.rerun()
         elif missing:
-            st.info(f"{len(missing)} jóváhagyott leadhez még nem készült piszkozat. Generáláshoz admin/operator kell.")
+            st.info(f"{len(missing)} jóváhagyott leadhez még nem készült piszkozat. Generáláshoz Supabase Auth-munkamenet szükséges.")
 
         for draft in waiting:
             lead_id = str(draft.get("lead_id") or "")
