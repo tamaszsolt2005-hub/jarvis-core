@@ -126,8 +126,8 @@ SELECT is(
 );
 SELECT throws_ok(
   $$INSERT INTO public.intelligence_entities(entity_type,source_id,label)
-    VALUES ('company','reader-write-denied','Denied')$$,
-  '42501',NULL,'reader cannot write graph entities'
+    VALUES ('company','authenticated-write-denied','Denied')$$,
+  '42501',NULL,'authenticated users cannot write graph entities'
 );
 RESET ROLE;
 
