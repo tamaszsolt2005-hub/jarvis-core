@@ -215,11 +215,11 @@ class _GroundedResearchProvider:
 
     def research_company(self, *, prompt, heartbeat):
         import json
-        import re
-
-        match = re.search(r'Company website domain \\(JSON string\\):\\s*("(?:\\\\.|[^"\\\\])*")', prompt)
-        assert match is not None
-        domain = json.loads(match.group(1))
+        domain_line = next(
+            line for line in prompt.splitlines()
+            if line.startswith("Company website domain (JSON string):")
+        )
+        domain = json.loads(domain_line.split(":", 1)[1].strip())
         about_url = f"https://{domain}/about"
         team_url = f"https://{domain}/team"
         pain_url = f"https://{domain}/finance-process"
