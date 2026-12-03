@@ -286,26 +286,23 @@ def test_user_factory_delegates_to_verified_jwt_client(monkeypatch):
     import jarvis_auth
 
     sentinel_client = object()
-    refreshed = {"access_token": "new", "refresh_token": "new-refresh"}
+    refreshed = {"access_token": "new", "refresh_token": "new-refresh", "user_id": "u1"}
+    calls = []
     monkeypatch.setattr(
-        jarvis_auth,
-        "verified_user_client",
-        lambda session, allowed_roles=None: (sentinel_client, refreshed),
+        jarvis_auth, "verified_user_client",
+        lambda session: (calls.append(session) or (sentinel_client, refreshed)),
     )
     client, current_session = jarvis_common.get_user_supabase(
-        {"access_token": "old", "refresh_token": "old-refresh", "user_id": "u1"},
-        allowed_roles={"operator"},
+        {"access_token": "old", "refresh_token": "old-refresh", "user_id": "u1"}
     )
     assert client is sentinel_client
     assert current_session is refreshed
-
+    assert calls[0]["user_id"] == "u1"
 
 
 def test_enforced_user_client_is_disabled_by_default(monkeypatch):
     monkeypatch.setattr(jarvis_common, "env_bool", lambda *_args, **_kwargs: False)
-    assert jarvis_common.get_enforced_user_supabase(
-        None, "leads.write", allowed_roles={"admin", "operator"}
-    ) is None
+    assert jarvis_common.get_enforced_user_supabase(None) is None
 
 
 def test_enforced_user_client_denies_missing_session_before_client_creation(monkeypatch):
@@ -315,44 +312,27 @@ def test_enforced_user_client_denies_missing_session_before_client_creation(monk
         lambda *_args, **_kwargs: pytest.fail("Missing session must be rejected before client creation"),
     )
     with pytest.raises(PermissionError, match="Auth-munkamenet"):
-        jarvis_common.get_enforced_user_supabase(
-            None, "leads.write", allowed_roles={"admin", "operator"}
-        )
+        jarvis_common.get_enforced_user_supabase(None)
 
 
-def test_enforced_user_client_checks_permission_and_refreshes_session(monkeypatch):
+def test_enforced_user_client_refreshes_session_without_role_checks(monkeypatch):
     monkeypatch.setattr(jarvis_common, "env_bool", lambda *_args, **_kwargs: True)
     client = object()
     session = {"access_token": "old", "refresh_token": "old-refresh", "user_id": "u1"}
     refreshed = {
-        "access_token": "new", "refresh_token": "new-refresh",
-        "user_id": "u1", "role": "operator",
+        "access_token": "new", "refresh_token": "new-refresh", "user_id": "u1",
+        "role": "ignored-legacy-claim",
     }
     monkeypatch.setattr(
         jarvis_common, "get_user_supabase",
-        lambda supplied, *, allowed_roles: (client, refreshed),
+        lambda supplied: (client, refreshed),
     )
-    result = jarvis_common.get_enforced_user_supabase(
-        session, "leads.write", allowed_roles={"admin", "operator"}
-    )
+    result = jarvis_common.get_enforced_user_supabase(session)
     assert result == (client, refreshed)
     assert session == refreshed
 
 
-def test_enforced_user_client_denies_role_without_permission(monkeypatch):
-    monkeypatch.setattr(jarvis_common, "env_bool", lambda *_args, **_kwargs: True)
-    monkeypatch.setattr(
-        jarvis_common, "get_user_supabase",
-        lambda *_args, **_kwargs: (object(), {"role": "reader"}),
-    )
-    with pytest.raises(PermissionError, match="leads.write"):
-        jarvis_common.get_enforced_user_supabase(
-            {"access_token": "a", "refresh_token": "r", "user_id": "u1"},
-            "leads.write", allowed_roles={"admin", "operator", "reader"},
-        )
-
-
-def test_individual_dashboard_login_always_enables_server_side_rbac(monkeypatch):
+def test_individual_dashboard_login_requires_verified_identity_not_application_role(monkeypatch):
     monkeypatch.setattr(
         jarvis_common, "env_bool",
         lambda name, default=False: name == "JARVIS_SUPABASE_AUTH_LOGIN_ENABLED",
@@ -362,9 +342,7 @@ def test_individual_dashboard_login_always_enables_server_side_rbac(monkeypatch)
         lambda *_args, **_kwargs: pytest.fail("Missing Auth session must fail before client creation"),
     )
     with pytest.raises(PermissionError, match="Auth-munkamenet"):
-        jarvis_common.get_enforced_user_supabase(
-            None, "email.send", allowed_roles={"admin", "operator"}
-        )
+        jarvis_common.get_enforced_user_supabase(None)
 
 
 def test_generate_text_retries_network_connection_failure(monkeypatch):
