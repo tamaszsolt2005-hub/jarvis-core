@@ -26,19 +26,21 @@ def _client(outcomes):
     return SimpleNamespace(models=SimpleNamespace(generate_content=generate_content)), calls
 
 
-def test_research_retries_transient_error_then_succeeds():
-    expected = object()
-    client, calls = _client([TransientError("upstream unavailable"), expected])
+def test_research_does_not_retry_transient_errors():
+    client, calls = _client([
+        TransientError("upstream unavailable"),
+        object(),
+    ])
     sleeps = []
 
-    result = research._generate_research_with_retry(
-        client, model="test-model", prompt="research", config={},
-        sleep=sleeps.append,
-    )
+    with pytest.raises(TransientError):
+        research._generate_research_with_retry(
+            client, model="test-model", prompt="research", config={},
+            sleep=sleeps.append,
+        )
 
-    assert result is expected
-    assert len(calls) == 2
-    assert sleeps == [1]
+    assert len(calls) == 1
+    assert sleeps == []
 
 
 def test_research_does_not_retry_authentication_errors():
@@ -55,9 +57,8 @@ def test_research_does_not_retry_authentication_errors():
     assert sleeps == []
 
 
-def test_research_stops_after_bounded_transient_retries():
+def test_research_enforces_single_attempt_for_all_transient_failures():
     client, calls = _client([
-        TransientError("server unavailable"),
         TransientError("server unavailable"),
         TransientError("server unavailable"),
         object(),
@@ -70,8 +71,9 @@ def test_research_stops_after_bounded_transient_retries():
             sleep=sleeps.append,
         )
 
-    assert len(calls) == research.RESEARCH_API_MAX_ATTEMPTS == 3
-    assert sleeps == [1, 2]
+    assert research.RESEARCH_API_MAX_ATTEMPTS == 1
+    assert len(calls) == 1
+    assert sleeps == []
 
 
 @pytest.mark.parametrize("status", [408, 425, 429, 500, 502, 503, 504])
