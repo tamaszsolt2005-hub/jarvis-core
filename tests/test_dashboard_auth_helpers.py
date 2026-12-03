@@ -202,7 +202,7 @@ def test_task_approval_is_persisted_and_bound_to_the_authenticated_principal(mon
 def test_generic_approval_is_consumed_once_in_the_database(monkeypatch):
     namespace, st, calls = load_helpers(
         monkeypatch,
-        state={"_jarvis_auth_session": {"user_id": "10000000-0000-4000-8000-000000000001", "role": "operator"}},
+        state={"_jarvis_auth_session": {"user_id": "10000000-0000-4000-8000-000000000001"}},
         enabled=True,
     )
     action = {"chat_email": {"recipient": "person@example.test", "subject": "Hello", "body": "Body"}}
