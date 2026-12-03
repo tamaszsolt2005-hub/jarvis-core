@@ -215,7 +215,7 @@ def test_new_chat_request_invalidates_previous_pending_approval():
 def test_audit_csv_export_uses_verified_user_jwt_and_expires():
     audit_page = next(
         node for node in DASHBOARD_TREE.body
-        if isinstance(node, ast.FunctionDef) and node.name == "render_audit_admin_page"
+        if isinstance(node, ast.FunctionDef) and node.name == "render_audit_page"
     )
     source = ast.unparse(audit_page)
     assert "verified_audit_user_client(session)" in source
