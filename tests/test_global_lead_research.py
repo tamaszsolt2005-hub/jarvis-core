@@ -251,7 +251,7 @@ def test_enforced_global_research_uses_service_client_only_for_identity_rpc(monk
     monkeypatch.setattr(research, "audit_event", lambda *_args, **_kwargs: True)
     monkeypatch.setattr(
         research, "get_enforced_user_supabase",
-        lambda *_args, **_kwargs: (user_db, {"role": "operator"}),
+        lambda *_args, **_kwargs: (user_db, {"user_id": "user-1"}),
     )
     user_db = FakeDB()
     service_db = FakeDB()
