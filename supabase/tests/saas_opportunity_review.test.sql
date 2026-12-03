@@ -37,11 +37,11 @@ RETURNING id \gset saas_review_rejected_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated"}',true);
 
 SELECT ok(
   public.review_saas_opportunity(:'saas_review_candidate_id','under_review','Check demand and implementation evidence') IS NOT NULL,
-  'operator can move a SaaS candidate into review'
+  'authenticated user can move a SaaS candidate into review'
 );
 SELECT is(
   (SELECT status FROM public.saas_opportunities WHERE id=:'saas_review_candidate_id'),
@@ -56,11 +56,11 @@ RESET ROLE;
 UPDATE public.market_problem_patterns SET status='validated' WHERE id=:'saas_review_pattern_id';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated"}',true);
 
 SELECT ok(
   public.review_saas_opportunity(:'saas_review_candidate_id','shortlisted','Two companies support this reusable workflow') IS NOT NULL,
-  'operator can shortlist a candidate backed by a validated multi-company pattern'
+  'authenticated user can shortlist a candidate backed by a validated multi-company pattern'
 );
 SELECT is(
   (SELECT count(*)::integer FROM public.saas_opportunity_review_events WHERE opportunity_id=:'saas_review_candidate_id'),
@@ -74,7 +74,7 @@ SELECT throws_ok(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated"}',true);
 SELECT throws_ok(
   format('SELECT public.review_saas_opportunity(%L,''under_review'',''Try to reopen rejected idea'')', :'saas_review_rejected_id'),
   '23514',NULL,'rejected candidates cannot be reopened'
