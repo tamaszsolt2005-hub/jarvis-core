@@ -6,7 +6,7 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-import audit_admin
+import audit_access
 import jarvis_common
 
 
