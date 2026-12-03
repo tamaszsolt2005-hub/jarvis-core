@@ -240,7 +240,6 @@ def render_lead_review_page(
     db: Any,
     *,
     auth_enabled: bool,
-    role: str | None,
     generate_text_fn: Any,
     model_name_fn: Any,
     research_fn: Any = None,
@@ -248,11 +247,11 @@ def render_lead_review_page(
 ) -> None:
     """Render the ranked lead queue; outbound email is deliberately out of scope."""
     render_page_header("Leadkezelő", "A 0–100 pontos kutatási prioritás kizárólag a legfrissebb, forrásolt snapshot strukturált értékeléséből készül; hiányzó vagy elégtelen bizonyíték esetén a lead pontozatlan marad. A pontszám kutatási triázs, nem vásárlási szándék vagy kapcsolatfelvételi engedély.", "CÉGINTELLIGENCIA / LEAD ÉS SAAS", streamlit_api=st)
-    can_decide = auth_enabled and str(role or "") in {"admin", "operator"}
+    can_decide = auth_enabled
     if not auth_enabled:
-        st.info("A leadek megtekinthetők, de döntést csak egyéni Supabase Auth + RBAC munkamenetben lehet rögzíteni.")
+        st.info("A leadekhez és döntésekhez ellenőrzött Supabase Auth-munkamenet szükséges.")
     elif not can_decide:
-        st.info("Olvasási jogosultságod van. Jóváhagyást és elutasítást admin vagy operator rögzíthet.")
+        
 
     try:
         leads = _load_rows(
@@ -289,7 +288,7 @@ def render_lead_review_page(
 
     jobs_by_lead: dict[str, dict[str, Any]] = {}
     jobs_error: str | None = None
-    if auth_enabled and str(role or "") in {"admin", "operator", "reader"}:
+    if auth_enabled:
         try:
             jobs_by_lead = _latest_research_jobs(db)
         except Exception as exc:
@@ -425,7 +424,7 @@ def render_lead_review_page(
                     )
                     if research_job.get("last_error_code"):
                         st.caption(f"Utolsó hibakód: {str(research_job['last_error_code'])[:80]}")
-                elif not dossier and not jobs_error and auth_enabled and str(role or "") in {"admin", "operator", "reader"}:
+                elif not dossier and not jobs_error and auth_enabled:
                     st.caption("Nincs kutatási snapshot; a legutóbbi job-listában nem szerepel kutatási feladat.")
             with middle:
                 st.metric("Kutatási prioritás", f"{points}/100" if points is not None else "—")
@@ -1194,7 +1193,7 @@ def render_lead_review_page(
                     )
                     if row_job.get("last_error_code"):
                         st.caption(f"Utolsó hibakód: {str(row_job['last_error_code'])[:80]}")
-                elif not row["_dossier"] and not jobs_error and auth_enabled and str(role or "") in {"admin", "operator", "reader"}:
+                elif not row["_dossier"] and not jobs_error and auth_enabled:
                     st.caption("Nincs kutatási snapshot; a legutóbbi job-listában nem szerepel kutatási feladat.")
                 if row["_dossier"].get("_snapshot_researched_at"):
                     evidence_items = (
