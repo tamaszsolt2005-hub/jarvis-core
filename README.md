@@ -1,6 +1,8 @@
 # JARVIS
 
-> **Aktuális állapot – 2026-12-03:** a `main` ellenőrzött HEAD-je `f965491e3eea97d513e83fb692e5e9eaacb3dd3e`. A teljes JARVIS CI sikeres: 1614 passed, 3 skipped, **82,17% coverage**; PostgreSQL worker-integráció és backup/restore is sikeres. A CodeQL és dependency audit szintén sikeres. A részletes MVP-határokat és a P0/P1 release-kapukat a [JARVIS MVP readiness](docs/JARVIS_MVP_READINESS_2026-12-03.md), a teszt- és fejlesztési előzményeket a [2026-12-03-i fejlesztési napló](docs/JARVIS_CURRENT_PROGRESS_2026-12-03.md) tartalmazza. A CI nem igazolja a teljes élő Auth/provider/üzleti E2E-t. Production deploy, worker/scheduler aktiválás és outbound e-mail nem történt.
+> **Aktuális állapot – 2026-12-03:** a JARVIS Auth-modelljét egységesítjük: nincs alkalmazásszintű `admin`, `operator` vagy `reader` szerepkör; minden megerősített, hitelesített felhasználó ugyanazt az alkalmazásfunkció-készletet kapja. Az Auth-azonosítás, az RLS, az `auth.uid()` alapú actor/principal-kötés, az egyszer használatos jóváhagyás, az audit és a service-role szerveroldali elkülönítése megmarad. A változtatás a GitHub `main` ágán van. A szerepkörmentes migrációt productionön tranzakcióban kipróbáltuk és visszagörgettük; a production DB változatlan, benne továbbra is 58 régi role-policy van. A migráció éles alkalmazása még nem történt meg. Az új kódhoz CI-t nem indítottunk; a korábbi teljes zöld CI csak a korábbi `f965491e3eea97d513e83fb692e5e9eaacb3dd3e` HEAD-et igazolja. Production deploy, worker/scheduler aktiválás és outbound e-mail nem történt.
+>
+> A korábbi dátumozott státuszblokkok és szerepkörmátrix-leírások történeti pillanatképek; a fenti egységes Auth-modell és a [JARVIS fejlesztési napló](docs/JARVIS_CURRENT_PROGRESS_2026-12-03.md) az irányadó.
 
 > A korábbi dátumozott státuszblokkok történeti pillanatképek, nem a jelenlegi release-állapotot írják le. A funkciókészültség, a production adatbázis állapota és a rollout-korlátok megkülönböztetéséhez a fenti aktuális fejlesztési napló az irányadó.
 
@@ -99,7 +101,7 @@ python -m pytest -q
 - A JARVIS alkalmazás nincs production hostra deployolva. A létező Supabase production projekt ettől különálló.
 - A kimenő e-mail küldés kódszinten hard-disabled.
 - A nyilvános e-mail-cím nem jelent automatikus marketingengedélyt.
-- Production Supabase módosítás, migration futtatás, Auth/RBAC, secret, deploy és külső küldés külön, konkrét jóváhagyás nélkül tilos.
+- Production Supabase módosítás, migráció futtatás, Auth/RLS, secret, deploy és külső küldés külön, konkrét jóváhagyás nélkül tilos.
 - PR merge külön jóváhagyást igényel.
 - CI státuszt mindig az aktuális PR head SHA alapján kell ellenőrizni.
 - A `.env*` és `.streamlit/secrets.toml` fájlok titkokat tartalmazhatnak; ezeket ne commitold és ne másold chatbe.
