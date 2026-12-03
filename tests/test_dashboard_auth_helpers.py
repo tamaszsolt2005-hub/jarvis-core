@@ -76,22 +76,22 @@ def load_helpers(monkeypatch, *, state=None, enabled=True, get_user=None):
     db = FakeDB()
     calls = {"user": [], "enforced": [], "errors": [], "db": db}
 
-    def fake_get_user(session, *, allowed_roles):
-        calls["user"].append((session, allowed_roles))
+    def fake_get_user(session):
+        calls["user"].append(session)
         if get_user:
-            return get_user(session, allowed_roles=allowed_roles)
+            return get_user(session)
         if not isinstance(session, dict):
             raise PermissionError("verified Auth session required")
         return object(), {
             "access_token": "refreshed", "refresh_token": "new-refresh",
-            "user_id": session["user_id"], "role": "operator",
+            "user_id": session["user_id"],
         }
 
-    def fake_enforced(session, permission, *, allowed_roles):
-        calls["enforced"].append((session, permission, allowed_roles))
+    def fake_enforced(session):
+        calls["enforced"].append(session)
         if not isinstance(session, dict):
             raise PermissionError("missing user session")
-        return object(), {"user_id": session["user_id"], "role": session.get("role", "operator")}
+        return object(), {"user_id": session["user_id"]}
 
     namespace = {
         "Any": object,
@@ -106,14 +106,14 @@ def load_helpers(monkeypatch, *, state=None, enabled=True, get_user=None):
         "AUTH_SESSION_TTL_SECONDS": 8 * 60 * 60,
         "st": st,
         "env_bool": lambda name, default=False: enabled if name in {
-            "JARVIS_SUPABASE_AUTH_LOGIN_ENABLED", "JARVIS_AUTH_RBAC_ENFORCED"
+            "JARVIS_SUPABASE_AUTH_LOGIN_ENABLED"
         } else default,
         "get_user_supabase": fake_get_user,
         "get_enforced_user_supabase": fake_enforced,
         "get_service_supabase": lambda: db,
         "get_legacy_dashboard_supabase": lambda: object(),
         "get_secret": lambda _name: "configured-password",
-        "sign_in_user": lambda *_args: {"access_token": "token", "role": "admin"},
+        "sign_in_user": lambda *_args: {"access_token": "token", "user_id": "user-a"},
         "report_error": lambda error, **kwargs: calls["errors"].append((error, kwargs)),
     }
     exec(compile(ast.Module(body=selected, type_ignores=[]), str(ROOT / "dashboard.py"), "exec"), namespace)
@@ -139,15 +139,14 @@ def test_auth_login_flag_and_session_kwargs_are_opt_in(monkeypatch):
     }
 
 
-def test_get_dashboard_supabase_refreshes_session_and_uses_allowed_roles(monkeypatch):
-    session = {"access_token": "old-token", "user_id": "user-a", "role": "reader"}
+def test_get_dashboard_supabase_refreshes_verified_user_session(monkeypatch):
+    session = {"access_token": "old-token", "user_id": "user-a"}
     namespace, st, calls = load_helpers(
         monkeypatch, state={"_jarvis_auth_session": session}, enabled=True
     )
     db = namespace["_get_dashboard_supabase"]()
-    assert calls["user"] == [(session, {"admin", "operator", "reader"})]
+    assert calls["user"] == [session]
     assert session["access_token"] == "refreshed"
-    assert st.session_state["_jarvis_user_role"] == "operator"
     assert db is not None
 
 
@@ -155,7 +154,7 @@ def test_get_dashboard_supabase_fails_closed_without_auth_session(monkeypatch):
     namespace, _st, calls = load_helpers(monkeypatch, enabled=True)
     with pytest.raises(PermissionError):
         namespace["_get_dashboard_supabase"]()
-    assert calls["user"] == [(None, {"admin", "operator", "reader"})]
+    assert calls["user"] == [None]
 
 
 def test_authenticated_clears_stale_session_and_pending_action_on_verification_error(monkeypatch):
@@ -163,7 +162,6 @@ def test_authenticated_clears_stale_session_and_pending_action_on_verification_e
         monkeypatch,
         state={
             "_jarvis_auth_session": {"access_token": "expired", "user_id": "user-a"},
-            "_jarvis_user_role": "admin",
             "_jarvis_db": object(),
             "_jarvis_pending_action": {"task_action": {"type": "create"}},
         },
@@ -172,7 +170,6 @@ def test_authenticated_clears_stale_session_and_pending_action_on_verification_e
     )
     assert namespace["authenticated"]() is False
     assert "_jarvis_auth_session" not in st.session_state
-    assert "_jarvis_user_role" not in st.session_state
     assert "_jarvis_db" not in st.session_state
     assert "_jarvis_pending_action" not in st.session_state
     assert st.session_state["authenticated"] is False
@@ -181,7 +178,7 @@ def test_authenticated_clears_stale_session_and_pending_action_on_verification_e
 
 
 def test_task_approval_is_persisted_and_bound_to_the_authenticated_principal(monkeypatch):
-    session = {"access_token": "token", "user_id": "10000000-0000-4000-8000-000000000001", "role": "operator"}
+    session = {"access_token": "token", "user_id": "10000000-0000-4000-8000-000000000001"}
     namespace, st, calls = load_helpers(
         monkeypatch, state={"_jarvis_auth_session": session}, enabled=True
     )
@@ -192,7 +189,7 @@ def test_task_approval_is_persisted_and_bound_to_the_authenticated_principal(mon
     assert len(staged["_approval_token_hash"]) == 64
     assert staged["task_action"]["operation_id"]
     assert calls["db"].calls[0][0] == "issue_pending_approval"
-    assert calls["enforced"][0][1:] == ("tasks.write", {"admin", "operator"})
+    assert calls["enforced"] == [session]
 
     consumed = namespace["_consume_pending_action"](calls["db"])
     assert consumed["task_action"]["operation_id"] == staged["task_action"]["operation_id"]
@@ -279,14 +276,14 @@ def test_approval_rpc_boolean_parser_is_strict(monkeypatch):
     assert not namespace["_approval_rpc_bool"](SimpleNamespace(data=[True, False]))
 
 
-def test_audit_export_approval_is_time_limited_and_bound_to_admin(monkeypatch):
+def test_audit_export_approval_is_time_limited_and_bound_to_user(monkeypatch):
     namespace, _st, _calls = load_helpers(monkeypatch, enabled=True)
     valid = {
         "operation_id": "operation-1", "rows": [{"id": "audit-1"}],
-        "actor_user_id": "admin-a", "created_at": 400.0,
+        "actor_user_id": "user-a", "created_at": 400.0,
     }
-    assert namespace["_audit_export_is_valid"](valid, "admin-a", now=500.0)
-    assert not namespace["_audit_export_is_valid"](valid, "admin-b", now=500.0)
+    assert namespace["_audit_export_is_valid"](valid, "user-a", now=500.0)
+    assert not namespace["_audit_export_is_valid"](valid, "user-b", now=500.0)
     assert not namespace["_audit_export_is_valid"](valid, "admin-a", now=701.0)
     assert not namespace["_audit_export_is_valid"](valid, None, now=500.0)
 
