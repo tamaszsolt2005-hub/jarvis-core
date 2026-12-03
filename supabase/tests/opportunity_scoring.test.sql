@@ -55,7 +55,7 @@ SELECT is((SELECT weighted_score FROM public.saas_opportunities WHERE id=:'score
           76.50::numeric, 'authenticated user can inspect calculated scores');
 SELECT throws_ok(
   'UPDATE public.saas_opportunities SET score_business_value=99 WHERE id=' || quote_literal(:'scored_id'),
-  '42501', NULL, 'reader cannot modify opportunity assessments'
+  '42501', NULL, 'authenticated users cannot modify immutable opportunity assessments'
 );
 RESET ROLE;
 SELECT * FROM finish();
