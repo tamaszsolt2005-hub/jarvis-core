@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import audit_admin
+import audit_access
 
 
 def _user(*, confirmed=True, user_id="user-1", email="user@example.com"):
@@ -99,20 +99,20 @@ def test_public_config_uses_publishable_or_anon_and_never_service_role(monkeypat
         "SUPABASE_KEY": "ambiguous-secret",
     }
     monkeypatch.setattr(audit_admin, "get_secret", lambda key: values.get(key))
-    assert audit_admin._public_supabase_config() == ("https://example.supabase.co", "anon-key")
+    assert audit_access._public_supabase_config() == ("https://example.supabase.co", "anon-key")
     values["SUPABASE_PUBLISHABLE_KEY"] = "publishable"
-    assert audit_admin._public_supabase_config()[1] == "publishable"
+    assert audit_access._public_supabase_config()[1] == "publishable"
     values["SUPABASE_URL"] = None
     with pytest.raises(RuntimeError):
-        audit_admin._public_supabase_config()
+        audit_access._public_supabase_config()
 
 
 def test_user_verification_requires_confirmed_identity_but_no_role():
     with pytest.raises(PermissionError):
-        audit_admin._user_from_verified_response(SimpleNamespace(user=None))
+        audit_access._user_from_verified_response(SimpleNamespace(user=None))
     with pytest.raises(PermissionError):
-        audit_admin._user_from_verified_response(SimpleNamespace(user=_user(confirmed=False)))
-    verified = audit_admin._user_from_verified_response(SimpleNamespace(user=_user()))
+        audit_access._user_from_verified_response(SimpleNamespace(user=_user(confirmed=False)))
+    verified = audit_access._user_from_verified_response(SimpleNamespace(user=_user()))
     assert verified.id == "user-1"
 
 
@@ -121,7 +121,7 @@ def test_sign_in_and_refresh_require_identity_not_application_metadata(monkeypat
     client = FakeClient(auth)
     _patch_client(monkeypatch, client)
 
-    result = audit_admin.sign_in_audit_user(" user@example.com ", "pw")
+    result = audit_access.sign_in_audit_user(" user@example.com ", "pw")
     assert auth.login_payload == {"email": "user@example.com", "password": "pw"}
     assert result == {
         "access_token": "access",
@@ -130,7 +130,7 @@ def test_sign_in_and_refresh_require_identity_not_application_metadata(monkeypat
         "email": "user@example.com",
     }
 
-    verified, refreshed = audit_admin.verified_audit_user_client(result)
+    verified, refreshed = audit_access.verified_audit_user_client(result)
     assert verified is client
     assert auth.set_session_args == ("access", "refresh")
     assert refreshed["user_id"] == "user-1"
@@ -140,9 +140,9 @@ def test_sign_in_rejects_missing_credentials_and_unconfirmed_user(monkeypatch):
     auth = FakeAuth(user=_user(confirmed=False), session=_session())
     _patch_client(monkeypatch, FakeClient(auth))
     with pytest.raises(ValueError):
-        audit_admin.sign_in_audit_user("", "pw")
+        audit_access.sign_in_audit_user("", "pw")
     with pytest.raises(PermissionError):
-        audit_admin.sign_in_audit_user("user@example.com", "pw")
+        audit_access.sign_in_audit_user("user@example.com", "pw")
     assert auth.signed_out is True
 
 
@@ -153,41 +153,41 @@ def test_sign_in_rejects_missing_credentials_and_unconfirmed_user(monkeypatch):
 def test_verified_client_rejects_invalid_session(monkeypatch, session):
     _patch_client(monkeypatch, FakeClient())
     with pytest.raises(PermissionError):
-        audit_admin.verified_audit_user_client(session)
+        audit_access.verified_audit_user_client(session)
 
 
 def test_verified_client_rejects_user_substitution(monkeypatch):
     auth = FakeAuth(user=_user(user_id="different-user"), session=_session())
     _patch_client(monkeypatch, FakeClient(auth))
     with pytest.raises(PermissionError, match="nem egyezik"):
-        audit_admin.verified_audit_user_client({
+        audit_access.verified_audit_user_client({
             "access_token": "a", "refresh_token": "r", "user_id": "expected-user"
         })
 
 
 def test_sign_out_is_noop_without_tokens_and_revokes_valid_session(monkeypatch):
-    audit_admin.sign_out_audit_user(None)
-    audit_admin.sign_out_audit_user({})
+    audit_access.sign_out_audit_user(None)
+    audit_access.sign_out_audit_user({})
     auth = FakeAuth()
     _patch_client(monkeypatch, FakeClient(auth))
-    audit_admin.sign_out_audit_user({"access_token": "a", "refresh_token": "r"})
+    audit_access.sign_out_audit_user({"access_token": "a", "refresh_token": "r"})
     assert auth.set_session_args == ("a", "r")
     assert auth.signed_out is True
 
 
 def test_fetch_audit_rows_bounds_limit_and_applies_optional_filters():
     client = FakeClient(data=[{"id": 1}, "malformed", {"id": 2}])
-    rows = audit_admin.fetch_audit_rows(client, module="email", status="failed", limit=900)
+    rows = audit_access.fetch_audit_rows(client, module="email", status="failed", limit=900)
     assert rows == [{"id": 1}, {"id": 2}]
     assert ("limit", 500) in client.query.calls
     assert ("eq", ("module", "email")) in client.query.calls
     assert ("eq", ("status", "failed")) in client.query.calls
-    assert client.query.calls[0] == ("select", audit_admin.AUDIT_COLUMNS)
+    assert client.query.calls[0] == ("select", audit_access.AUDIT_COLUMNS)
 
 
 def test_fetch_audit_rows_rejects_non_list():
     with pytest.raises(TypeError):
-        audit_admin.fetch_audit_rows(FakeClient(data={"not": "a list"}))
+        audit_access.fetch_audit_rows(FakeClient(data={"not": "a list"}))
 
 
 def test_fetch_audit_page_clamps_size_and_forwards_filters(monkeypatch):
@@ -197,7 +197,7 @@ def test_fetch_audit_page_clamps_size_and_forwards_filters(monkeypatch):
         lambda client, **kwargs: captured.update({"client": client, **kwargs}) or {"rows": []},
     )
     client = FakeClient()
-    result = audit_admin.fetch_audit_page(
+    result = audit_access.fetch_audit_page(
         client, module="chat", status="failed", operation_id="op-1",
         cursor={"created_at": "2026-01-01", "id": "4"}, page_size=500,
     )
@@ -209,15 +209,15 @@ def test_fetch_audit_page_clamps_size_and_forwards_filters(monkeypatch):
 
 def test_verify_integrity_requires_well_formed_result():
     client = FakeClient(data=[{"valid": True}])
-    assert audit_admin.verify_audit_integrity(client) == {"valid": True}
+    assert audit_access.verify_audit_integrity(client) == {"valid": True}
     assert client.rpc_name == "verify_logs_audit_chain"
     for data in (None, [], ["bad"], {"valid": True}):
         with pytest.raises(RuntimeError):
-            audit_admin.verify_audit_integrity(FakeClient(data=data))
+            audit_access.verify_audit_integrity(FakeClient(data=data))
 
 
 def test_csv_export_uses_utf8_bom_and_neutralizes_formula_cells():
-    payload = audit_admin.audit_rows_to_csv([
+    payload = audit_access.audit_rows_to_csv([
         {"id": 1, "message": " =HYPERLINK(\"https://evil.test\")", "extra": "ignored"},
         {"id": 2, "message": "+cmd"},
         {"id": 3, "message": "-1"},
