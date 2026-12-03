@@ -99,7 +99,6 @@ def _prepare(monkeypatch, *, fake_st=None, automation_state=None, worker_state=N
     fake_st = fake_st or FakeStreamlit()
     monkeypatch.setattr(page, "st", fake_st)
     monkeypatch.setattr(page, "render_workspace_eyebrow", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(page, "has_permission", lambda role, permission: role in {"admin", "operator"} and permission == "research.manage")
     monkeypatch.setattr(page, "load_automation_controls_state", lambda _db: automation_state if automation_state is not None else _automation_state())
     monkeypatch.setattr(page, "load_worker_control_state", lambda _db: worker_state if worker_state is not None else _worker_state())
     return fake_st
@@ -108,13 +107,13 @@ def _prepare(monkeypatch, *, fake_st=None, automation_state=None, worker_state=N
 def test_system_control_page_denies_legacy_or_unauthenticated_sessions(monkeypatch):
     fake_st = _prepare(monkeypatch)
     monkeypatch.setattr(page, "load_automation_controls_state", lambda _db: (_ for _ in ()).throw(AssertionError("must not read controls")))
-    page.render_system_control_page(object(), auth_enabled=False, role="admin")
+    page.render_system_control_page(object(), auth_enabled=False)
     assert any(item[0] == "error" for item in fake_st.messages)
 
 
 def test_system_control_page_renders_switches_audit_and_worker_budget(monkeypatch):
     fake_st = _prepare(monkeypatch)
-    page.render_system_control_page(object(), auth_enabled=True, role="operator")
+    page.render_system_control_page(object(), auth_enabled=True)
     assert any(item[0] == "title" and item[1] == "Rendszervezérlő" for item in fake_st.messages)
     assert any(item[0] == "dataframe" for item in fake_st.messages)
     assert any(
