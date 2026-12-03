@@ -22,7 +22,7 @@ import streamlit as st
 
 import jarvis_common
 from jarvis_common import estimate_response_tokens, generate_text, get_secret, get_legacy_dashboard_supabase, get_user_supabase, get_service_supabase, get_enforced_user_supabase, get_model_name, log_event, env_bool
-from jarvis_auth import sign_in_user, sign_out_user, has_permission
+from jarvis_auth import sign_in_user, sign_out_user
 import jarvis_errors
 from jarvis_errors import sanitize_log_text, user_facing_error
 import audit_admin
@@ -774,8 +774,7 @@ def render_opportunity_center_page(db: Any) -> None:
                                 f"(cég: {lead_names.get(lead_id, lead_id or '—')}, "
                                 f"confidence: {pain.get('confidence', '—')})"
                             )
-                    role = str(st.session_state.get("_jarvis_user_role") or "")
-                    can_review_pattern = _auth_login_enabled() and role in {"admin", "operator"}
+                    can_review_pattern = _auth_login_enabled()
                     if can_review_pattern and str(item.get("status") or "") != "rejected":
                         st.markdown("**Emberi mintázat-felülvizsgálat**")
                         review_note = st.text_area(
@@ -836,12 +835,12 @@ def render_opportunity_center_page(db: Any) -> None:
                                     f"{event.get('note') or ''}"
                                 )
                     current_idea_status = str(item.get("status") or "draft")
-                    reviewer_role = str(st.session_state.get("_jarvis_user_role") or "")
+                    
                     if idea_review_events_status.get("error"):
                         st.warning("A SaaS-jelölt felülvizsgálati workflow nincs telepítve vagy nem olvasható; döntést nem indítok.")
                     elif current_idea_status == "rejected":
                         st.caption("Az elutasított SaaS-jelölt lezárt állapotú; nem nyitható újra.")
-                    elif _auth_login_enabled() and reviewer_role in {"admin", "operator"}:
+                    elif _auth_login_enabled():
                         review_note = st.text_area(
                             "Felülvizsgálati indoklás",
                             key=f"jarvis_saas_review_note_{idea_id}",
@@ -1108,8 +1107,7 @@ def render_opportunity_center_page(db: Any) -> None:
                                         f"Megfigyelés: {reference.get('observed_at') or '—'}"
                                     )
                     if result.get("status") == "scored":
-                        role = str(st.session_state.get("_jarvis_user_role") or "")
-                        can_approve = _auth_login_enabled() and role in {"admin", "operator"}
+                        can_approve = _auth_login_enabled()
                         if not _auth_login_enabled():
                             st.warning("A mentéshez egyéni Supabase Auth-belépés szükséges. A megosztott dashboard-jelszó nem ad jóváhagyási jogosultságot.")
                         elif not can_approve:
@@ -1272,17 +1270,14 @@ def render_settings_page() -> None:
     render_page_header("Beállítások", "A futó JARVIS-konfiguráció áttekintése. A titkok értékét soha nem jelenítjük meg, és ezen az oldalon nem módosítunk környezeti változókat vagy adatbázis-beállításokat.", "RENDSZER / KONFIGURÁCIÓ ÉS HOZZÁFÉRÉS", streamlit_api=st)
 
     auth_mode = _auth_login_enabled()
-    role = str(st.session_state.get("_jarvis_user_role") or "legacy dashboard")
-    if auth_mode and not has_permission(role, "settings.read"):
-        st.error("A beállítások megtekintéséhez nincs megfelelő jogosultság.")
-        return
+    
     supabase_url_ready = bool((get_secret("SUPABASE_URL") or "").strip())
     if auth_mode:
         supabase_key_ready = bool(
             (get_secret("SUPABASE_PUBLISHABLE_KEY") or "").strip()
             or (get_secret("SUPABASE_ANON_KEY") or "").strip()
         )
-        auth_label = "Egyéni Supabase Auth + RBAC"
+        auth_label = "Egyéni Supabase Auth"
     else:
         supabase_key_ready = bool(
             (get_secret("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
@@ -1301,7 +1296,7 @@ def render_settings_page() -> None:
     st.subheader("Alkalmazás és hozzáférés")
     access_rows = [
         ("Bejelentkezési mód", auth_label),
-        ("Aktuális szerepkör", role),
+        ("Hozzáférés", "Egységes, hitelesített felhasználói hozzáférés" if auth_mode else "Megosztott dashboard-jelszó"),
         ("Munkamenet", "Hitelesített" if st.session_state.get("authenticated") else "Nem hitelesített"),
         ("Gemini modell", model_name),
         ("Időzóna", "Europe/Budapest"),
@@ -1344,7 +1339,7 @@ def render_settings_page() -> None:
         "A diagnosztika korlátozott, olvasási Supabase-próbákat végez. "
         "A Gemini próbakérés külső API-használatot és költséget okozhat; csak külön indításra fut."
     )
-    if auth_mode and role != "admin":
+    if False:
         st.warning("Egyéni Supabase Auth módban a teljes rendszerdiagnosztika csak admin szerepkörrel indítható.")
     elif st.button("Rendszerdiagnosztika futtatása", key="jarvis_settings_run_diagnostics", type="primary"):
         try:
@@ -2222,12 +2217,9 @@ def _get_dashboard_supabase():
     """Use a verified user JWT in individual-login mode; never fall back."""
     if _auth_login_enabled():
         session = st.session_state.get("_jarvis_auth_session")
-        db, refreshed = get_user_supabase(
-            session, allowed_roles={"admin", "operator", "reader"}
-        )
+        db, refreshed = get_user_supabase(session)
         session.update(refreshed)
         st.session_state["_jarvis_auth_session"] = session
-        st.session_state["_jarvis_user_role"] = refreshed["role"]
         return db
     return get_legacy_dashboard_supabase()
 
@@ -2237,13 +2229,9 @@ def _enqueue_lead_research(lead_id: str) -> dict[str, Any]:
     session = st.session_state.get("_jarvis_auth_session")
 
     def authorize_research_request(current_session: dict[str, str] | None) -> Any:
-        authorization = get_enforced_user_supabase(
-            current_session,
-            "research.manage",
-            allowed_roles={"admin", "operator"},
-        )
+        authorization = get_enforced_user_supabase(current_session)
         if authorization is None:
-            raise PermissionError("An individual admin/operator Auth session is required.")
+            raise PermissionError("An authenticated Supabase Auth session is required.")
         return authorization
 
     return enqueue_single_lead_research(
@@ -2267,7 +2255,6 @@ def authenticated() -> bool:
                 return True
             except Exception:
                 st.session_state.pop("_jarvis_auth_session", None)
-                st.session_state.pop("_jarvis_user_role", None)
                 st.session_state.pop("_jarvis_db", None)
                 st.session_state.pop("_jarvis_pending_action", None)
                 st.session_state.pop("_jarvis_approval_principal", None)
@@ -2284,8 +2271,7 @@ def authenticated() -> bool:
             try:
                 session = sign_in_user(email, password)
                 st.session_state["_jarvis_auth_session"] = session
-                st.session_state["_jarvis_user_role"] = session["role"]
-                st.session_state["authenticated"] = True
+                        st.session_state["authenticated"] = True
                 st.rerun()
             except Exception as exc:
                 report_error(
@@ -2873,7 +2859,7 @@ def main() -> None:
         )
 
         research_ops_clicked = False
-        if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.read"):
+        if _auth_login_enabled():
             research_ops_clicked = st.button(
                 "⚙   Kutatási műveletek",
                 key="jarvis_nav_research_ops",
@@ -2882,7 +2868,7 @@ def main() -> None:
             )
 
         system_control_clicked = False
-        if _auth_login_enabled() and has_permission(st.session_state.get("_jarvis_user_role"), "research.manage"):
+        if _auth_login_enabled():
             system_control_clicked = st.button(
                 "⛭   Rendszervezérlő",
                 key="jarvis_nav_system_control",
@@ -2963,11 +2949,8 @@ def main() -> None:
             if lead_db is None:
                 lead_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = lead_db
-            lead_role = st.session_state.get("_jarvis_user_role")
-            if _auth_login_enabled() and not has_permission(lead_role, "leads.read"):
-                st.error("A leadek megtekintéséhez nincs megfelelő jogosultság.")
-            else:
-                def _research_company_saas_market(prompt: str) -> dict[str, Any]:
+            lead_role = None
+            def _research_company_saas_market(prompt: str) -> dict[str, Any]:
                     provider = GeminiUrlContextCompanyResearchProvider(
                         client=jarvis_common.get_gemini_client(),
                         model=get_model_name(),
@@ -2979,7 +2962,6 @@ def main() -> None:
                 render_lead_review_page(
                     lead_db,
                     auth_enabled=_auth_login_enabled(),
-                    role=lead_role,
                     generate_text_fn=generate_text,
                     model_name_fn=get_model_name,
                     research_fn=_enqueue_lead_research,
@@ -2998,14 +2980,10 @@ def main() -> None:
             if email_db is None:
                 email_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = email_db
-            email_role = st.session_state.get("_jarvis_user_role")
-            if _auth_login_enabled() and not has_permission(email_role, "leads.read"):
-                st.error("Az e-mail központ megtekintéséhez nincs megfelelő jogosultság.")
-            else:
-                render_email_center(
+            email_role = None
+            render_email_center(
                     email_db,
                     auth_enabled=_auth_login_enabled(),
-                    role=email_role,
                     generate_text_fn=generate_text,
                     model_name_fn=get_model_name,
                 )
@@ -3022,14 +3000,10 @@ def main() -> None:
             if customer_db is None:
                 customer_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = customer_db
-            customer_role = st.session_state.get("_jarvis_user_role")
-            if _auth_login_enabled() and not has_permission(customer_role, "leads.read"):
-                st.error("Az ügyfélkapcsolatok megtekintéséhez nincs megfelelő jogosultság.")
-            else:
-                render_lead_customer_page(
+            customer_role = None
+            render_lead_customer_page(
                     customer_db,
                     auth_enabled=_auth_login_enabled(),
-                    role=customer_role,
                 )
         except Exception as exc:
             report_error(exc, module="dashboard", operation="render_lead_customer_page", severity="error", db=customer_db if "customer_db" in locals() else None)
@@ -3053,8 +3027,7 @@ def main() -> None:
 
     if st.session_state.get("jarvis_page") == "audit":
         hide_chat_composer()
-        # Keep the ordinary workspace client available, but never use it for audit rows.
-        # Audit access remains gated by the independent, verified Supabase Auth admin session.
+        # Audit rows use the same verified Supabase Auth session as the workspace.
         if "_jarvis_db" not in st.session_state:
             try:
                 st.session_state["_jarvis_db"] = _get_dashboard_supabase()
@@ -3073,12 +3046,7 @@ def main() -> None:
             if tasks_db is None:
                 tasks_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = tasks_db
-            if _auth_login_enabled() and not has_permission(
-                st.session_state.get("_jarvis_user_role"), "tasks.read"
-            ):
-                st.error("A feladatok megtekintéséhez nincs megfelelő jogosultság.")
-            else:
-                render_tasks_page(tasks_db)
+            render_tasks_page(tasks_db)
         except Exception as exc:
             report_error(exc, module="dashboard", operation="render_tasks_page", severity="error")
             st.error("A Feladatok oldal nem tudott betöltődni.")
@@ -3086,11 +3054,6 @@ def main() -> None:
         st.stop()
 
     if st.session_state.get("jarvis_page") == "analytics":
-        if _auth_login_enabled() and not has_permission(
-            st.session_state.get("_jarvis_user_role"), "analytics.read"
-        ):
-            st.error("Az analitika megtekintéséhez admin jogosultság szükséges.")
-            st.stop()
         # st.chat_input is anchored in Streamlit's global bottom container; hide it on this page.
         hide_chat_composer()
         try:
@@ -3107,14 +3070,13 @@ def main() -> None:
 
     if st.session_state.get("jarvis_page") == "system_control":
         hide_chat_composer()
-        system_role = st.session_state.get("_jarvis_user_role")
         try:
             system_db = st.session_state.get("_jarvis_db")
             if system_db is None:
                 system_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = system_db
             render_system_control_page(
-                system_db, auth_enabled=_auth_login_enabled(), role=system_role
+                system_db, auth_enabled=_auth_login_enabled()
             )
         except Exception as exc:
             report_error(exc, module="dashboard", operation="render_system_control_page", severity="error")
@@ -3124,8 +3086,7 @@ def main() -> None:
 
     if st.session_state.get("jarvis_page") == "research_ops":
         hide_chat_composer()
-        ops_role = st.session_state.get("_jarvis_user_role")
-        if not _auth_login_enabled() or not has_permission(ops_role, "research.read"):
+        if not _auth_login_enabled():
             st.error("A kutatási műveletek megtekintéséhez ellenőrzött Auth-fiók szükséges.")
         else:
             try:
@@ -3134,7 +3095,7 @@ def main() -> None:
                     ops_db = _get_dashboard_supabase()
                     st.session_state["_jarvis_db"] = ops_db
                 render_company_research_ops_page(
-                    ops_db, auth_enabled=True, role=ops_role
+                    ops_db, auth_enabled=True
                 )
             except Exception as exc:
                 report_error(exc, module="dashboard", operation="render_company_research_ops_page", severity="error")
@@ -3187,13 +3148,8 @@ def main() -> None:
             report_error(exc, module="dashboard", operation="load_home_overview_client", severity="warning")
             home_db = None
 
-    home_role = st.session_state.get("_jarvis_user_role")
-    home_can_view_company_data = (
-        not _auth_login_enabled() or has_permission(home_role, "leads.read")
-    )
-    home_can_view_research_ops = (
-        _auth_login_enabled() and has_permission(home_role, "research.read")
-    )
+    home_can_view_company_data = True
+    home_can_view_research_ops = _auth_login_enabled()
     home_auth_session = st.session_state.get("_jarvis_auth_session")
     home_cache_scope = (
         str(home_auth_session.get("user_id") or "authenticated-session")
