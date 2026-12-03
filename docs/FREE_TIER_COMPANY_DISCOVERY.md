@@ -31,5 +31,6 @@ Ha a kulcs hiányzik, a globális cégfelderítés fail-closed módon leáll; Ge
 - Tavily: kizárólag `search` végpont, `basic` mélység, egy keresési kérés futásonként.
 - Tavily: nincs retry, crawl, extract vagy fizetős fallback.
 - Gemini: kizárólag URL Context; Google Search grounding nincs engedélyezve.
+- Gemini: legfeljebb egy generálási kérés futásonként; automatikus retry nincs, hogy hiba esetén se sokszorozzuk a kvótahasználatot.
 - A globális leadkutatási automatizmus adatbázis-kapcsolója továbbra is kikapcsolt állapotban marad, amíg külön döntés nem születik.
 - A kód és az izolált tesztek nem bizonyítják a külső fiók kulcsának meglétét vagy a szolgáltatói kvóta aktuális állapotát.
