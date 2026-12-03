@@ -155,8 +155,6 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
     can_manage = auth_enabled
     if not auth_enabled:
         st.info("A CRM megtekintéséhez és módosításához Supabase Auth-munkamenet szükséges.")
-    elif not can_manage:
-        st.info("")
 
     try:
         leads = _rows(db, "leads", "id,company_name,website")
@@ -365,13 +363,13 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
                 with st.form(f"crm_owner_form_{lead_id}"):
                     st.markdown("**Felelős hozzárendelése**")
                     selected_owner = st.selectbox(
-                        "Admin/operator felelős",
+                        "Felelős",
                         options=user_options,
                         index=user_options.index(current_assignment),
                         format_func=lambda value: (
                             "Nincs felelős" if not value else next(
                                 (
-                                    str(user.get("display_name") or user.get("email")) + " · " + str(user.get("role"))
+                                    str(user.get("display_name") or user.get("email"))
                                     for user in assignable_users
                                     if str(user.get("user_id")) == value
                                 ),
