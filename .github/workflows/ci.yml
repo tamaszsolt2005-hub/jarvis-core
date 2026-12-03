@@ -30,6 +30,8 @@ jobs:
         env:
           JARVIS_BROWSER_ARTIFACT_DIR: test-results
         run: python -m pytest -q --cov --cov-fail-under=82 --cov-report=term-missing:skip-covered --cov-report=xml
+      - name: Enforce minimum coverage independently
+        run: python -m coverage report --fail-under=82
       - name: Upload responsive UI screenshots
         if: always()
         uses: actions/upload-artifact@v7
