@@ -662,7 +662,7 @@ def test_audit_page_requires_separate_supabase_auth_login(monkeypatch):
     assert not app.exception
     assert app.session_state["jarvis_page"] == "audit"
     assert len(app.text_input) == 2
-    assert any("Külön Supabase Auth-admin belépés szükséges" in item.value for item in app.caption)
+    assert any("Az auditnaplóhoz Supabase Auth-belépés szükséges" in item.value for item in app.caption)
     assert "_jarvis_audit_admin_session" not in app.session_state
     assert "_jarvis_db" in app.session_state
     assert app.session_state["_jarvis_db"].rpc_calls == []
@@ -679,7 +679,6 @@ def test_streamlit_individual_auth_uses_verified_user_client_without_legacy_fall
         "refresh_token": "verified-refresh",
         "user_id": "10000000-0000-0000-0000-000000000001",
         "email": "admin@example.com",
-        "role": "admin",
     }
     client_calls = []
 
@@ -690,10 +689,7 @@ def test_streamlit_individual_auth_uses_verified_user_client_without_legacy_fall
     monkeypatch.setattr(jarvis_auth, "sign_in_user", lambda email, password: session.copy())
     monkeypatch.setattr(
         jarvis_common, "get_user_supabase",
-        lambda supplied, *, allowed_roles: (
-            client_calls.append((supplied["user_id"], allowed_roles))
-            or (user_db, session.copy())
-        ),
+        lambda supplied: (client_calls.append(supplied["user_id"]) or (user_db, session.copy())),
     )
     monkeypatch.setattr(
         jarvis_common, "get_legacy_dashboard_supabase",
@@ -715,11 +711,8 @@ def test_streamlit_individual_auth_uses_verified_user_client_without_legacy_fall
 
     assert not app.exception
     assert app.session_state["authenticated"] is True
-    assert app.session_state["_jarvis_user_role"] == "admin"
     assert app.session_state["_jarvis_db"] is user_db
-    assert client_calls == [
-        ("10000000-0000-0000-0000-000000000001", {"admin", "operator", "reader"})
-    ]
+    assert client_calls == ["10000000-0000-0000-0000-000000000001"]
 
 
 
@@ -933,7 +926,7 @@ def test_streamlit_task_center_keeps_follow_up_queue_visible_without_tasks(monke
 
 
 
-def test_streamlit_audit_page_renders_verified_admin_view_and_integrity_result(monkeypatch):
+def test_streamlit_audit_page_renders_verified_user_view_and_integrity_result(monkeypatch):
     import audit_admin
 
     session = {
@@ -944,7 +937,7 @@ def test_streamlit_audit_page_renders_verified_admin_view_and_integrity_result(m
         "role": "admin",
     }
     db = object()
-    monkeypatch.setattr(audit_admin, "verified_admin_client", lambda _session: (db, session))
+    monkeypatch.setattr(audit_admin, "verified_audit_user_client", lambda _session: (db, session))
     monkeypatch.setattr(
         audit_admin, "fetch_audit_page",
         lambda *_args, **_kwargs: ({
@@ -966,7 +959,7 @@ def test_streamlit_audit_page_renders_verified_admin_view_and_integrity_result(m
     app.run()
     app.text_input[0].set_value("app-test-password")
     app.button[0].click().run()
-    app.session_state["_jarvis_audit_admin_session"] = session
+    app.session_state["_jarvis_auth_session"] = session
     app.button(key="jarvis_nav_audit").click().run()
 
     assert not app.exception
@@ -979,7 +972,7 @@ def test_streamlit_audit_page_renders_verified_admin_view_and_integrity_result(m
     assert any("hash-lánc ellenőrzése sikeres" in item.value for item in app.success)
 
 
-def test_streamlit_company_research_fails_closed_in_individual_auth_mode(monkeypatch):
+def test_streamlit_all_authenticated_users_can_access_research_and_settings(monkeypatch):
     import pytest
     import jarvis_auth
 
@@ -988,7 +981,6 @@ def test_streamlit_company_research_fails_closed_in_individual_auth_mode(monkeyp
         "refresh_token": "verified-refresh",
         "user_id": "10000000-0000-0000-0000-000000000001",
         "email": "reader@example.com",
-        "role": "reader",
     }
     user_db = _ReadOnlyDB()
     monkeypatch.setattr(
@@ -1000,7 +992,7 @@ def test_streamlit_company_research_fails_closed_in_individual_auth_mode(monkeyp
     monkeypatch.setattr(jarvis_auth, "sign_in_user", lambda _email, _password: session.copy())
     monkeypatch.setattr(
         jarvis_common, "get_user_supabase",
-        lambda supplied, *, allowed_roles: (user_db, session.copy()),
+        lambda supplied: (user_db, session.copy()),
     )
     monkeypatch.setattr(
         jarvis_common, "get_legacy_dashboard_supabase",
@@ -1016,14 +1008,14 @@ def test_streamlit_company_research_fails_closed_in_individual_auth_mode(monkeyp
 
     assert not app.exception
     assert app.session_state["jarvis_page"] == "research"
-    assert any("olvasási jogosultsága még nincs kivezetve" in item.value for item in app.info)
+    assert not any("olvasási jogosultsága még nincs kivezetve" in item.value for item in app.info)
 
     app.button(key="jarvis_nav_settings").click().run()
 
     assert not app.exception
     assert app.session_state["jarvis_page"] == "settings"
-    assert any("beállítások megtekintéséhez nincs megfelelő jogosultság" in item.value for item in app.error)
-    assert not any(
+    assert not any("nincs megfelelő jogosultság" in item.value for item in app.error)
+    assert any(
         button.key == "jarvis_settings_run_diagnostics"
         for button in app.button
     )
