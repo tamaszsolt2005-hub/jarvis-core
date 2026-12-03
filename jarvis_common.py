@@ -160,7 +160,17 @@ def get_supabase() -> Client:
 
 
 def get_gemini_client() -> genai.Client:
-    return genai.Client(api_key=required_secret("GEMINI_API_KEY"))
+    """Create Gemini client with one SDK-level HTTP attempt per model call.
+
+    Higher-level retry/fallback policies remain explicit in their callers; the
+    SDK must not silently multiply billable requests underneath them.
+    """
+    return genai.Client(
+        api_key=required_secret("GEMINI_API_KEY"),
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(attempts=1)
+        ),
+    )
 
 
 def get_model_name() -> str:
