@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_audit_migration_uses_trusted_admin_claim_and_denies_mutations():
+def test_historical_audit_migration_establishes_authenticated_hash_chain():
     sql = (ROOT / "supabase/migrations/20261123093000_admin_audit_access_and_hash_chain.sql").read_text()
     normalized = " ".join(sql.lower().split())
     assert "auth.jwt()" in sql
@@ -27,18 +27,20 @@ def test_audit_hash_chain_serializes_inserts_and_uses_sha256():
     assert "entry_hash" in sql
 
 
-def test_audit_database_test_covers_reader_admin_and_append_only_contract():
+def test_audit_database_test_covers_roleless_authenticated_reads_and_append_only_contract():
     sql = (ROOT / "supabase/tests/audit_access_and_integrity.test.sql").read_text()
     normalized = " ".join(sql.lower().split())
-    assert '"role":"reader"' in sql
-    assert '"role":"admin"' in sql
+    assert '"role":"authenticated"' in sql
+    assert '"app_metadata"' not in sql
+    assert "any authenticated user can read audit events" in normalized
+    assert "any authenticated user can verify the audit hash chain" in normalized
     assert "update is rejected" in normalized
     assert "delete is rejected" in normalized
-    assert "select plan(17)" in normalized
+    assert "select plan(15)" in normalized
     assert "second event links to the first event" in normalized
 
 
-def test_audit_integrity_rpc_is_invoker_scoped_and_admin_read_protected():
+def test_audit_integrity_rpc_remains_invoker_scoped_and_latest_migration_removes_role_gate():
     sql = (ROOT / "supabase/migrations/20261123093000_admin_audit_access_and_hash_chain.sql").read_text().lower()
     assert "verify_logs_audit_chain" in sql
     assert "security invoker" in sql
@@ -48,6 +50,26 @@ def test_audit_integrity_rpc_is_invoker_scoped_and_admin_read_protected():
     assert "set search_path = pg_catalog\nas $" in sql
     assert "coalesce(state_hash = repeat('0', 64), false)" in sql
 
+
+
+def test_latest_roleless_migration_rewrites_policy_and_function_role_gates_safely():
+    migration = (
+        ROOT / "supabase/migrations/20261203140000_remove_jarvis_application_roles.sql"
+    ).read_text()
+    normalized = " ".join(migration.lower().split())
+    assert "pg_policy" in normalized
+    assert "auth.uid() is not null" in normalized
+    assert "pg_get_functiondef" in normalized
+    assert "create or replace function private.assert_task_approval_principal" in normalized
+    approval = migration.split(
+        "CREATE OR REPLACE FUNCTION private.assert_task_approval_principal", 1
+    )[1].split("$function$;", 1)[0]
+    assert "caller_role = 'authenticated'" in approval
+    assert "caller_role = 'service_role'" in approval
+    assert "trusted_role" not in approval
+    assert "p_principal is distinct from ('auth:' || caller_id::text)" in approval
+    assert "v_definition ilike '%trusted_role%'" not in normalized
+    assert "raise exception 'application-role predicates remain" in normalized
 
 
 def test_atomic_task_approval_migration_binds_principal_payload_and_expiry():
