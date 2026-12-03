@@ -10,7 +10,6 @@ from typing import Any
 
 import streamlit as st
 
-from jarvis_auth import has_permission
 from automation_control import load_automation_controls_state, set_automation_controls
 from company_research_ops_dashboard import (
     _nonnegative_int,
@@ -44,13 +43,12 @@ def render_system_control_page(
     db: Any,
     *,
     auth_enabled: bool,
-    role: str | None,
 ) -> None:
     """Render the central automation and safety-control page."""
     render_page_header("Rendszervezérlő", "Automatizmusok, futási állapotok, költségkorlátok és biztonsági kapuk egyetlen felügyeleti nézetben.", "SYSTEM CONTROL / AUTOMATION GOVERNANCE", streamlit_api=st)
 
-    if not auth_enabled or not has_permission(role, "research.manage"):
-        st.error("A Rendszervezérlő használatához adminisztrátori vagy operátori jogosultság szükséges.")
+    if not auth_enabled:
+        st.error("A Rendszervezérlőhöz ellenőrzött Supabase Auth-munkamenet szükséges.")
         return
 
     st.markdown("### Ütemezett automatizmusok")
@@ -224,8 +222,8 @@ def render_system_control_page(
     st.markdown("### Biztonsági szabályok")
     st.markdown(
         "- Kimenő e-mailküldés: kódszinten tiltott; ezt ez az oldal nem írhatja felül.\n"
-        "- Worker vezérlés: hitelesített admin/operator RPC, kötelező indoklással és naplózással.\n"
+        "- Worker vezérlés: hitelesített felhasználói RPC, kötelező indoklással és naplózással.\n"
         "- Kutatási költségek: a szerveroldali napi keret és kvótakapu marad érvényben.\n"
         "- Ütemezett automatizmusok: adatbázis-kapcsolók vezérlik; hiányzó adat vagy DB-hiba esetén a futás tiltott.\n"
-        "- Minden módosítás admin/operator jogosultságot és kötelező indoklást igényel, auditnaplóba kerül."
+        "- Minden módosítás hitelesített munkamenetet és kötelező indoklást igényel, auditnaplóba kerül."
     )
