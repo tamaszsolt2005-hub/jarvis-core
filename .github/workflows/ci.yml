@@ -621,8 +621,8 @@ jobs:
           cat "$RUNNER_TEMP/task-approval-race-1.log" "$RUNNER_TEMP/task-approval-race-2.log"
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/task_approval_concurrency_verify.sql
           # Lock down the legacy service_role table-write path only after the RPC path exists.
-          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261125170000_enforce_atomic_task_write_privileges.sql
-          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261125170000_enforce_atomic_task_write_privileges.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202181005_enforce_atomic_task_write_privileges.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202181005_enforce_atomic_task_write_privileges.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/task_approval_service_role.test.sql
           # A failed final audit append must roll back the task and approval consumption.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/task_approval_audit_fail_closed.sql
@@ -668,13 +668,13 @@ jobs:
           grep -q "existing" "$RUNNER_TEMP/lead-identity-race-2.log"
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/lead_company_identity_concurrency_verify.sql
           # Finalize the rolling deployment only after the RPC path is present.
-          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202181010_enforce_atomic_company_lead_writes.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201020000_company_saas_recommendations.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201021000_company_saas_recommendation_reviews.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201022000_link_email_drafts_to_saas_recommendations.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201022000_link_email_drafts_to_saas_recommendations.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261201021000_company_saas_recommendation_reviews.sql
-          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202181010_enforce_atomic_company_lead_writes.sql
           # Install and verify append-only, service-role-only company dossier history.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126140000_company_research_snapshot_history.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127100000_opportunity_engine_core.sql
@@ -819,7 +819,7 @@ jobs:
           # The lead lockdown grants UPDATE on operational columns that exist
           # at application time. Reapply it after research_evidence is added so
           # the new structured evidence column is included in that allowlist.
-          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202181010_enforce_atomic_company_lead_writes.sql
           intelligence_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/intelligence_evidence_store.test.sql)"
           printf '%s\n' "$intelligence_output"
           if grep -q '^not ok ' <<< "$intelligence_output"; then
@@ -887,7 +887,7 @@ jobs:
           grep -q '1..17' <<< "$worker_forward_output"
           # RLS optimization rebuilds command-specific policies, including lead INSERT/DELETE.
           # Reapply the final lead lockdown after all policy-rebuilding migrations.
-          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261126130000_enforce_atomic_company_lead_writes.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202181010_enforce_atomic_company_lead_writes.sql
           # Versioned memory corrections are additive, atomic and Auth/RLS guarded.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202113000_versioned_jarvis_memory.sql
           memory_version_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/jarvis_memory_versioning.test.sql)"
