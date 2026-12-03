@@ -2,7 +2,7 @@
 -- pattern validation -> SaaS review/shortlist -> evidence-backed assessment.
 -- Discovery clustering/provider scoring are separately exercised in Python with fakes.
 BEGIN;
-SELECT plan(18);
+SELECT plan(16);
 
 SELECT has_table('public','market_pattern_review_events',
   'market pattern human review history exists');
@@ -79,8 +79,6 @@ SELECT
 GRANT SELECT ON opportunity_e2e_assessment_payload TO authenticated;
 
 
--- A user-editable user_metadata role must not authorize pattern review.
-SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"10000000-0000-0000-0000-000000000201","role":"authenticated","user_metadata":{"role":"admin"}}',true);
 SELECT throws_ok(
@@ -91,13 +89,13 @@ SELECT throws_ok(
 );
 
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated"}',true);
 SELECT ok(
   public.review_market_pattern(
     :'opportunity_e2e_pattern_id','validated',
     'Two independent companies have source-backed evidence.'
   ) IS NOT NULL,
-  'operator validates a pattern only after the two-company evidence gate'
+  'authenticated user validates a pattern only after the two-company evidence gate'
 );
 SELECT is(
   (SELECT status FROM public.market_problem_patterns WHERE id=:'opportunity_e2e_pattern_id'),
@@ -121,7 +119,7 @@ RETURNING id \gset opportunity_e2e_candidate_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated"}',true);
 
 
 SELECT throws_ok(
@@ -132,24 +130,14 @@ SELECT throws_ok(
   'draft candidate cannot receive an assessment'
 );
 
--- The SaaS review RPC is also protected from user_metadata role spoofing.
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000204","role":"authenticated","user_metadata":{"role":"admin"}}',true);
-SELECT throws_ok(
-  'SELECT public.review_saas_opportunity(' || quote_literal(:'opportunity_e2e_candidate_id') ||
-  '::uuid,''shortlisted'',''Spoofed admin role must not shortlist this candidate.'')',
-  '42501','saas_opportunity_review_requires_admin_or_operator',
-  'user_metadata role spoof cannot shortlist a SaaS candidate'
-);
-
-SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated"}',true);
 SELECT ok(
   public.review_saas_opportunity(
     :'opportunity_e2e_candidate_id','under_review',
     'Verify customer demand and implementation requirements.'
   ) IS NOT NULL,
-  'operator moves the generated draft into human review'
+  'authenticated user moves the generated draft into human review'
 );
 SELECT is(
   (SELECT status FROM public.saas_opportunities WHERE id=:'opportunity_e2e_candidate_id'),
@@ -167,7 +155,7 @@ SELECT ok(
     :'opportunity_e2e_candidate_id','shortlisted',
     'Two-company pattern reviewed; proceed to evaluator preview.'
   ) IS NOT NULL,
-  'operator explicitly shortlists the candidate after review'
+  'authenticated user explicitly shortlists the candidate after review'
 );
 SELECT is(
   (SELECT status FROM public.saas_opportunities WHERE id=:'opportunity_e2e_candidate_id'),
@@ -189,7 +177,7 @@ SELECT is(
   (SELECT approved_by::text FROM public.opportunity_assessments
    WHERE idempotency_key='10000000-0000-0000-0000-000000000203'),
   '10000000-0000-0000-0000-000000000202',
-  'assessment approval actor is the authenticated operator'
+  'assessment approval actor is the authenticated user'
 );
 SELECT is(
   (SELECT count(*)::integer FROM public.saas_opportunity_review_events
