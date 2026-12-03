@@ -1,8 +1,7 @@
-"""Supabase Auth primitives and fail-closed RBAC policy helpers.
+"""Supabase Auth session primitives for the single-user-role JARVIS model.
 
-This module provides verified Supabase Auth sessions and fail-closed role
-checks. The dashboard Auth path remains opt-in until users and RLS policies
-are provisioned. It never creates a service-role client.
+JARVIS authenticates users but does not assign application roles or permissions.
+This module never creates a service-role client.
 """
 from __future__ import annotations
 
@@ -12,30 +11,6 @@ from supabase import Client, create_client
 
 from jarvis_common import get_secret
 
-
-ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
-    "admin": frozenset({
-        "leads.read", "leads.write",
-        "tasks.read", "tasks.write",
-        "email_drafts.read", "email_drafts.write", "email.send",
-        "analytics.read",
-        "settings.read", "settings.write",
-        "users.manage", "audit.read",
-        "memory.read", "memory.write",
-        "system.diagnostics", "research.read", "research.manage",
-    }),
-    "operator": frozenset({
-        "leads.read", "leads.write",
-        "tasks.read", "tasks.write",
-        "email_drafts.read", "email_drafts.write", "email.send",
-        "settings.read",
-        "memory.read", "memory.write",
-        "research.read", "research.manage",
-    }),
-    "reader": frozenset({
-        "leads.read", "tasks.read", "email_drafts.read", "memory.read", "research.read",
-    }),
-}
 
 PUBLIC_AUTH_KEY_NAMES = ("SUPABASE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY")
 
@@ -67,14 +42,6 @@ def _verified_user(response: Any) -> Any:
         or getattr(user, "confirmed_at", None)
     ):
         raise PermissionError("The account email address must be confirmed.")
-    metadata = getattr(user, "app_metadata", None)
-    if not isinstance(metadata, dict):
-        raise PermissionError("A trusted application role is required.")
-    role = metadata.get("role")
-    # app_metadata is server-managed, but malformed claims must still fail closed.
-    # Check the type before dictionary membership to avoid TypeError for list/dict claims.
-    if not isinstance(role, str) or role not in ROLE_PERMISSIONS:
-        raise PermissionError("The account has no valid trusted application role.")
     return user
 
 
@@ -88,7 +55,6 @@ def _session_payload(auth_session: Any, user: Any) -> dict[str, str]:
         "refresh_token": str(refresh_token),
         "user_id": str(user.id),
         "email": str(getattr(user, "email", "") or ""),
-        "role": str(user.app_metadata["role"]),
     }
 
 
@@ -98,7 +64,7 @@ def sign_in_user(
     *,
     client_factory: Callable[[], Client] = create_user_client,
 ) -> dict[str, str]:
-    """Authenticate an individual user and authorize only trusted app_metadata."""
+    """Authenticate an individual user; no application-role claim is required."""
     normalized_email = str(email or "").strip()
     if not normalized_email or not password:
         raise ValueError("Email address and password are required.")
@@ -108,11 +74,10 @@ def sign_in_user(
         "password": password,
     })
     auth_session = getattr(response, "session", None)
-    access_token = getattr(auth_session, "access_token", None)
-    if not access_token:
+    if not getattr(auth_session, "access_token", None):
         raise PermissionError("Supabase Auth did not issue a valid session.")
     try:
-        user = _verified_user(client.auth.get_user(access_token))
+        user = _verified_user(client.auth.get_user(auth_session.access_token))
         return _session_payload(auth_session, user)
     except Exception:
         try:
@@ -125,10 +90,9 @@ def sign_in_user(
 def verified_user_client(
     session: dict[str, str],
     *,
-    allowed_roles: set[str] | frozenset[str] | None = None,
     client_factory: Callable[[], Client] = create_user_client,
 ) -> tuple[Client, dict[str, str]]:
-    """Refresh a session, verify the user with Auth, and re-read app_metadata."""
+    """Refresh and verify the identity bound to a Supabase Auth session."""
     if not isinstance(session, dict):
         raise PermissionError("Missing Supabase Auth session.")
     access_token = session.get("access_token")
@@ -136,17 +100,12 @@ def verified_user_client(
     expected_user_id = session.get("user_id")
     if not access_token or not refresh_token or not expected_user_id:
         raise PermissionError("Incomplete Supabase Auth session.")
-
     client = client_factory()
     client.auth.set_session(access_token, refresh_token)
     user = _verified_user(client.auth.get_user())
     if str(user.id) != str(expected_user_id):
         raise PermissionError("The authenticated user does not match this session.")
-    role = str(user.app_metadata["role"])
-    if allowed_roles is not None and role not in allowed_roles:
-        raise PermissionError("This action is not permitted for the current role.")
-    current_session = client.auth.get_session()
-    refreshed = _session_payload(current_session, user)
+    refreshed = _session_payload(client.auth.get_session(), user)
     return client, refreshed
 
 
@@ -165,14 +124,3 @@ def sign_out_user(
     client = client_factory()
     client.auth.set_session(access_token, refresh_token)
     client.auth.sign_out()
-
-
-def has_permission(role: str | None, permission: str) -> bool:
-    """Return False for unknown roles and permissions."""
-    return permission in ROLE_PERMISSIONS.get(str(role or ""), frozenset())
-
-
-def require_permission(role: str | None, permission: str) -> None:
-    """Raise instead of silently allowing unknown or missing roles."""
-    if not has_permission(role, permission):
-        raise PermissionError(f"Permission denied: {permission}")
