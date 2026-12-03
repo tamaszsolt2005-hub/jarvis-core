@@ -17,7 +17,7 @@ SELECT ok(
   AND NOT has_table_privilege('authenticated','public.lead_customer_lifecycle','INSERT')
   AND NOT has_table_privilege('authenticated','public.lead_customer_lifecycle','UPDATE')
   AND NOT has_table_privilege('authenticated','public.lead_customer_lifecycle_events','INSERT'),
-  'authenticated roles can read but cannot directly write CRM lifecycle data'
+  'authenticated users can read but cannot directly write CRM lifecycle data'
 );
 SELECT ok(
   has_function_privilege('authenticated','public.record_lead_customer_lifecycle_event(uuid,text,text,text,text,text,date)','EXECUTE')
@@ -33,18 +33,18 @@ VALUES (:'crm_lead_id','approved');
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
 SELECT lives_ok(
   'SELECT public.record_lead_customer_lifecycle_event(' ||
   quote_literal(:'crm_lead_id') || '::uuid,''stage_changed'',''contacted'',NULL,' ||
   quote_literal('First contact made after manual human outreach') || ',NULL,NULL)',
-  'operator can record a stage change for an approved lead'
+  'authenticated user can record a stage change for an approved lead'
 );
 SELECT lives_ok(
   'SELECT public.record_lead_customer_lifecycle_event(' ||
   quote_literal(:'crm_lead_id') || '::uuid,''interaction_logged'',NULL,''meeting'',' ||
   quote_literal('Discovery meeting held; customer described the current workflow') || ',NULL,NULL)',
-  'operator can record a human-entered customer interaction'
+  'authenticated user can record a human-entered customer interaction'
 );
 SELECT is(
   (SELECT stage FROM public.lead_customer_lifecycle WHERE lead_id=:'crm_lead_id'),
