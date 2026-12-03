@@ -34,3 +34,10 @@ Ha a kulcs hiányzik, a globális cégfelderítés fail-closed módon leáll; Ge
 - Gemini: legfeljebb egy generálási kérés futásonként; automatikus retry nincs, hogy hiba esetén se sokszorozzuk a kvótahasználatot.
 - A globális leadkutatási automatizmus adatbázis-kapcsolója továbbra is kikapcsolt állapotban marad, amíg külön döntés nem születik.
 - A kód és az izolált tesztek nem bizonyítják a külső fiók kulcsának meglétét vagy a szolgáltatói kvóta aktuális állapotát.
+
+
+## 2026-12-03 – regressziós tesztek és coverage
+
+A `global_lead_research.py` edge-case lefedettségének javítására offline unit tesztek kerültek hozzáadásra: a piacbeállítás adatbázis-hibájának biztonságos kezelése, érvénytelen ország, hibás keresési eredmény-formátum, valamint Worldwide prompt. A Worldwide teszt a Gemini-kérés tényleges promptját (`client.models.last_contents`) ellenőrzi, és a konfigurált output-token plafont is validálja.
+
+Ezek a tesztek nem végeznek élő Tavily/Gemini hívást és nem módosítják a production adatbázist. A lefedettség javításának állapotát és a CI bizonyítékokat a [2026-12-03-i fejlesztési napló](JARVIS_CURRENT_PROGRESS_2026-12-03.md) tartalmazza. A 82,00%-os teljes repository coverage-küszöb még nem igazolt.
