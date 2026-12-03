@@ -17,14 +17,14 @@ class FakeAuth:
         )
 
     def sign_in_with_password(self, credentials):
-        assert credentials == {"email": "admin@example.test", "password": "secret"}
+        assert credentials == {"email": "user@example.test", "password": "secret"}
         return SimpleNamespace(session=self.session)
 
     def get_user(self, *_args):
         return SimpleNamespace(
             user=SimpleNamespace(
                 id=self.user_id,
-                email="admin@example.test",
+                email="user@example.test",
                 email_confirmed_at="2026-11-01T00:00:00Z",
                 app_metadata={"arbitrary": "ignored"},
             )
@@ -49,19 +49,19 @@ class FakeClient:
 def test_sign_in_requires_only_verified_user_identity(monkeypatch):
     client = FakeClient()
     monkeypatch.setattr(audit_access, "_client", lambda: client)
-    result = audit_access.sign_in_audit_user("admin@example.test", "secret")
+    result = audit_access.sign_in_audit_user("user@example.test", "secret")
     assert result == {
         "access_token": "access-token",
         "refresh_token": "refresh-token",
         "user_id": "user-123",
-        "email": "admin@example.test",
+        "email": "user@example.test",
     }
 
 
 def test_sign_in_ignores_application_metadata(monkeypatch):
     client = FakeClient()
     monkeypatch.setattr(audit_access, "_client", lambda: client)
-    result = audit_access.sign_in_audit_user("admin@example.test", "secret")
+    result = audit_access.sign_in_audit_user("user@example.test", "secret")
     assert result["user_id"] == "user-123"
     assert client.auth.signed_out is False
 
@@ -155,7 +155,7 @@ def test_sign_in_rejects_unverified_email(monkeypatch):
     client.auth.get_user = unverified
     monkeypatch.setattr(audit_access, "_client", lambda: client)
     with pytest.raises(PermissionError, match="e-mail-címet"):
-        audit_access.sign_in_audit_user("admin@example.test", "secret")
+        audit_access.sign_in_audit_user("user@example.test", "secret")
     assert client.auth.signed_out is True
 
 
