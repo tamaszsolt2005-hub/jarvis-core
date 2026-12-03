@@ -27,7 +27,7 @@ Ezek kizárólag izolált, mockolt unit tesztek. Nem indítanak Tavily/Gemini k�
 | `0466433452d89aad2deb3edbeab1213c5866abfb` | Első célzott coverage-tesztek | Provider workflow a következő commit után lecserélődött/cancelled. |
 | `e15eef7949f0976f651ef09fc66f6371f2fdc4e3` | Kiegészítő edge-case tesztek | Provider teszt: **110 passed, 1 failed**. A Worldwide teszt hibásan a config objektumban kereste a promptot. |
 | `7c929578dcbe11566547728fbd78856469d23a95` | A promptvizsgálatot a tényleges klienskérésre helyezte át, de a teszt `client` változója hiányzott | Provider teszt: **110 passed, 1 failed** (`NameError: client is not defined`).
-| `21549148779152992e4aa614bb46abdaed0408ec` | A teszt létrehozza és átadja a `FakeClient` példányt, majd annak tényleges promptját vizsgálja | Provider és teljes CI újrafutása folyamatban; az eredmény még nincs igazolva. |
+| `21549148779152992e4aa614bb46abdaed0408ec` | A teszt létrehozza és átadja a `FakeClient` példányt, majd annak tényleges promptját vizsgálja | Provider unit tesztek: **111 passed**, success; teljes CI még fut. |
 
 ### Aktuális workflow-k
 
@@ -36,7 +36,7 @@ Ezek kizárólag izolált, mockolt unit tesztek. Nem indítanak Tavily/Gemini k�
 - [CodeQL – 7c92957](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47102981708)
 - [Dependency audit – 7c92957](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47102981746)
 
-A legutóbbi tesztjavító commit futásai: [Provider unit tesztek – 2154914](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47103277652), [Teljes CI – 2154914](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47103277492), [Dependency audit – 2154914](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47103277571). A dokumentáció frissítésekor ezek még folyamatban voltak. A coverage-százalék még nem ismert. A 82%-os kapu teljesítését csak a teljes CI pytest naplójának ellenőrzése után lehet kijelenteni.
+A legutóbbi tesztjavító commit futásai: [Provider unit tesztek – 2154914](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47103277652), [Teljes CI – 2154914](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47103277492), [Dependency audit – 2154914](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47103277571). A provider workflow sikeres: [111 passed](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47103277652). A teljes CI még fut; a coverage-százalék még nem ismert. A 82%-os kapu teljesítését csak a teljes CI pytest naplójának ellenőrzése után lehet kijelenteni.
 
 ## 3. Ismert CI-jelentési probléma
 
