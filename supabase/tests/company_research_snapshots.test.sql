@@ -212,7 +212,7 @@ BEGIN
       denied := true;
     END;
     IF NOT denied THEN
-      RAISE EXCEPTION '% unexpectedly inserted a snapshot', app_role;
+      RAISE EXCEPTION '% unexpectedly inserted a snapshot', auth_context;
     END IF;
 
     denied := false;
@@ -224,7 +224,7 @@ BEGIN
       denied := true;
     END;
     IF NOT denied THEN
-      RAISE EXCEPTION '% unexpectedly updated a snapshot', app_role;
+      RAISE EXCEPTION '% unexpectedly updated a snapshot', auth_context;
     END IF;
 
     denied := false;
@@ -235,7 +235,7 @@ BEGIN
       denied := true;
     END;
     IF NOT denied THEN
-      RAISE EXCEPTION '% unexpectedly deleted a snapshot', app_role;
+      RAISE EXCEPTION '% unexpectedly deleted a snapshot', auth_context;
     END IF;
   END LOOP;
 END
