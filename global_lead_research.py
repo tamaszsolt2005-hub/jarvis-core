@@ -224,9 +224,7 @@ def set_research_market(
     db: Any, country: str, *, auth_session: dict[str, str] | None = None
 ) -> str:
     """Persist the active market without changing email permissions."""
-    enforced = get_enforced_user_supabase(
-        auth_session, "settings.write", allowed_roles={"admin"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _ = enforced
     if country not in set(MARKET_ALIASES.values()):
@@ -287,9 +285,7 @@ def research_global_companies(
     grounding is enabled. No personal emails are collected and every inserted
     record has approved_to_contact=False.
     """
-    enforced = get_enforced_user_supabase(
-        auth_session, "leads.write", allowed_roles={"admin", "operator"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     identity_db = db
     if enforced is not None:
         db, _ = enforced
