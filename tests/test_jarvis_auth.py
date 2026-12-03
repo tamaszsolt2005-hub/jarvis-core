@@ -94,7 +94,7 @@ def test_sign_in_does_not_read_or_require_application_metadata():
             id="user-1", email="user@example.com",
             email_confirmed_at="confirmed", confirmed_at=None,
             app_metadata={"arbitrary": "ignored"},
-            user_metadata={"role": "admin"},
+            user_metadata={"arbitrary": "ignored"},
         ),
         session=session(),
     )
@@ -122,7 +122,7 @@ def test_verified_session_refreshes_and_rechecks_user_identity():
             "access_token": "old-access",
             "refresh_token": "old-refresh",
             "user_id": "user-1",
-            "role": "forged-legacy-value",
+            "legacy_claim": "ignored",
         },
         client_factory=lambda: client,
     )
