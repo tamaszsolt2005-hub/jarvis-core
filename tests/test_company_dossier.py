@@ -279,3 +279,22 @@ def test_company_dossier_detects_grounded_contradictions_and_independent_sources
     assert {item["evidence_type"] for item in stamped["evidence_records"]} == {
         "supporting", "contradicting"
     }
+
+
+
+def test_company_dossier_url_guards_cover_edge_cases():
+    from company_dossier import _grounding_key, _url
+
+    assert _url("  https://example.com/path  ") == "https://example.com/path"
+    assert _url("https://user:pass@example.com/private") is None
+    assert _url("https://service.localhost/private") is None
+    assert _url("https://printer.local/private") is None
+    assert _url("https://192.168.1.10/private") is None
+    assert _url("https://[::1]/private") is None
+    assert _url("mailto:security@example.com") is None
+    assert _url("https://[invalid") is None
+
+    assert _grounding_key("ftp://example.com/page") is None
+    assert _grounding_key("https://example.com:443/page") == "https://example.com/page"
+    assert _grounding_key("http://example.com:8080/page") == "http://example.com:8080/page"
+    assert _grounding_key("https://example.com:invalid/page") is None
