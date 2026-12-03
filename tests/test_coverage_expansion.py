@@ -271,7 +271,7 @@ def test_research_ops_page_fails_closed_on_incomplete_control_state(monkeypatch)
     )
 
 
-def test_research_ops_page_renders_reader_state_without_mutation(monkeypatch):
+def test_research_ops_page_renders_authenticated_state_without_role_restrictions(monkeypatch):
     import company_research_ops_dashboard as ops
 
     ui = _UI()
@@ -290,7 +290,6 @@ def test_research_ops_page_renders_reader_state_without_mutation(monkeypatch):
     ops.render_company_research_ops_page(db, auth_enabled=True)
     assert any(name == "warning" for name, _ in ui.messages)
     assert any(name == "error" for name, _ in ui.messages)
-    assert any(name == "info" and "Olvasási mód" in args[0] for name, args in ui.messages)
     assert db.rpc_calls == [("company_research_worker_control_state", {})]
 
 
