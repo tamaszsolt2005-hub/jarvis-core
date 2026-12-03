@@ -739,3 +739,72 @@ def test_research_quality_handles_invalid_score_and_unknown_confidence():
 def test_domain_normalizes_www_and_case():
     assert research._domain("https://WWW.Example.COM/about") == "example.com"
 
+
+def test_research_market_database_failure_reports_and_uses_safe_default(monkeypatch):
+    import global_lead_research as research_module
+
+    class BrokenSettingsDB:
+        def table(self, _name):
+            raise RuntimeError("settings database unavailable")
+
+    reported = []
+    monkeypatch.setattr(
+        research_module, "report_error",
+        lambda exc, **kwargs: reported.append((str(exc), kwargs)),
+    )
+
+    assert research_module.get_research_market(BrokenSettingsDB()) == "Hungary"
+    assert reported == [(
+        "settings database unavailable",
+        {
+            "module": "global_lead_research",
+            "operation": "read_research_market",
+            "severity": "warning",
+        },
+    )]
+
+
+def test_market_setting_rejects_unsupported_country_before_database_write():
+    import pytest
+
+    with pytest.raises(ValueError, match="célország"):
+        research.set_research_market(FakeDB(), "Atlantis")
+
+
+def test_global_research_rejects_non_list_search_results_before_gemini(monkeypatch):
+    import pytest
+
+    client = FakeClient({})
+    with pytest.raises(ValueError, match="invalid_free_search_results"):
+        research.research_global_companies(
+            FakeDB(), "test", client, search_results={"url": "https://example.com"}
+        )
+    assert client.models.calls == 0
+
+
+def test_worldwide_market_uses_unrestricted_prompt(monkeypatch):
+    response = {
+        "text": json.dumps({"companies": []}),
+        "candidates": [{
+            "grounding_metadata": {
+                "grounding_chunks": [{"web": {"uri": "https://example.com/source"}}]
+            }
+        }],
+    }
+    captured = {}
+    monkeypatch.setattr(
+        research.types, "GenerateContentConfig",
+        lambda **kwargs: captured.update(kwargs) or kwargs,
+    )
+    monkeypatch.setattr(research, "get_model_name", lambda: "test-model")
+    monkeypatch.setattr(research, "log_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(research, "audit_event", lambda *_args, **_kwargs: True)
+
+    result = research.research_global_companies(
+        FakeDB(), "worldwide prospects", FakeClient(response),
+        market_country="Worldwide",
+    )
+
+    assert result["market_country"] == "Worldwide"
+    assert "Search worldwide with no country" in captured["system_instruction"]
+
