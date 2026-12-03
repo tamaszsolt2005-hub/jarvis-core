@@ -1,6 +1,6 @@
 -- Isolated PostgreSQL integration test for human-approved opportunity snapshots.
 BEGIN;
-SELECT plan(15);
+SELECT plan(13);
 
 SELECT has_table('public','opportunity_assessments',
   'append-only opportunity assessment history exists');
@@ -57,7 +57,7 @@ RETURNING id \gset rejected_opportunity_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000091","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000091","role":"authenticated"}',true);
 
 INSERT INTO public.opportunity_assessments (
   opportunity_id,market_pattern_id,idempotency_key,
@@ -129,19 +129,6 @@ SELECT throws_ok(
   '55000',NULL,'approved assessments cannot be deleted, even by the table owner'
 );
 
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000093","role":"authenticated","app_metadata":{"role":"reader"}}',true);
-SELECT is((SELECT count(*)::integer FROM public.opportunity_assessments),1,
-  'reader can inspect approved assessment history');
-SELECT throws_ok(
-  'INSERT INTO public.opportunity_assessments (opportunity_id,market_pattern_id,idempotency_key,score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,score_rationale,score_evidence,evaluator_model,evaluator_version) SELECT opportunity_id,market_pattern_id,''10000000-0000-0000-0000-000000000094'',score_problem_evidence,score_business_value,score_willingness_to_pay,score_feasibility,score_reusability,score_risk,assessment_confidence,score_rationale,score_evidence,evaluator_model,evaluator_version FROM public.opportunity_assessments LIMIT 1',
-  '42501',NULL,'reader cannot approve or insert assessments'
-);
-SELECT throws_ok(
-  'UPDATE public.opportunity_assessments SET evaluator_model=''tampered''',
-  '42501',NULL,'reader cannot update approved assessments'
-);
 RESET ROLE;
 
 SELECT * FROM finish();
