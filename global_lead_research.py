@@ -21,7 +21,7 @@ from company_research_store import save_company_research_snapshot
 
 MAX_RESULTS = 15
 MAX_RESEARCH_OUTPUT_TOKENS = 8192
-RESEARCH_API_MAX_ATTEMPTS = 3
+RESEARCH_API_MAX_ATTEMPTS = 1  # Free-tier safety: never multiply Gemini URL Context requests
 EXISTING_LEAD_PAGE_SIZE = 1000
 DEFAULT_MARKET = "Hungary"
 MARKET_ALIASES = {
@@ -343,7 +343,7 @@ def research_global_companies(
         "\"business_need\":\"observable business problem or opportunity, otherwise unknown\","
         "\"business_fit_score\":0,\"fit_evidence\":[\"specific public evidence\"],"
         "\"recommended_next_step\":\"research-only next step\",\"research_confidence\":\"high|medium|low\","
-        "\"source_url\":\"URL of a Google Search source supporting this company\","
+        "\"source_url\":\"URL of a supplied free web-search result supporting this company\","
         "\"company_facts\":[{\"category\":\"business_model|products_services|customer_segments|markets|growth_signal|technology_signal|operational_process|leadership|public_news\",\"fact\":\"concise public business fact\",\"source_url\":\"grounded source URL\",\"supporting_source_urls\":[\"independent grounded source URL\"],\"contradicting_source_urls\":[\"grounded URL with contrary evidence\"]}],"
         "\"decision_maker\":{\"name\":\"publicly identified leader name or empty\",\"role\":\"business role\",\"professional_background\":\"public professional background only\",\"source_url\":\"grounded professional source URL\"}}]}. "
         "Assess fit separately from website quality: business_fit_score is a provisional 0-100 estimate of fit for AI/automation services, "
