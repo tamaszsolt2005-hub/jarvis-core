@@ -4,7 +4,7 @@ SELECT plan(10);
 SELECT ok(to_regclass('public.company_saas_recommendations') IS NOT NULL,
   'company-specific recommendation history table exists');
 SELECT ok(to_regprocedure('public.record_company_saas_recommendation(uuid,jsonb,text)') IS NOT NULL,
-  'admin/operator recommendation RPC exists');
+  'authenticated recommendation RPC exists');
 SELECT ok(EXISTS (
   SELECT 1 FROM pg_trigger
   WHERE tgrelid = 'public.company_saas_recommendations'::regclass
@@ -22,7 +22,7 @@ SELECT ok(NOT has_table_privilege('authenticated','public.company_saas_recommend
 SELECT ok(NOT has_function_privilege('anon','public.record_company_saas_recommendation(uuid,jsonb,text)','EXECUTE'),
   'anonymous users cannot execute recommendation RPC');
 SELECT ok(has_function_privilege('authenticated','public.record_company_saas_recommendation(uuid,jsonb,text)','EXECUTE'),
-  'authenticated users can invoke the role-checked recommendation RPC');
+  'authenticated users can invoke the authenticated recommendation RPC');
 
 INSERT INTO public.leads (company_name, website)
 VALUES ('Company SaaS recommendation test','https://company-saas-recommendation.invalid')
@@ -30,7 +30,7 @@ RETURNING id \gset company_saas_lead_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated"}',true);
 SELECT public.record_company_saas_recommendation(
   :'company_saas_lead_id',
   '{
