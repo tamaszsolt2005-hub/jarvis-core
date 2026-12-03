@@ -59,7 +59,8 @@ def test_crm_owner_assignment_migration_is_roleless_authenticated_and_audited():
     assert "RETURNS TABLE(user_id uuid, email text, display_name text)" in migration
     assert "crm_user_directory_requires_authenticated_user" in migration
     assert "crm_owner_assignment_requires_authenticated_user" not in migration
-    assert "raw_app_meta_data ->> 'role'" not in migration
+    assignable_rpc = migration.split("CREATE FUNCTION public.list_crm_assignable_users()", 1)[1].split("$function$;", 1)[0]
+    assert "raw_app_meta_data" not in assignable_rpc
     assert "owner_assigned" in Path(
         "supabase/migrations/20261128120000_crm_owner_assignment.sql"
     ).read_text(encoding="utf-8")
