@@ -75,7 +75,7 @@ def test_company_identity_migration_is_atomic_and_consent_aware():
 def test_lead_write_lockdown_is_a_separate_post_rollout_migration():
     migration = (
         ROOT / "supabase" / "migrations"
-        / "20261126130000_enforce_atomic_company_lead_writes.sql"
+        / "20261202181010_enforce_atomic_company_lead_writes.sql"
     ).read_text(encoding="utf-8").lower()
     assert "lock table public.leads in share row exclusive mode" in migration
     assert "revoke insert, update, delete, truncate" in migration
