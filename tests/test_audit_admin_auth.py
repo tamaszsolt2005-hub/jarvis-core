@@ -8,8 +8,7 @@ import audit_admin
 
 
 class FakeAuth:
-    def __init__(self, role="admin"):
-        self.role = role
+    def __init__(self, user_id="user-123"):
         self.signed_out = False
         self.session = SimpleNamespace(
             access_token="access-token",
@@ -23,10 +22,10 @@ class FakeAuth:
     def get_user(self, *_args):
         return SimpleNamespace(
             user=SimpleNamespace(
-                id="user-123",
+                id=self.user_id,
                 email="admin@example.test",
                 email_confirmed_at="2026-11-01T00:00:00Z",
-                app_metadata={"role": self.role},
+                app_metadata={"arbitrary": "ignored"},
             )
         )
 
@@ -42,14 +41,14 @@ class FakeAuth:
 
 
 class FakeClient:
-    def __init__(self, role="admin"):
-        self.auth = FakeAuth(role)
+    def __init__(self, user_id="user-123"):
+        self.auth = FakeAuth(user_id)
 
 
-def test_sign_in_requires_verified_admin_role(monkeypatch):
+def test_sign_in_requires_only_verified_user_identity(monkeypatch):
     client = FakeClient()
     monkeypatch.setattr(audit_admin, "_client", lambda: client)
-    result = audit_admin.sign_in_audit_admin("admin@example.test", "secret")
+    result = audit_admin.sign_in_audit_user("admin@example.test", "secret")
     assert result == {
         "access_token": "access-token",
         "refresh_token": "refresh-token",
@@ -58,18 +57,18 @@ def test_sign_in_requires_verified_admin_role(monkeypatch):
     }
 
 
-def test_sign_in_rejects_non_admin_and_signs_out(monkeypatch):
-    client = FakeClient(role="operator")
+def test_sign_in_ignores_application_metadata(monkeypatch):
+    client = FakeClient()
     monkeypatch.setattr(audit_admin, "_client", lambda: client)
-    with pytest.raises(PermissionError, match="admin"):
-        audit_admin.sign_in_audit_admin("admin@example.test", "secret")
-    assert client.auth.signed_out is True
+    result = audit_admin.sign_in_audit_user("admin@example.test", "secret")
+    assert result["user_id"] == "user-123"
+    assert client.auth.signed_out is False
 
 
 def test_sign_in_rejects_missing_credentials(monkeypatch):
     monkeypatch.setattr(audit_admin, "_client", lambda: pytest.fail("client must not be created"))
     with pytest.raises(ValueError):
-        audit_admin.sign_in_audit_admin("", "secret")
+        audit_admin.sign_in_audit_user("", "secret")
 
 
 def test_public_client_never_uses_legacy_or_service_role_key(monkeypatch):
@@ -88,7 +87,7 @@ def test_public_client_never_uses_legacy_or_service_role_key(monkeypatch):
 def test_verified_client_rechecks_admin_claim_and_refreshes_tokens(monkeypatch):
     client = FakeClient()
     monkeypatch.setattr(audit_admin, "_client", lambda: client)
-    verified, session = audit_admin.verified_admin_client({
+    verified, session = audit_admin.verified_audit_user_client({
         "access_token": "access-token",
         "refresh_token": "refresh-token",
         "user_id": "user-123",
@@ -98,15 +97,16 @@ def test_verified_client_rechecks_admin_claim_and_refreshes_tokens(monkeypatch):
     assert session["access_token"] == "access-token"
 
 
-def test_verified_client_rejects_non_admin(monkeypatch):
-    client = FakeClient(role="reader")
+def test_verified_client_rejects_user_id_substitution(monkeypatch):
+    client = FakeClient(user_id="different-user")
     monkeypatch.setattr(audit_admin, "_client", lambda: client)
-    with pytest.raises(PermissionError, match="admin"):
-        audit_admin.verified_admin_client({
+    with pytest.raises(PermissionError, match="nem egyezik"):
+        audit_admin.verified_audit_user_client({
             "access_token": "access-token",
             "refresh_token": "refresh-token",
             "user_id": "user-123",
         })
+
 
 
 def test_audit_csv_has_headers_and_no_unrequested_payload():
@@ -153,7 +153,7 @@ def test_sign_in_rejects_unverified_email(monkeypatch):
 
     client.auth.get_user = unverified
     monkeypatch.setattr(audit_admin, "_client", lambda: client)
-    with pytest.raises(PermissionError, match="e-mail-címét"):
+    with pytest.raises(PermissionError, match="e-mail-címet"):
         audit_admin.sign_in_audit_admin("admin@example.test", "secret")
     assert client.auth.signed_out is True
 
