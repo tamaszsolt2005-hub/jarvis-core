@@ -248,9 +248,7 @@ def execute_task_action(
 
     # The enforcement helper swaps the legacy service client for a verified
     # user-JWT client whenever Auth/RBAC enforcement is enabled.
-    enforced = get_enforced_user_supabase(
-        auth_session, "tasks.write", allowed_roles={"admin", "operator"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _refreshed_session = enforced
 
