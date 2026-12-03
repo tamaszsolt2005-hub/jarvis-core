@@ -117,12 +117,12 @@ SELECT ok(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000093","role":"authenticated","app_metadata":{"role":"reader"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000093","role":"authenticated"}',true);
 SELECT is(
   (SELECT count(*)::integer FROM public.intelligence_entities
    WHERE source_id IN ('graph-test-company','graph-test-pain')),
   2,
-  'reader can inspect graph entities through RLS'
+  'authenticated user can inspect graph entities through RLS'
 );
 SELECT throws_ok(
   $$INSERT INTO public.intelligence_entities(entity_type,source_id,label)
