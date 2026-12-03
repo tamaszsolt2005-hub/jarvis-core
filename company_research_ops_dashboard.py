@@ -117,9 +117,9 @@ def set_worker_paused(db: Any, *, paused: bool, note: str) -> dict[str, Any]:
     return _rpc_payload(response, operation="company_research_worker_set_paused")
 
 
-def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str | None) -> None:
+def render_company_research_ops_page(db: Any, *, auth_enabled: bool) -> None:
     render_page_header("Kutatási műveletek", "A cégkutatási worker állapota, feladatai és napi költségkerete.", "SYSTEM OPERATIONS / RESEARCH WORKERS", streamlit_api=st)
-    if not auth_enabled or role not in {"admin", "operator", "reader"}:
+    if not auth_enabled:
         st.error("Ehhez az oldalhoz ellenőrzött Supabase Auth-fiók szükséges.")
         return
 
@@ -184,7 +184,7 @@ def render_company_research_ops_page(db: Any, *, auth_enabled: bool, role: str |
         else:
             st.warning(alert["message"])
 
-    if role in {"admin", "operator"}:
+    if auth_enabled:
         note = st.text_area(
             "Indoklás a szüneteltetéshez vagy újraindításhoz",
             key="research_worker_control_note",
