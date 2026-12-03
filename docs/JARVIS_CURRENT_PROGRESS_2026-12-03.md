@@ -131,3 +131,15 @@ Ez a jelenlegi main commit CI-állapota. Nem bizonyítja a valós Supabase Auth/
 ## 12. MVP-következő lépések
 
 Az MVP pontos hatókörét, kész/részleges funkcióit, P0/P1 feladatait és kiadási feltételeit az új [JARVIS MVP readiness és release gate dokumentum](JARVIS_MVP_READINESS_2026-12-03.md) rögzíti. A következő technikai cél a teljes, izolált staging vertical slice: kutatás → dossier/evidence → snapshot → pain → cross-company pattern → draft SaaS opportunity → emberi assessment, majd a valódi Auth/JWT/RLS tesztmátrix.
+
+
+## 2026-12-03 – Egységes, szerepkör nélküli JARVIS Auth-modell
+
+- A JARVIS alkalmazásszintű `admin`, `operator`, `reader` jogosultsági modelljét a main ágon szerepkör nélküli, egységes Auth-modell váltja fel.
+- Minden megerősített, hitelesített Supabase Auth-felhasználó ugyanazt az alkalmazásfunkció-készletet kapja; az anon hozzáférés továbbra is tiltott.
+- Megmarad az Auth session frissítése és ellenőrzése, az `auth.uid()` alapú actor/principal-kötés, az RLS, a one-use approval token, a külön emberi jóváhagyás, az append-only audit, az üzleti invariánsok és a backend-only `service_role`.
+- A szerepkörmentes migráció: `supabase/migrations/20261203140000_remove_jarvis_application_roles.sql`. A korábbi migrációk immutable történeti fájlok; az új migráció a végleges aktív sémát módosítja.
+- A migrációt a production Supabase projekten tranzakcióban lefuttattuk ellenőrzési céllal. A tranzakció alatt 58-ról 0-ra csökkent az aktív public policyk app_metadata-hivatkozása, és a migráció függvényellenőrzése is sikeresen lefutott. A tranzakciót teljesen visszagörgettük; ezt követő read-only audit ismét 58 policyt mutatott. **Production adatbázis-változás nem történt.**
+- A migráció éles alkalmazása továbbra is külön, kifejezett jóváhagyáshoz kötött. Production deploy, Auth user provisioning, worker/scheduler indítás és outbound e-mail nem történt.
+- A szerepkörmentes SQL-tesztek assertion-számai statikusan egyeznek a `plan(...)` értékekkel. Ez nem helyettesíti a teljes pytest/pgTAP/CI futást; a felhasználó kérésének megfelelően új CI nem indult.
+- A korábbi, szerepkörmátrixról szóló szakaszok történeti naplóbejegyzések; a fenti egységes Auth-modell az aktuális célállapot.
