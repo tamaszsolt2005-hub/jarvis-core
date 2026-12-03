@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(12);
+SELECT plan(13);
 
 SELECT ok(
   (SELECT relrowsecurity FROM pg_class WHERE oid='public.lead_customer_lifecycle'::regclass)
@@ -30,14 +30,14 @@ SELECT ok(
   AND NOT has_function_privilege('anon','public.list_crm_assignable_users()','EXECUTE')
   AND has_function_privilege('authenticated','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE')
   AND NOT has_function_privilege('anon','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE'),
-  'only authenticated role receives RPC execute privileges'
+  'only authenticated callers receive RPC execute privileges'
 );
 
 INSERT INTO auth.users (id,email,confirmed_at,raw_user_meta_data,raw_app_meta_data) VALUES
- ('10000000-0000-0000-0000-000000000003','admin@jarvis.invalid',now(),'{"full_name":"Admin User"}','{"role":"admin"}'),
- ('10000000-0000-0000-0000-000000000004','operator@jarvis.invalid',now(),'{"full_name":"Operator User"}','{"role":"operator"}'),
- ('10000000-0000-0000-0000-000000000005','reader@jarvis.invalid',now(),'{"full_name":"Reader User"}','{"role":"reader"}'),
- ('10000000-0000-0000-0000-000000000006','unconfirmed@jarvis.invalid',NULL,'{}','{"role":"operator"}');
+ ('10000000-0000-0000-0000-000000000003','user-one@jarvis.invalid',now(),'{"full_name":"User One"}','{}'),
+ ('10000000-0000-0000-0000-000000000004','user-two@jarvis.invalid',now(),'{"full_name":"User Two"}','{}'),
+ ('10000000-0000-0000-0000-000000000005','user-three@jarvis.invalid',now(),'{"full_name":"User Three"}','{}'),
+ ('10000000-0000-0000-0000-000000000006','unconfirmed@jarvis.invalid',NULL,'{}','{}');
 
 INSERT INTO public.leads (company_name,website)
 VALUES ('CRM owner fixture','https://crm-owner.invalid')
@@ -47,19 +47,19 @@ VALUES (:'owner_lead_id','approved');
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
- '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"admin"}}',true);
+ '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
 
 SELECT is(
  (SELECT count(*) FROM public.list_crm_assignable_users()),
- 2::bigint,
- 'directory lists only confirmed admin and operator accounts'
+ 3::bigint,
+ 'directory lists every confirmed Auth user without returning application roles'
 );
 SELECT lives_ok(
  'SELECT public.assign_lead_customer_owner(' ||
  quote_literal(:'owner_lead_id') || '::uuid,' ||
  quote_literal('10000000-0000-0000-0000-000000000004') || '::uuid,' ||
  quote_literal('Assign account owner for follow-up') || ')',
- 'admin can assign a confirmed operator to an approved lead'
+ 'authenticated user can assign any confirmed user to an approved lead'
 );
 SELECT is(
  (SELECT assigned_to FROM public.lead_customer_lifecycle WHERE lead_id=:'owner_lead_id'),
@@ -74,30 +74,30 @@ SELECT is(
  1::bigint,
  'assignment appends a reasoned audit event'
 );
-SELECT throws_ok(
+SELECT lives_ok(
  'SELECT public.assign_lead_customer_owner(' ||
  quote_literal(:'owner_lead_id') || '::uuid,' ||
  quote_literal('10000000-0000-0000-0000-000000000005') || '::uuid,' ||
- quote_literal('Try to assign an unauthorized reader') || ')',
- '23514','crm_owner_assignment_target_not_assignable',
- 'reader and unconfirmed users cannot be assigned'
+ quote_literal('Reassign account owner for follow-up') || ')',
+ 'the same authenticated user can reassign to another confirmed user'
 );
-
-SELECT set_config('request.jwt.claims',
- '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated","app_metadata":{"role":"reader"}}',true);
-SELECT throws_ok(
- 'SELECT * FROM public.list_crm_assignable_users()',
- '42501','crm_user_directory_requires_admin_or_operator',
- 'reader cannot enumerate the assignable user directory'
+SELECT is(
+ (SELECT assigned_to FROM public.lead_customer_lifecycle WHERE lead_id=:'owner_lead_id'),
+ '10000000-0000-0000-0000-000000000005'::uuid,
+ 'reassignment updates the current owner without role checks'
 );
-
 SELECT set_config('request.jwt.claims',
- '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"admin"}}',true);
+ '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated"}',true);
+SELECT is(
+ (SELECT count(*) FROM public.list_crm_assignable_users()),
+ 3::bigint,
+ 'any confirmed authenticated user can read the role-free user directory'
+);
 SELECT lives_ok(
  'SELECT public.assign_lead_customer_owner(' ||
  quote_literal(:'owner_lead_id') || '::uuid,NULL,' ||
  quote_literal('Unassign owner after reassignment') || ')',
- 'admin can explicitly remove an owner with an audit reason'
+ 'any authenticated user can explicitly remove an owner with an audit reason'
 );
 
 RESET ROLE;
