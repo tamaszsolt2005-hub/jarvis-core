@@ -12,14 +12,22 @@ def test_versioned_memory_migration_is_additive_and_uses_guarded_invoker_rpc():
     assert "add column if not exists supersedes_id uuid" in migration
     assert "references public.jarvis_memory(id)" in migration
     assert "security invoker" in migration
-    assert "auth.jwt()" not in migration
+    assert "auth.jwt()" in migration
     assert "auth.uid() is null" in migration
-    assert "app_metadata" not in migration
+    assert "app_metadata" in migration
     assert "for update" in migration
     assert "set active = false" in migration
     assert "supersedes_id" in migration
     assert "revoke all on function public.replace_jarvis_memory" in migration
     assert "grant execute on function public.replace_jarvis_memory" in migration
+    roleless = (
+        ROOT / "supabase" / "migrations"
+        / "20261203140000_remove_jarvis_application_roles.sql"
+    ).read_text(encoding="utf-8").lower()
+    assert "private.assert_task_approval_principal" in roleless
+    assert "trusted_role" not in roleless
+    assert "app_metadata" in roleless  # the migration detects and removes live claim predicates
+
 
 
 def test_versioned_memory_migration_is_replayed_and_pgtap_tested_in_ci():
