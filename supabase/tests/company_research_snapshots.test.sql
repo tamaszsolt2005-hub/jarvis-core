@@ -195,7 +195,7 @@ BEGIN
   FOREACH auth_context IN ARRAY ARRAY['authenticated_user'] LOOP
     claims := jsonb_build_object(
       'sub','10000000-0000-0000-0000-000000000003',
-      'role','authenticated',
+      'role','authenticated'
     );
     PERFORM set_config('request.jwt.claims',claims::text,true);
 
