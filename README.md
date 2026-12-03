@@ -1,6 +1,6 @@
 # JARVIS
 
-> **Aktuális állapot – 2026-12-02:** a legfrissebb fejlesztési napló, a teszteredmények, a production migrációs állapot és a ténylegesen hátralévő release-feladatok a [JARVIS aktuális fejlesztési naplójában](docs/JARVIS_CURRENT_PROGRESS_2026-12-02.md) találhatók. Vizsgált main commit: `55356e177b54cb7f49b3adc6551fc52a4c63d450`. A teljes pytest csomag eredménye: **1563 sikeres, 3 kihagyott**. A production automatizálási kapcsolók kikapcsolva maradtak; nincs hosting deploy, worker/scheduler aktiválás vagy outbound e-mail. A két jogosultság-szűkítő adatbázis-migráció rolloutja még függőben van.
+> **Aktuális állapot – 2026-12-03:** a lefedettségi javítás, az aktuális teszteredmények és a nyitott CI-kapuk elsődleges dokumentuma a [JARVIS 2026-12-03-i fejlesztési naplója](docs/JARVIS_CURRENT_PROGRESS_2026-12-03.md). Dokumentáció frissítésekor a main HEAD: `7c929578dcbe11566547728fbd78856469d23a95`. A 82,00%-os coverage-küszöb teljesülése még nincs igazolva; a 2026-12-02-i teljes CI 81,90%-ot mutatott. A 7c92957 commit CI-futásai folyamatban vannak. Production deploy, worker/scheduler aktiválás és outbound e-mail nem történt.
 
 > A korábbi dátumozott státuszblokkok történeti pillanatképek, nem a jelenlegi release-állapotot írják le. A funkciókészültség, a production adatbázis állapota és a rollout-korlátok megkülönböztetéséhez a fenti aktuális fejlesztési napló az irányadó.
 
