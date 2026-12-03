@@ -800,8 +800,9 @@ def test_worldwide_market_uses_unrestricted_prompt(monkeypatch):
     monkeypatch.setattr(research, "log_event", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(research, "audit_event", lambda *_args, **_kwargs: True)
 
+    client = FakeClient(response)
     result = research.research_global_companies(
-        FakeDB(), "worldwide prospects", FakeClient(response),
+        FakeDB(), "worldwide prospects", client,
         market_country="Worldwide",
     )
 
