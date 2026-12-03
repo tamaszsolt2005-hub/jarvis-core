@@ -779,7 +779,7 @@ def test_global_research_rejects_non_list_search_results_before_gemini(monkeypat
         research.research_global_companies(
             FakeDB(), "test", client, search_results={"url": "https://example.com"}
         )
-    assert client.models.calls == 0
+    assert not hasattr(client.models, "last_contents")
 
 
 def test_worldwide_market_uses_unrestricted_prompt(monkeypatch):
