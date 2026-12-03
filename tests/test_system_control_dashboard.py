@@ -135,7 +135,7 @@ def test_system_control_page_saves_only_changed_switches_with_reason(monkeypatch
     saved = []
     monkeypatch.setattr(page, "set_automation_controls", lambda db, controls, *, note: saved.append((db, controls, note)))
     db = object()
-    page.render_system_control_page(db, auth_enabled=True, role="admin")
+    page.render_system_control_page(db, auth_enabled=True)
     assert saved == [(db, {"daily_briefing": True}, "Approved operational change")]
     assert fake_st.rerun_called
 
@@ -148,7 +148,7 @@ def test_system_control_page_rejects_short_automation_reason(monkeypatch):
     )
     _prepare(monkeypatch, fake_st=fake_st)
     monkeypatch.setattr(page, "set_automation_controls", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("must not save")))
-    page.render_system_control_page(object(), auth_enabled=True, role="admin")
+    page.render_system_control_page(object(), auth_enabled=True)
     assert any(item[0] == "error" and "legalább 5 karakter" in item[1] for item in fake_st.messages)
 
 
@@ -156,14 +156,14 @@ def test_system_control_page_fails_closed_when_automation_state_is_unavailable(m
     fake_st = _prepare(monkeypatch)
     monkeypatch.setattr(page, "load_automation_controls_state", lambda _db: (_ for _ in ()).throw(ConnectionError("db down")))
     monkeypatch.setattr(page, "load_worker_control_state", lambda _db: (_ for _ in ()).throw(AssertionError("worker state must not be read")))
-    page.render_system_control_page(object(), auth_enabled=True, role="admin")
+    page.render_system_control_page(object(), auth_enabled=True)
     assert any(item[0] == "error" and "adatbázis-állapota nem olvasható" in item[1] for item in fake_st.messages)
 
 
 def test_system_control_page_fails_closed_on_missing_switch_row(monkeypatch):
     fake_st = _prepare(monkeypatch, automation_state={"recent_events": []})
     monkeypatch.setattr(page, "load_worker_control_state", lambda _db: (_ for _ in ()).throw(AssertionError("worker state must not be read")))
-    page.render_system_control_page(object(), auth_enabled=True, role="admin")
+    page.render_system_control_page(object(), auth_enabled=True)
     assert any(item[0] == "error" and "Hiányos adatbázis-állapot" in item[1] for item in fake_st.messages)
 
 
@@ -173,7 +173,7 @@ def test_system_control_page_worker_resume_requires_reason_and_uses_guarded_rpc(
     calls = []
     monkeypatch.setattr(page, "set_worker_paused", lambda db, *, paused, note: calls.append((db, paused, note)))
     db = object()
-    page.render_system_control_page(db, auth_enabled=True, role="admin")
+    page.render_system_control_page(db, auth_enabled=True)
     assert calls == [(db, False, "Approved operational change")]
     assert fake_st.rerun_called
 
@@ -182,5 +182,5 @@ def test_system_control_page_worker_state_error_disables_worker_controls(monkeyp
     fake_st = _prepare(monkeypatch)
     monkeypatch.setattr(page, "load_worker_control_state", lambda _db: (_ for _ in ()).throw(ConnectionError("db down")))
     monkeypatch.setattr(page, "set_worker_paused", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("must not write")))
-    page.render_system_control_page(object(), auth_enabled=True, role="admin")
+    page.render_system_control_page(object(), auth_enabled=True)
     assert any(item[0] == "error" and "worker állapota nem olvasható" in item[1] for item in fake_st.messages)
