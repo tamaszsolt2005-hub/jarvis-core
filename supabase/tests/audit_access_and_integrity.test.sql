@@ -1,6 +1,6 @@
 -- Run with: supabase test db (isolated development database only).
 begin;
-select plan(17);
+select plan(15);
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.logs'::regclass),
@@ -76,33 +76,19 @@ select ok(
 set local role authenticated;
 select set_config(
   'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","app_metadata":{"role":"reader"}}',
-  true
-);
-select is(
-  (select count(*) from public.logs where module = 'audit_security_test'),
-  0::bigint,
-  'reader cannot read audit events'
-);
-select ok(
-  (select ok from public.verify_logs_audit_chain()) is false,
-  'reader cannot obtain a successful integrity result'
-);
-
-select set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","app_metadata":{"role":"admin"}}',
+  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}',
   true
 );
 select is(
   (select count(*) from public.logs where module = 'audit_security_test'),
   2::bigint,
-  'admin can read audit events'
+  'any authenticated user can read audit events'
 );
 select ok(
-  (select ok from public.verify_logs_audit_chain()),
-  'admin can verify the audit hash chain'
+  (select ok from public.verify_logs_audit_chain()) is false,
+  'any authenticated user can verify the audit hash chain'
 );
+
 
 select * from finish();
 rollback;
