@@ -937,9 +937,9 @@ def test_streamlit_audit_page_renders_verified_user_view_and_integrity_result(mo
         "role": "admin",
     }
     db = object()
-    monkeypatch.setattr(audit_admin, "verified_audit_user_client", lambda _session: (db, session))
+    monkeypatch.setattr(audit_access, "verified_audit_user_client", lambda _session: (db, session))
     monkeypatch.setattr(
-        audit_admin, "fetch_audit_page",
+        audit_access, "fetch_audit_page",
         lambda *_args, **_kwargs: ({
             "events": [{
                 "module": "task_actions",
@@ -951,7 +951,7 @@ def test_streamlit_audit_page_renders_verified_user_view_and_integrity_result(mo
         }),
     )
     monkeypatch.setattr(
-        audit_admin, "verify_audit_integrity",
+        audit_access, "verify_audit_integrity",
         lambda _db: {"ok": True, "total_entries": 1},
     )
 
