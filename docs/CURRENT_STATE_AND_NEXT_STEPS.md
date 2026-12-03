@@ -735,3 +735,15 @@ A production migrációk sikeresen lefutottak. A worker/CLI/Gemini tényleges fu
 6. Az összes funkció elkészülte után külön éles tesztelési/rollout terv és jóváhagyás.
 
 **Változtatási korlátok:** PR #48 nem merge-elhető automatikusan; production migráció, deploy, Auth felhasználó létrehozása, worker/scheduler aktiválása, e-mailküldés és hosting változtatás továbbra sem része ennek a CI-elfogadási szakasznak. Ezek külön, kifejezett jóváhagyást igényelnek.
+
+
+## 2026-12-03 – Egységes, szerepkör nélküli JARVIS Auth-modell
+
+- A JARVIS alkalmazásszintű `admin`, `operator`, `reader` jogosultsági modelljét a main ágon szerepkör nélküli, egységes Auth-modell váltja fel.
+- Minden megerősített, hitelesített Supabase Auth-felhasználó ugyanazt az alkalmazásfunkció-készletet kapja; az anon hozzáférés továbbra is tiltott.
+- Megmarad az Auth session frissítése és ellenőrzése, az `auth.uid()` alapú actor/principal-kötés, az RLS, a one-use approval token, a külön emberi jóváhagyás, az append-only audit, az üzleti invariánsok és a backend-only `service_role`.
+- A szerepkörmentes migráció: `supabase/migrations/20261203140000_remove_jarvis_application_roles.sql`. A korábbi migrációk immutable történeti fájlok; az új migráció a végleges aktív sémát módosítja.
+- A migrációt a production Supabase projekten tranzakcióban lefuttattuk ellenőrzési céllal. A tranzakció alatt 58-ról 0-ra csökkent az aktív public policyk app_metadata-hivatkozása, és a migráció függvényellenőrzése is sikeresen lefutott. A tranzakciót teljesen visszagörgettük; ezt követő read-only audit ismét 58 policyt mutatott. **Production adatbázis-változás nem történt.**
+- A migráció éles alkalmazása továbbra is külön, kifejezett jóváhagyáshoz kötött. Production deploy, Auth user provisioning, worker/scheduler indítás és outbound e-mail nem történt.
+- A szerepkörmentes SQL-tesztek assertion-számai statikusan egyeznek a `plan(...)` értékekkel. Ez nem helyettesíti a teljes pytest/pgTAP/CI futást; a felhasználó kérésének megfelelően új CI nem indult.
+- A korábbi, szerepkörmátrixról szóló szakaszok történeti naplóbejegyzések; a fenti egységes Auth-modell az aktuális célállapot.
