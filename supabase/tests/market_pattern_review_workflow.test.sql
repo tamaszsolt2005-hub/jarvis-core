@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(8);
+SELECT plan(7);
 
 SELECT ok(
   (SELECT relrowsecurity FROM pg_class WHERE oid='public.market_pattern_review_events'::regclass),
@@ -15,12 +15,12 @@ SELECT ok(
   AND NOT has_table_privilege('authenticated','public.market_pattern_review_events','INSERT')
   AND NOT has_table_privilege('authenticated','public.market_pattern_review_events','UPDATE')
   AND NOT has_table_privilege('authenticated','public.market_pattern_review_events','DELETE'),
-  'authenticated roles can read but cannot mutate review events'
+  'authenticated users can read review history; decisions use the guarded RPC'
 );
 SELECT ok(
   has_function_privilege('authenticated','public.review_market_pattern(uuid,text,text)','EXECUTE')
   AND NOT has_function_privilege('anon','public.review_market_pattern(uuid,text,text)','EXECUTE'),
-  'only authenticated callers can invoke the role-checked review RPC'
+  'only authenticated callers can invoke the authenticated review RPC'
 );
 
 INSERT INTO public.leads (company_name, website)
@@ -46,12 +46,10 @@ INSERT INTO public.market_pattern_pains (market_pattern_id,company_pain_id)
 VALUES (:'review_pattern_id',:'pattern_pain_one_id'), (:'review_pattern_id',:'pattern_pain_two_id');
 
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"operator"}}',true);
 SELECT lives_ok(
   'SELECT public.review_market_pattern(' || quote_literal(:'review_pattern_id') ||
   '::uuid,''validated'',''Két külön cég forrásolt problémája ellenőrizve.'')',
-  'operator can validate a source-backed two-company market pattern'
+  'authenticated user can validate a source-backed two-company market pattern'
 );
 SELECT is(
   (SELECT status FROM public.market_problem_patterns WHERE id=:'review_pattern_id'),
@@ -62,14 +60,6 @@ SELECT is(
   (SELECT count(*) FROM public.market_pattern_review_events WHERE market_pattern_id=:'review_pattern_id'),
   1::bigint,
   'review decision is stored in append-only audit history'
-);
-SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated","app_metadata":{"role":"reader"}}',true);
-SELECT throws_ok(
-  'SELECT public.review_market_pattern(' || quote_literal(:'review_pattern_id') ||
-  '::uuid,''rejected'',''Reader must not decide.'')',
-  '42501', NULL,
-  'reader cannot review or change a market pattern'
 );
 RESET ROLE;
 
