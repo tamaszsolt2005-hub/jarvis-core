@@ -87,7 +87,7 @@ class FakeClient:
 
 
 def _patch_client(monkeypatch, client):
-    monkeypatch.setattr(audit_admin, "_client", lambda: client)
+    monkeypatch.setattr(audit_access, "_client", lambda: client)
 
 
 def test_public_config_uses_publishable_or_anon_and_never_service_role(monkeypatch):
@@ -98,7 +98,7 @@ def test_public_config_uses_publishable_or_anon_and_never_service_role(monkeypat
         "SUPABASE_SERVICE_ROLE_KEY": "service-secret",
         "SUPABASE_KEY": "ambiguous-secret",
     }
-    monkeypatch.setattr(audit_admin, "get_secret", lambda key: values.get(key))
+    monkeypatch.setattr(audit_access, "get_secret", lambda key: values.get(key))
     assert audit_access._public_supabase_config() == ("https://example.supabase.co", "anon-key")
     values["SUPABASE_PUBLISHABLE_KEY"] = "publishable"
     assert audit_access._public_supabase_config()[1] == "publishable"
@@ -193,7 +193,7 @@ def test_fetch_audit_rows_rejects_non_list():
 def test_fetch_audit_page_clamps_size_and_forwards_filters(monkeypatch):
     captured = {}
     monkeypatch.setattr(
-        audit_admin, "get_audit_events_page",
+        audit_access, "get_audit_events_page",
         lambda client, **kwargs: captured.update({"client": client, **kwargs}) or {"rows": []},
     )
     client = FakeClient()
