@@ -44,6 +44,14 @@ def _field(value: Any, name: str, default: Any = None) -> Any:
     return getattr(value, name, default)
 
 
+def _normalized_model_name(model: str) -> str:
+    """Match the application model selection, including legacy aliases."""
+    configured = (model or DEFAULT_GEMINI_MODEL).strip()
+    if configured in {"gemini-2.5-flash", "gemini-2.5-pro"}:
+        return DEFAULT_GEMINI_MODEL
+    return configured
+
+
 def run_smoke(*, tavily_key: str, gemini_key: str, model: str) -> dict[str, Any]:
     """Perform exactly one Tavily Basic search and one Gemini URL Context call."""
     if not tavily_key.strip() or not gemini_key.strip() or not model.strip():
@@ -65,7 +73,12 @@ def run_smoke(*, tavily_key: str, gemini_key: str, model: str) -> dict[str, Any]
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=gemini_key)
+        client = genai.Client(
+            api_key=gemini_key,
+            http_options=types.HttpOptions(
+                retry_options=types.HttpRetryOptions(attempts=1)
+            ),
+        )
     except Exception as exc:
         raise SmokeFailure("gemini_client_initialization", exc) from None
 
@@ -138,7 +151,7 @@ def main() -> int:
             tavily_key=os.environ.get("TAVILY_API_KEY", ""),
             gemini_key=os.environ.get("GEMINI_API_KEY", ""),
             # An explicitly empty Actions secret must not override the safe default.
-            model=(os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip(),
+            model=_normalized_model_name(os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL),
         )
     except SmokeFailure as exc:
         # Never print provider bodies, prompts, response text, credentials, or request IDs.
