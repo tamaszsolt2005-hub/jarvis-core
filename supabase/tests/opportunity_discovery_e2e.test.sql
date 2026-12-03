@@ -2,7 +2,7 @@
 -- pattern validation -> SaaS review/shortlist -> evidence-backed assessment.
 -- Discovery clustering/provider scoring are separately exercised in Python with fakes.
 BEGIN;
-SELECT plan(16);
+SELECT plan(17);
 
 SELECT has_table('public','market_pattern_review_events',
   'market pattern human review history exists');
