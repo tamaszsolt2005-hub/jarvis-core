@@ -650,7 +650,7 @@ def test_streamlit_outer_chat_failure_is_reported_without_fabricated_answer(monk
 
 
 
-def test_audit_page_requires_separate_supabase_auth_login(monkeypatch):
+def test_audit_page_requires_current_supabase_auth_session(monkeypatch):
     app, _smtp_calls, _email_switch = _prepare_dashboard(monkeypatch)
     app.run()
     app.text_input[0].set_value("app-test-password")
@@ -661,8 +661,8 @@ def test_audit_page_requires_separate_supabase_auth_login(monkeypatch):
 
     assert not app.exception
     assert app.session_state["jarvis_page"] == "audit"
-    assert len(app.text_input) == 2
-    assert any("Az auditnaplóhoz Supabase Auth-belépés szükséges" in item.value for item in app.caption)
+    assert len(app.text_input) == 0
+    assert any("Az auditnaplóhoz Supabase Auth-belépés szükséges" in item.value for item in app.info)
     assert "_jarvis_auth_session" not in app.session_state
     assert "_jarvis_db" in app.session_state
     assert app.session_state["_jarvis_db"].rpc_calls == []
