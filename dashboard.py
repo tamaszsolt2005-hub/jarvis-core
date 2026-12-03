@@ -25,7 +25,7 @@ from jarvis_common import estimate_response_tokens, generate_text, get_secret, g
 from jarvis_auth import sign_in_user, sign_out_user
 import jarvis_errors
 from jarvis_errors import sanitize_log_text, user_facing_error
-import audit_admin
+import audit_access
 from email_utils import EMAIL_DELIVERY_ENABLED, send_email
 from chat_email import is_chat_email_request, extract_explicit_recipient, build_chat_email_draft
 from jarvis_analytics import (build_chat_analytics_context, build_executive_analytics_report, is_analytics_question, is_executive_analytics_report_request, render_analytics)
@@ -1697,7 +1697,7 @@ def render_company_research_page(db: Any) -> None:
         st.caption(f"SHA-256 tartalomlenyomat: {str(snapshot.get('content_sha256') or '—')}")
         st.caption(f"Legfeljebb 20 legutóbbi pillanatkép jelenik meg cégenként.")
 
-def render_audit_admin_page() -> None:
+def render_audit_page() -> None:
     """Render the audit viewer for the current authenticated JARVIS user."""
     render_page_header("Központi auditnapló", "A hitelesített JARVIS-munkamenet auditnézete.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st)
     session = st.session_state.get("_jarvis_auth_session")
@@ -1705,7 +1705,7 @@ def render_audit_admin_page() -> None:
         st.info("Az auditnaplóhoz Supabase Auth-belépés szükséges.")
         return
     try:
-        audit_client, refreshed_session = audit_admin.verified_audit_user_client(session)
+        audit_client, refreshed_session = audit_access.verified_audit_user_client(session)
         session.update(refreshed_session)
         st.session_state["_jarvis_auth_session"] = session
     except Exception as exc:
@@ -1725,7 +1725,7 @@ def render_audit_admin_page() -> None:
         st.session_state["_jarvis_audit_cursor_stack"] = [None]
     cursor_stack = st.session_state.setdefault("_jarvis_audit_cursor_stack", [None])
     try:
-        page = audit_admin.fetch_audit_page(audit_client, module=module_filter, status=status_filter, operation_id=operation_filter, cursor=cursor_stack[-1], page_size=100)
+        page = audit_access.fetch_audit_page(audit_client, module=module_filter, status=status_filter, operation_id=operation_filter, cursor=cursor_stack[-1], page_size=100)
         rows, next_cursor = page["events"], page["next_cursor"]
     except Exception as exc:
         report_error(exc, module="dashboard", operation="audit_user_read", severity="error")
@@ -1744,7 +1744,7 @@ def render_audit_admin_page() -> None:
             st.rerun()
     if st.button("Hash-lánc integritásának ellenőrzése", key="jarvis_audit_integrity_check"):
         try:
-            integrity = audit_admin.verify_audit_integrity(audit_client)
+            integrity = audit_access.verify_audit_integrity(audit_client)
             if integrity.get("ok") is True:
                 st.success(f"Az audit hash-lánc ellenőrzése sikeres. Vizsgált bejegyzések: {integrity.get('total_entries', 0)}.")
             else:
@@ -1770,7 +1770,7 @@ def render_audit_admin_page() -> None:
             if not _audit_export_is_valid(pending, refreshed_session.get("user_id")):
                 st.session_state.pop(pending_key, None)
                 st.warning("Az audit CSV export jóváhagyása lejárt. Készíts új exportot.")
-            elif st.download_button("Audit CSV letöltése", data=audit_admin.audit_rows_to_csv(pending["rows"]), file_name="jarvis-audit-export.csv", mime="text/csv", key="jarvis_audit_csv_export"):
+            elif st.download_button("Audit CSV letöltése", data=audit_access.audit_rows_to_csv(pending["rows"]), file_name="jarvis-audit-export.csv", mime="text/csv", key="jarvis_audit_csv_export"):
                 completed = audit_event(audit_client, module="audit", action="export_csv", status="success", operation_id=pending["operation_id"], result={"row_count": len(pending["rows"]), "page": pending["page"]}, approved=True, actor_user_id=pending.get("actor_user_id"))
                 if not completed:
                     st.error("A letöltés megtörtént, de a lezáró audit bizonytalan maradt.")
@@ -2828,7 +2828,7 @@ def main() -> None:
                     exc, module="dashboard", operation="audit_workspace_client",
                     severity="warning",
                 )
-        render_audit_admin_page()
+        render_audit_page()
         st.stop()
 
     if st.session_state.get("jarvis_page") == "tasks":
