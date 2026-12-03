@@ -663,7 +663,7 @@ def test_audit_page_requires_separate_supabase_auth_login(monkeypatch):
     assert app.session_state["jarvis_page"] == "audit"
     assert len(app.text_input) == 2
     assert any("Az auditnaplóhoz Supabase Auth-belépés szükséges" in item.value for item in app.caption)
-    assert "_jarvis_audit_admin_session" not in app.session_state
+    assert "_jarvis_auth_session" not in app.session_state
     assert "_jarvis_db" in app.session_state
     assert app.session_state["_jarvis_db"].rpc_calls == []
 
@@ -927,7 +927,7 @@ def test_streamlit_task_center_keeps_follow_up_queue_visible_without_tasks(monke
 
 
 def test_streamlit_audit_page_renders_verified_user_view_and_integrity_result(monkeypatch):
-    import audit_admin
+    import audit_access
 
     session = {
         "access_token": "verified-audit-access",
