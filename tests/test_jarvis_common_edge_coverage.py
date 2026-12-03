@@ -199,7 +199,9 @@ def test_gemini_client_and_legacy_model_names_use_supported_configuration(monkey
     monkeypatch.setattr(jarvis_common, "required_secret", lambda name: "gemini-test-key")
     monkeypatch.setattr(jarvis_common.genai, "Client", lambda **kwargs: captured.append(kwargs) or "gemini-client")
     assert jarvis_common.get_gemini_client() == "gemini-client"
-    assert captured == [{"api_key": "gemini-test-key"}]
+    assert len(captured) == 1
+    assert captured[0]["api_key"] == "gemini-test-key"
+    assert captured[0]["http_options"].retry_options.attempts == 1
 
     monkeypatch.setattr(jarvis_common, "get_secret", lambda *_args: "gemini-2.5-pro")
     assert jarvis_common.get_model_name() == "gemini-3.8-flash"
