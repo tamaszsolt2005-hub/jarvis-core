@@ -34,7 +34,7 @@ class _DB:
         self.rpc_calls.append((name, payload))
         data = (
             [{"user_id": "user-operator", "email": "operator@example.invalid",
-              "display_name": "CRM Operator", "role": "operator"}]
+              "display_name": "CRM User"}]
             if name == "list_crm_assignable_users" else {"ok": True}
         )
         return SimpleNamespace(execute=lambda: SimpleNamespace(data=data))
@@ -208,7 +208,7 @@ def test_crm_due_date_parser_accepts_optional_iso_date_and_rejects_invalid_calen
         _parse_due_date("2026-02-30")
 
 
-def test_crm_admin_page_renders_edit_forms_without_submitting_or_writing(monkeypatch):
+def test_crm_page_renders_edit_forms_without_submitting_or_writing(monkeypatch):
     import lead_customer_dashboard as crm
 
     ui = _UI()
