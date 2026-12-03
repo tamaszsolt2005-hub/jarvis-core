@@ -162,7 +162,7 @@ def test_email_center_read_only_renders_inbox_drafts_approvals_permissions_and_f
     })
 
     email.render_email_center(
-        db, auth_enabled=True, role="reader",
+        db, auth_enabled=True,
         generate_text_fn=None, model_name_fn=lambda: "test-model",
     )
 
@@ -188,7 +188,7 @@ def test_email_center_reports_primary_data_failure_without_exposing_exception(mo
     ui = _UI()
     monkeypatch.setattr(email, "st", ui)
     email.render_email_center(
-        BrokenDB(), auth_enabled=False, role=None,
+        BrokenDB(), auth_enabled=False,
         generate_text_fn=None, model_name_fn=lambda: "test-model",
     )
     rendered = " ".join(str(args) for _, args in ui.messages)
@@ -220,7 +220,7 @@ def test_crm_admin_page_renders_edit_forms_without_submitting_or_writing(monkeyp
         "lead_customer_lifecycle_events": [],
     })
 
-    crm.render_lead_customer_page(db, auth_enabled=True, role="admin")
+    crm.render_lead_customer_page(db, auth_enabled=True)
 
     rendered = " ".join(str(args) for _, args in ui.messages)
     assert "Ügyfélkapcsolatok" in rendered
@@ -247,7 +247,7 @@ def test_crm_owner_assignment_history_shows_historical_assignee_and_reason(monke
         }],
     })
 
-    crm.render_lead_customer_page(db, auth_enabled=True, role="admin")
+    crm.render_lead_customer_page(db, auth_enabled=True)
 
     rendered = " ".join(str(args) for _, args in ui.messages)
     assert "Felelős-hozzárendelés" in rendered
@@ -271,7 +271,7 @@ def test_crm_owner_is_rendered_from_assignable_directory_without_writing(monkeyp
         "lead_customer_lifecycle_events": [],
     })
 
-    crm.render_lead_customer_page(db, auth_enabled=True, role="admin")
+    crm.render_lead_customer_page(db, auth_enabled=True)
 
     rendered = " ".join(str(args) for _, args in ui.messages)
     assert "Felelős:" in rendered
@@ -289,7 +289,7 @@ def test_research_enqueue_rejects_lead_without_company_name_before_loading_runti
     with pytest.raises(LeadResearchRequestError, match="lead_company_name_missing"):
         enqueue_single_lead_research(
             "lead-1", auth_session={"token": "fresh"},
-            authorize_user=lambda _session: {"role": "admin"},
+            authorize_user=lambda _session: {"user_id": "user-1"},
             service_client_factory=LeadOnlyDB,
         )
 
