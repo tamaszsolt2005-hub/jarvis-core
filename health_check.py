@@ -36,21 +36,16 @@ def _check(label: str, ok: bool, detail: str) -> dict[str, Any]:
 
 
 def run_self_diagnostics(*, auth_session: dict[str, str] | None = None) -> str:
-    """Probe integrations; Auth mode is admin-only and uses the verified user JWT."""
+    """Probe integrations; authenticated mode uses the verified user JWT."""
     checks: list[dict[str, Any]] = []
     user_client_mode = False
     db = None
     try:
-        enforced = get_enforced_user_supabase(
-            auth_session,
-            "system.diagnostics",
-            allowed_roles={"admin"},
-        )
+        enforced = get_enforced_user_supabase(auth_session)
     except PermissionError:
         return (
             "# JARVIS rendszerdiagnosztika\n\n"
-            "A rendszerdiagnosztika egyéni Supabase Auth módban kizárólag "
-            "ellenőrzött admin felhasználó számára érhető el. "
+            "A rendszerdiagnosztika egyéni Supabase Auth-munkamenetet igényel. "
             "Nem történt adatbázis- vagy külső szolgáltatás-lekérdezés.\n"
         )
     if enforced is not None:
