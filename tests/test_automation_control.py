@@ -101,3 +101,63 @@ def test_cli_refuses_public_key_fallback(monkeypatch):
     )
     with pytest.raises(RuntimeError, match="SUPABASE_SERVICE_ROLE_KEY is required"):
         control.main(["daily_briefing"])
+
+
+def test_read_controls_accepts_single_row_rpc_payload():
+    db = FakeRPC([{"automations": {"proactive_monitor": {"enabled": False}}, "recent_events": []}])
+    state = control.load_automation_controls_state(db)
+    assert state["proactive_monitor"]["enabled"] is False
+    assert state["recent_events"] == []
+
+
+def test_read_controls_rejects_missing_client_and_unexpected_shape():
+    with pytest.raises(ValueError, match="authenticated Supabase"):
+        control.load_automation_controls_state(None)
+    with pytest.raises(ValueError, match="authenticated Supabase"):
+        control.load_automation_controls_state(object())
+    with pytest.raises(RuntimeError, match="unexpected response shape"):
+        control.load_automation_controls_state(FakeRPC({"automations": []}))
+
+
+def test_set_controls_rejects_missing_client_empty_and_oversized_payloads():
+    with pytest.raises(ValueError, match="authenticated Supabase"):
+        control.set_automation_controls(None, {"daily_briefing": True}, note="valid reason")
+    db = FakeRPC({"automations": {}})
+    with pytest.raises(ValueError, match="At least one"):
+        control.set_automation_controls(db, {}, note="valid reason")
+    too_many = {f"unknown_{index}": True for index in range(6)}
+    with pytest.raises(ValueError, match="Too many"):
+        control.set_automation_controls(db, too_many, note="valid reason")
+    assert db.calls == []
+
+
+def test_set_controls_accepts_single_row_rpc_payload_and_normalizes_note():
+    db = FakeRPC([{"automations": {"proactive_monitor": {"enabled": True}}}])
+    result = control.set_automation_controls(
+        db, {"proactive_monitor": True}, note="  Approved proactive monitoring  "
+    )
+    assert result == {"proactive_monitor": {"enabled": True}}
+    assert db.calls == [(
+        "jarvis_automation_controls_set",
+        {"p_controls": {"proactive_monitor": True}, "p_note": "Approved proactive monitoring"},
+    )]
+
+
+def test_set_controls_rejects_unexpected_rpc_response_shape():
+    with pytest.raises(RuntimeError, match="unexpected response shape"):
+        control.set_automation_controls(
+            FakeRPC({"automations": []}),
+            {"daily_briefing": True},
+            note="Approved daily briefing",
+        )
+
+
+def test_cli_prints_enabled_state_without_github_output(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key")
+    monkeypatch.setattr(
+        control, "get_service_supabase",
+        lambda: FakeTableDB([{"enabled": True}]),
+    )
+    assert control.main(["daily_briefing"]) == 0
+    assert "enabled=true" in capsys.readouterr().out
