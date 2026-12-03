@@ -215,7 +215,9 @@ BEGIN
 END;
 $function$;
 -- The user directory no longer exposes or filters by an application role.
-CREATE OR REPLACE FUNCTION public.list_crm_assignable_users()
+-- No database object depends on this RPC's old four-column return type.
+DROP FUNCTION public.list_crm_assignable_users();
+CREATE FUNCTION public.list_crm_assignable_users()
 RETURNS TABLE(user_id uuid, email text, display_name text)
 LANGUAGE plpgsql
 STABLE
