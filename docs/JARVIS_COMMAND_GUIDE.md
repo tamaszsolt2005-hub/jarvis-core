@@ -1,3 +1,5 @@
+> **Frissítés – 2026-12-03:** nincs JARVIS `admin`, `operator` vagy `reader` alkalmazásszerepkör. Minden megerősített, bejelentkezett felhasználó azonos funkciókat ér el. A műveletek külön jóváhagyása, az Auth-session és az adatbázis-védelmek ettől függetlenül megmaradnak. A lentebb szereplő admin/operator/reader megfogalmazások történeti szövegek; a tényleges működésre ez a frissítés az irányadó.
+
 > **FRISS, felülíró állapot – 2026-12-02:** a mainben ténylegesen támogatott parancsok és a PR #55-ben csak tervezett memória-verziózó parancsok különbségét lásd a [teljes JARVIS rendszerkézikönyvben](JARVIS_CURRENT_SYSTEM_REFERENCE_2026-12-02.md). A PR #55 még nem merge-ölt.
 
 > **Központi, aktuális funkcióleltár – 2026-12-01:** a JARVIS valamennyi fő alrendszerének készültségi állapota, a PR #48 aktuális CI-bizonyítékai, a production korlátok és az új intelligencia-fejlesztési javaslatok a [Teljes funkcióleltár és Intelligence roadmap](JARVIS_COMPLETE_FEATURE_INVENTORY_AND_INTELLIGENCE_ROADMAP.md) dokumentumban találhatók. Ez a központi leltár az adott dokumentum korábbi dátumozott státuszait felülírja; az alábbi részletes leírások továbbra is az adott alrendszer specifikációi és történeti naplói.
@@ -197,10 +199,10 @@ Az Opportunity Engine nem chat-parancsokkal működik, hanem a Streamlit dashboa
 2. **Ismétlődő mintázatok:** validált mintázat csak legalább két különböző cég problémájára támaszkodhat.
 3. **SaaS-ötletek:** a mintázatokhoz kapcsolt termékjelöltek és azok értékelési állapota.
 4. **Értékelési előnézet:** válassz validált mintázatot és az ahhoz kapcsolódó SaaS-jelöltet, majd az „Értékelési előnézet készítése” gombbal indítsd az értékelést. Ez külső Gemini-hívást indíthat, ezért csak tudatosan használd.
-5. **Jóváhagyás:** scored eredménynél hitelesített admin/operator explicit „Jóváhagyom és véglegesen mentem” gombbal rögzítheti a döntést. A mentés végleges, append-only előzményt hoz létre.
+5. **Jóváhagyás:** scored eredménynél hitelesített felhasználó explicit „Jóváhagyom és véglegesen mentem” gombbal rögzítheti a döntést. A mentés végleges, append-only előzményt hoz létre.
 6. **Döntési előzmények:** a korábbi jóváhagyások és pontszámok visszanézhetők, de nem szerkeszthetők.
 
-A reader szerepkör csak olvasási jogosultságot kap. Megosztott dashboard-jelszó vagy anon hozzáférés nem jogosít jóváhagyásra. A preview önmagában nem mentés; insufficient-evidence eredmény nem hagyható jóvá. A migrációkat productionben külön jóváhagyás és felülvizsgálat nélkül nem szabad futtatni.
+Nincs külön olvasói szerepkör: minden hitelesített felhasználó ugyanazokat a funkciókat éri el. Megosztott dashboard-jelszó vagy anon hozzáférés nem jogosít jóváhagyásra. A preview önmagában nem mentés; insufficient-evidence eredmény nem hagyható jóvá. A migrációkat productionben külön jóváhagyás és felülvizsgálat nélkül nem szabad futtatni.
 
 Részletes technikai leírás: [Opportunity Engine – működés és biztonsági modell](OPPORTUNITY_ENGINE.md).
 
