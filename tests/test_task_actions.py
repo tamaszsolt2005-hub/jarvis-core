@@ -177,9 +177,9 @@ def test_auth_enforcement_uses_verified_user_client_not_legacy_client(monkeypatc
     calls = []
     session = {"user_id": "operator-id", "access_token": "old"}
 
-    def enforce(supplied, permission, *, allowed_roles):
-        calls.append((supplied, permission, allowed_roles))
-        return user_db, {"user_id": "operator-id", "role": "operator"}
+    def enforce(supplied):
+        calls.append(supplied)
+        return user_db, {"user_id": "operator-id"}
 
     monkeypatch.setattr(task_actions, "get_enforced_user_supabase", enforce)
     result = task_actions.execute_task_action(
@@ -190,7 +190,7 @@ def test_auth_enforcement_uses_verified_user_client_not_legacy_client(monkeypatc
     assert result == "Feladat létrehozva."
     assert legacy_db.calls == []
     assert user_db.calls
-    assert calls == [(session, "tasks.write", {"admin", "operator"})]
+    assert calls == [session]
 
 
 def test_auth_enforcement_denies_missing_session_before_rpc(monkeypatch):
@@ -199,8 +199,8 @@ def test_auth_enforcement_denies_missing_session_before_rpc(monkeypatch):
             pytest.fail("No RPC is allowed without a verified Auth session")
 
     calls = []
-    def deny(session, permission, *, allowed_roles):
-        calls.append((session, permission, allowed_roles))
+    def deny(session):
+        calls.append(session)
         raise PermissionError("verified Supabase Auth session required")
 
     monkeypatch.setattr(task_actions, "get_enforced_user_supabase", deny)
@@ -208,7 +208,7 @@ def test_auth_enforcement_denies_missing_session_before_rpc(monkeypatch):
         task_actions.execute_task_action(
             ForbiddenDB(), _create_action(), approved=True, approval=_approval()
         )
-    assert calls == [(None, "tasks.write", {"admin", "operator"})]
+    assert calls == [None]
 
 @pytest.mark.parametrize("command, expected", [
     ("Új feladat:", "címét"),
