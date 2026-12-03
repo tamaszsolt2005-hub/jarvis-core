@@ -1,7 +1,7 @@
 """Explicit, authenticated enqueue path for a single existing lead research refresh.
 
 This module never starts a worker or calls an external provider. Privileged
-storage is resolved only after a fresh Supabase Auth + RBAC authorization.
+storage is resolved only after a fresh verified Supabase Auth identity.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def enqueue_single_lead_research(
     authorize_user: Callable[[dict[str, str] | None], Any],
     service_client_factory: Callable[[], Any],
 ) -> dict[str, Any]:
-    """Authorize admin/operator, then enqueue one existing lead with DB quotas.
+    """Verify the signed-in user, then enqueue one existing lead with DB quotas.
 
     The caller must provide an authorization callback that revalidates the
     current Auth session and the research.manage permission. The service client
@@ -38,7 +38,7 @@ def enqueue_single_lead_research(
     if not authorization:
         raise PermissionError("research_manage_permission_required")
 
-    # The privileged client is created only after the fresh Auth/RBAC check.
+    # The privileged client is created only after the fresh Auth identity check.
     db = service_client_factory()
 
     lead_response = (
