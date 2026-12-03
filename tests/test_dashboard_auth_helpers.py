@@ -219,7 +219,7 @@ def test_generic_approval_is_consumed_once_in_the_database(monkeypatch):
 def test_tampered_or_expired_task_approval_is_revoked(monkeypatch):
     namespace, st, calls = load_helpers(
         monkeypatch,
-        state={"_jarvis_auth_session": {"user_id": "10000000-0000-4000-8000-000000000001", "role": "operator"}},
+        state={"_jarvis_auth_session": {"user_id": "10000000-0000-4000-8000-000000000001"}},
         enabled=True,
     )
     namespace["_stage_pending_action"](_task_action(), calls["db"])
@@ -237,12 +237,12 @@ def test_tampered_or_expired_task_approval_is_revoked(monkeypatch):
 def test_approval_cannot_be_consumed_by_a_different_user(monkeypatch):
     namespace, st, calls = load_helpers(
         monkeypatch,
-        state={"_jarvis_auth_session": {"user_id": "10000000-0000-4000-8000-000000000001", "role": "operator"}},
+        state={"_jarvis_auth_session": {"user_id": "10000000-0000-4000-8000-000000000001"}},
         enabled=True,
     )
     namespace["_stage_pending_action"]({"chat_email": {"recipient": "a@example.test"}}, calls["db"])
     st.session_state["_jarvis_auth_session"] = {
-        "user_id": "20000000-0000-4000-8000-000000000002", "role": "operator"
+        "user_id": "20000000-0000-4000-8000-000000000002"
     }
     assert namespace["_consume_pending_action"](calls["db"]) is None
     assert "_jarvis_pending_action" not in st.session_state
@@ -284,7 +284,7 @@ def test_audit_export_approval_is_time_limited_and_bound_to_user(monkeypatch):
     }
     assert namespace["_audit_export_is_valid"](valid, "user-a", now=500.0)
     assert not namespace["_audit_export_is_valid"](valid, "user-b", now=500.0)
-    assert not namespace["_audit_export_is_valid"](valid, "admin-a", now=701.0)
+    assert not namespace["_audit_export_is_valid"](valid, "user-a", now=701.0)
     assert not namespace["_audit_export_is_valid"](valid, None, now=500.0)
 
 
