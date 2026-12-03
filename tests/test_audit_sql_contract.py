@@ -100,7 +100,7 @@ def test_task_create_payload_accepts_explicit_null_due_at_and_replay_is_serializ
 
 
 def test_final_task_privilege_lockdown_is_separate_for_zero_downtime_rollout():
-    migration = (ROOT / "supabase/migrations/20261125170000_enforce_atomic_task_write_privileges.sql").read_text()
+    migration = (ROOT / "supabase/migrations/20261202181005_enforce_atomic_task_write_privileges.sql").read_text()
     normalized = " ".join(migration.lower().split())
     assert "revoke insert, update, delete, truncate, references, trigger on table public.tasks" in normalized
     assert "from public, anon, authenticated, service_role" in normalized
