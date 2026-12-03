@@ -44,7 +44,7 @@ RETURNING id \gset prediction_opportunity_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated","app_metadata":{"role":"operator"}}',true);
+  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated"}',true);
 
 SELECT public.record_lead_review_event(:'prediction_lead_id','approved');
 
