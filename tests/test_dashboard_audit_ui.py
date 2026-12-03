@@ -47,11 +47,11 @@ def _prepare_audit_app(monkeypatch, *, auth_session=True):
 def _patch_verified_user(monkeypatch, *, page=None):
     client = object()
     monkeypatch.setattr(
-        audit_admin, "verified_audit_user_client",
+        audit_access, "verified_audit_user_client",
         lambda _session: (client, dict(REFRESHED_SESSION)),
     )
     monkeypatch.setattr(
-        audit_admin, "fetch_audit_page",
+        audit_access, "fetch_audit_page",
         lambda _client, **_kwargs: page or {"events": [], "next_cursor": None},
     )
     return client
@@ -78,7 +78,7 @@ def test_audit_page_requires_authenticated_supabase_user(monkeypatch):
 def test_audit_page_renders_for_any_verified_user_and_checks_integrity(monkeypatch):
     _patch_verified_user(monkeypatch, page={"events": _events(), "next_cursor": None})
     monkeypatch.setattr(
-        audit_admin, "verify_audit_integrity",
+        audit_access, "verify_audit_integrity",
         lambda _client: {"ok": True, "total_entries": 1},
     )
     app = _prepare_audit_app(monkeypatch)
@@ -97,7 +97,7 @@ def test_audit_page_expired_user_session_is_cleared(monkeypatch):
     reports = []
     app = _prepare_audit_app(monkeypatch)
     monkeypatch.setattr(
-        audit_admin, "verified_audit_user_client",
+        audit_access, "verified_audit_user_client",
         lambda *_args: (_ for _ in ()).throw(PermissionError("expired")),
     )
     monkeypatch.setattr(
@@ -122,7 +122,7 @@ def test_audit_page_database_failure_is_reported(monkeypatch):
     app = _prepare_audit_app(monkeypatch)
     _patch_verified_user(monkeypatch)
     monkeypatch.setattr(
-        audit_admin, "fetch_audit_page",
+        audit_access, "fetch_audit_page",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("schema missing")),
     )
     monkeypatch.setattr(
