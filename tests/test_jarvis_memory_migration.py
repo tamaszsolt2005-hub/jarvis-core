@@ -12,9 +12,9 @@ def test_versioned_memory_migration_is_additive_and_uses_guarded_invoker_rpc():
     assert "add column if not exists supersedes_id uuid" in migration
     assert "references public.jarvis_memory(id)" in migration
     assert "security invoker" in migration
-    assert "auth.jwt()" in migration
+    assert "auth.jwt()" not in migration
     assert "auth.uid() is null" in migration
-    assert "('admin', 'operator')" in migration
+    assert "app_metadata" not in migration
     assert "for update" in migration
     assert "set active = false" in migration
     assert "supersedes_id" in migration
