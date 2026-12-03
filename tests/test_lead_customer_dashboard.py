@@ -58,7 +58,8 @@ def test_crm_owner_assignment_migration_is_roleless_authenticated_and_audited():
     assert "CREATE FUNCTION public.list_crm_assignable_users()" in migration
     assert "RETURNS TABLE(user_id uuid, email text, display_name text)" in migration
     assert "crm_user_directory_requires_authenticated_user" in migration
-    assert "crm_owner_assignment_requires_authenticated_user" not in migration
+    assert "requires_admin_or_operator" in migration
+    assert "requires_authenticated_user" in migration
     assignable_rpc = migration.split("CREATE FUNCTION public.list_crm_assignable_users()", 1)[1].split("$function$;", 1)[0]
     assert "raw_app_meta_data" not in assignable_rpc
     assert "owner_assigned" in Path(
