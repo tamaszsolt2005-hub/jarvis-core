@@ -291,7 +291,7 @@ def research_global_companies(
         db, _ = enforced
         # The identity RPC is intentionally service_role-only. Keep all reads,
         # audit writes and research-evidence updates on the verified user client;
-        # use the privileged client only for this single RPC after RBAC succeeds.
+        # use the privileged client only for this single RPC after the Auth session is verified.
         identity_db = get_service_supabase()
 
     market_country = get_research_market(db) if market_country is None else market_country
