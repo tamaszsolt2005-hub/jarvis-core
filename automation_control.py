@@ -17,7 +17,7 @@ AUTOMATION_KEYS = frozenset({
 
 
 def load_automation_controls_state(db: Any) -> dict[str, Any]:
-    """Read switch state through the authenticated admin/operator RPC."""
+    """Read switch state through the authenticated user RPC."""
     if db is None or not callable(getattr(db, "rpc", None)):
         raise ValueError("An authenticated Supabase client is required.")
     response = db.rpc("jarvis_automation_controls_state", {}).execute()
