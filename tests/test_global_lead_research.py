@@ -651,3 +651,54 @@ def test_transient_gemini_429_remains_retryable():
 def test_gemini_quota_message_is_not_retried_without_status_metadata():
     error = RuntimeError("RESOURCE_EXHAUSTED: You exceeded your current quota")
     assert research._is_retryable_research_error(error) is False
+
+def test_snapshot_storage_failure_is_audited_and_propagated(monkeypatch):
+    import pytest
+
+    company = {
+        "company_name": "Snapshot Failure Ltd",
+        "website": "https://snapshot-failure.example",
+        "source_url": "https://snapshot-failure.example/about",
+        "company_facts": [{
+            "category": "products_services",
+            "fact": "Publishes a public product catalogue.",
+            "source_url": "https://snapshot-failure.example/products",
+        }],
+    }
+    response = {
+        "text": json.dumps({"companies": [company]}),
+        "candidates": [{
+            "grounding_metadata": {
+                "grounding_chunks": [
+                    {"web": {"uri": "https://snapshot-failure.example/about"}},
+                    {"web": {"uri": "https://snapshot-failure.example/products"}},
+                ]
+            }
+        }],
+    }
+    monkeypatch.setattr(research.types, "GenerateContentConfig", lambda **kwargs: kwargs)
+    monkeypatch.setattr(research, "get_model_name", lambda: "test-model")
+    monkeypatch.setattr(research, "log_event", lambda *_args, **_kwargs: None)
+    audit_events = []
+    monkeypatch.setattr(
+        research, "audit_event",
+        lambda _db, **kwargs: audit_events.append(kwargs) or True,
+    )
+
+    def fail_snapshot_storage(*_args, **_kwargs):
+        raise RuntimeError("snapshot storage unavailable")
+
+    monkeypatch.setattr(research, "save_company_research_snapshot", fail_snapshot_storage)
+
+    with pytest.raises(RuntimeError, match="snapshot storage unavailable"):
+        research.research_global_companies(
+            FakeDB(), "snapshot failure test", FakeClient(response)
+        )
+
+    snapshot_events = [
+        event for event in audit_events
+        if event["action"] == "company_research_snapshot"
+    ]
+    assert [event["status"] for event in snapshot_events] == ["pending", "failed"]
+    assert snapshot_events[-1]["error"].args == ("snapshot storage unavailable",)
+
