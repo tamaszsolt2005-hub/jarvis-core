@@ -112,9 +112,9 @@ SELECT set_config('request.jwt.claims',
 SELECT is((SELECT count(*) FROM public.business_pain_hypotheses),2::bigint,
           'authenticated user can read all persisted company pain hypotheses');
 SELECT is((SELECT count(*) FROM public.market_problem_patterns),1::bigint,
-          'reader role can read market patterns');
+          'authenticated user can read market patterns');
 SELECT is((SELECT count(*) FROM public.saas_opportunities),1::bigint,
-          'reader role can read SaaS opportunities');
+          'authenticated user can read SaaS opportunities');
 SELECT throws_ok(
   'INSERT INTO public.business_pain_hypotheses (lead_id,statement,confidence) VALUES (' ||
   quote_literal(:'opportunity_id') || ',''Reader write denied'',0.500)',
