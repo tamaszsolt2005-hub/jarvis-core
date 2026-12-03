@@ -102,3 +102,8 @@ Recommended sequence:
 5. Only after steps 2–4 pass, apply the two pending privilege migrations and verify that direct table writes are denied while the RPC flows still work.
 
 Until those prerequisites are met, keep the two privilege migrations unapplied. This avoids locking out an older running application. No deployment, automation start, or additional production schema change is authorized by this verification note.
+
+
+## 2026-12-03 – dokumentációs/CI állapotkiegészítés
+
+Ez a production update a 2026-12-02-i állapotfelvétel történeti dokumentuma. A 2026-12-03-i kód- és coverage-változásokat, a 82,00%-os coverage kaput és az aktuális GitHub Actions eredményeket a [JARVIS 2026-12-03-i fejlesztési napló](JARVIS_CURRENT_PROGRESS_2026-12-03.md) tartalmazza. A coverage-tesztek hozzáadása nem jelentett production adatbázis-változtatást, deployt, worker/scheduler indítást vagy e-mailküldést.
