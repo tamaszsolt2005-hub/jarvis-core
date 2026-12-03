@@ -258,7 +258,7 @@ def test_lead_review_page_handles_empty_lead_table_without_claiming_db_error(mon
         def info(self, value): messages.append(("info", value))
     monkeypatch.setattr(page, "st", UI())
     page.render_lead_review_page(
-        _ReadDB({"leads": []}), auth_enabled=True, role="reader",
+        _ReadDB({"leads": []}), auth_enabled=True,
         generate_text_fn=None, model_name_fn=None,
     )
     assert any(kind == "info" and "Még nincs megjeleníthető lead" in value for kind, value in messages)
@@ -333,7 +333,7 @@ def test_lead_research_actions_returns_existing_active_job_without_new_provider_
     )
     result = actions.enqueue_single_lead_research(
         "lead-1", auth_session={"token": "fresh"},
-        authorize_user=lambda session: {"role": "admin"} if session else None,
+        authorize_user=lambda session: {"user_id": "user-1"} if session else None,
         service_client_factory=lambda: db,
     )
     assert result["status"] == "running"
