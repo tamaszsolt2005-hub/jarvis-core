@@ -103,29 +103,28 @@ def _ops_state(paused=False):
     }
 
 
-def test_render_worker_ops_page_is_read_only_for_reader(monkeypatch):
+def test_render_worker_ops_page_allows_authenticated_user_to_manage_worker(monkeypatch):
     import company_research_ops_dashboard as page
 
     ui = FakeUI()
     monkeypatch.setattr(page, "st", ui)
     db = RenderDB(_ops_state(paused=True))
-    page.render_company_research_ops_page(db, auth_enabled=True, role="reader")
+    page.render_company_research_ops_page(db, auth_enabled=True)
     summary_html = next(
         str(args[0]) for name, args in ui.messages
         if name == "markdown" and "jarvis-summary-grid" in str(args[0])
     )
     assert summary_html.count('class="jarvis-summary-metric"') == 5
-    assert any("Olvasási mód" in args[0] for name, args in ui.messages if name == "info")
     assert [call[0] for call in db.calls] == ["company_research_worker_control_state"]
 
 
-def test_render_worker_ops_page_admin_can_pause_worker(monkeypatch):
+def test_render_worker_ops_page_authenticated_user_can_pause_worker(monkeypatch):
     import company_research_ops_dashboard as page
 
     ui = FakeUI(clicked={"research_worker_pause"})
     monkeypatch.setattr(page, "st", ui)
     db = RenderDB(_ops_state(paused=False), {"paused": True})
-    page.render_company_research_ops_page(db, auth_enabled=True, role="admin")
+    page.render_company_research_ops_page(db, auth_enabled=True)
     assert db.calls[-1] == (
         "company_research_worker_set_paused",
         {"p_paused": True, "p_note": "Planned maintenance"},
@@ -133,13 +132,13 @@ def test_render_worker_ops_page_admin_can_pause_worker(monkeypatch):
     assert any("szüneteltetése rögzítve" in args[0] for name, args in ui.messages if name == "success")
 
 
-def test_render_worker_ops_page_operator_can_resume_worker(monkeypatch):
+def test_render_worker_ops_page_authenticated_user_can_resume_worker(monkeypatch):
     import company_research_ops_dashboard as page
 
     ui = FakeUI(clicked={"research_worker_resume"})
     monkeypatch.setattr(page, "st", ui)
     db = RenderDB(_ops_state(paused=True), {"paused": False})
-    page.render_company_research_ops_page(db, auth_enabled=True, role="operator")
+    page.render_company_research_ops_page(db, auth_enabled=True)
     assert db.calls[-1] == (
         "company_research_worker_set_paused",
         {"p_paused": False, "p_note": "Planned maintenance"},
@@ -151,7 +150,7 @@ def test_render_worker_ops_page_requires_verified_auth(monkeypatch):
 
     ui = FakeUI()
     monkeypatch.setattr(page, "st", ui)
-    page.render_company_research_ops_page(RenderDB(_ops_state()), auth_enabled=False, role="admin")
+    page.render_company_research_ops_page(RenderDB(_ops_state()), auth_enabled=False)
     assert any("ellenőrzött Supabase Auth" in args[0] for name, args in ui.messages if name == "error")
 
 
@@ -171,7 +170,7 @@ def test_zero_committed_budget_is_not_replaced_by_reserved_amount(monkeypatch):
     monkeypatch.setattr(page, "st", ui)
     state = _ops_state()
     state["budget_today"]["committed_microusd"] = 0
-    page.render_company_research_ops_page(RenderDB(state), auth_enabled=True, role="reader")
+    page.render_company_research_ops_page(RenderDB(state), auth_enabled=True)
     cost_lines = [str(args[0]) for name, args in ui.messages if name == "write"]
     assert any("napi keretből lekötött összeg: **$0.0000**" in line for line in cost_lines)
 
