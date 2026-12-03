@@ -24,7 +24,7 @@ SELECT ok(has_function_privilege('authenticated','public.company_research_worker
   'authenticated role can call guarded control RPCs');
 SET LOCAL ROLE authenticated;
 SET LOCAL search_path = public, extensions;
-SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"admin"}}',true);
+SELECT set_config('request.jwt.claims','{"role":"authenticated"}',true);
 SELECT throws_ok(
   'SELECT public.company_research_worker_control_state()',
   '42501', 'research_control_read_forbidden',
@@ -50,7 +50,7 @@ SELECT throws_ok(
   '22023', 'research_control_note_required',
   'pause requires an explanatory note'
 );
-SELECT set_config('request.jwt.claims','{"app_metadata":{"role":"admin"},"sub":"00000000-0000-4000-8000-000000000010"}',true);
+SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000010"}',true);
 SELECT ok(public.company_research_worker_set_paused(true,'Operator requested maintenance')->>'paused' = 'true',
   'authenticated user can pause research worker'::text);
 SELECT ok(NOT has_table_privilege('authenticated','public.company_research_runtime_control_events','SELECT'),
