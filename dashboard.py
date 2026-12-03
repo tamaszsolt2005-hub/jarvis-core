@@ -397,8 +397,8 @@ def render_tasks_page(db: Any) -> None:
 
 
 def render_opportunity_center_page(db: Any) -> None:
-    """Evidence-linked opportunity browser with explicit, RBAC-protected approval."""
-    render_page_header("Opportunity Center", "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. Az értékelés előnézet; csak hitelesített admin/operator menthet külön jóváhagyással, append-only döntési naplóba.", "CÉGINTELLIGENCIA / PIACI LEHETŐSÉGEK", streamlit_api=st)
+    """Evidence-linked opportunity browser with explicit, authenticated approval."""
+    render_page_header("Opportunity Center", "Egyedi cégproblémákból indulunk, majd a több cégnél ismétlődő mintázatokat keressük. Az értékelés előnézet; csak hitelesített felhasználó menthet külön jóváhagyással, append-only döntési naplóba.", "CÉGINTELLIGENCIA / PIACI LEHETŐSÉGEK", streamlit_api=st)
     if st.button("◈  Adatminőség-figyelő megnyitása", key="jarvis_opportunity_data_quality_guardian"):
         st.session_state["_jarvis_show_data_quality_guardian"] = True
     if st.session_state.get("_jarvis_show_data_quality_guardian"):
@@ -550,8 +550,8 @@ def render_opportunity_center_page(db: Any) -> None:
             st.info(
                 "Az ügyfélvalidációs adattáblák még nincsenek telepítve vagy nem olvashatók. "
                 "A felület read-only marad; interjú-, WTP- vagy pilot-adatot nem tárolok "
-                "ideiglenes session state-ben. A migráció és az egyetlen admin fiókra szabott "
-                "RLS/RPC ellenőrzés után aktiválható az admin adatfelvitel."
+                "ideiglenes session state-ben. A migráció és az egységes felhasználói hozzáférésre szabott "
+                "RLS/RPC ellenőrzés után aktiválható az hitelesített adatfelvitel."
             )
             st.caption("Hiányzó / nem olvasható táblák: " + ", ".join(unavailable))
         else:
@@ -978,7 +978,7 @@ def render_opportunity_center_page(db: Any) -> None:
             if len(linked_company_ids) < 2:
                 st.warning("Ehhez a mintázathoz nem érhető el legalább két különböző cégből származó probléma. Értékelés nem indítható.")
             elif not candidate_rows:
-                st.info("Ehhez a mintázathoz még nincs shortlistelt SaaS-jelölt. Előbb az admin/operator felülvizsgálati részen kell shortlistre helyezni.")
+                st.info("Ehhez a mintázathoz még nincs shortlistelt SaaS-jelölt. Előbb az felülvizsgálati részen kell shortlistre helyezni.")
             else:
                 candidate_labels = {
                     str(item["id"]): str(item.get("name") or item["id"])
@@ -1110,7 +1110,7 @@ def render_opportunity_center_page(db: Any) -> None:
                         if not _auth_login_enabled():
                             st.warning("A mentéshez egyéni Supabase Auth-belépés szükséges. A megosztott dashboard-jelszó nem ad jóváhagyási jogosultságot.")
                         elif not can_approve:
-                            st.info("A javaslatot megtekintheted, de jóváhagyni csak admin vagy operator szerepkörrel lehet.")
+                            st.info("A javaslatot megtekintheted, de jóváhagyni hitelesített felhasználóként lehet.")
                         elif not stored_preview.get("persisted"):
                             st.warning("A jóváhagyás végleges, append-only döntési rekordot hoz létre. A források és pontszámok pillanatképként kerülnek mentésre.")
                             if st.button(
@@ -1355,7 +1355,7 @@ def render_settings_page() -> None:
     with st.expander("Módosítható beállítások – jelenlegi korlátozások"):
         st.markdown(
             "- A Supabase- és Gemini-kulcsok, jelszavak és SMTP-adatok a futtatási környezet titkos konfigurációjában kezelendők.\n"
-            "- Az Auth/RBAC, RLS, e-mail-küldési zár és adatbázis-kapcsolat nem módosítható a dashboardról.\n"
+            "- Az Auth, RLS, e-mail-küldési zár és adatbázis-kapcsolat nem módosítható a dashboardról.\n"
             "- A felület jelenleg nem tárol felhasználói preferenciákat; nem mutatunk olyan kapcsolót, amely nem mentene tartósan.\n"
             "- A kutatási worker és az automatikus ütemezés nincs innen elindítva."
         )
@@ -1991,7 +1991,7 @@ def _consume_pending_action(db: Any) -> dict[str, Any] | None:
 
 
 def _audit_export_is_valid(pending: Any, actor_user_id: str | None, *, now: float | None = None) -> bool:
-    """Accept an audit CSV export only for its original admin and within the approval TTL."""
+    """Accept an audit CSV export only for its original user and within the approval TTL."""
     if not isinstance(pending, dict) or not actor_user_id:
         return False
     created_at = pending.get("created_at")
@@ -2013,7 +2013,6 @@ def _get_dashboard_supabase():
     if _auth_login_enabled():
         session = st.session_state.get("_jarvis_auth_session")
         db, refreshed = get_user_supabase(session)
-        session.update(refreshed)
         session.update(refreshed)
         st.session_state["_jarvis_auth_session"] = session
         return db
@@ -2586,7 +2585,7 @@ def main() -> None:
                 except Exception as exc:
                     report_error(exc, module="dashboard", operation="supabase_auth_sign_out", severity="warning")
                 for key in (
-                    "_jarvis_auth_session", "_jarvis_user_role", "_jarvis_db",
+                    "_jarvis_auth_session", "_jarvis_db",
                     "_jarvis_pending_action", "_jarvis_approval_principal", "authenticated",
                 ):
                     st.session_state.pop(key, None)
