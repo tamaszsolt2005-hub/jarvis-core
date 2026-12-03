@@ -1,3 +1,5 @@
+> **TÖRTÉNETI ÁLLAPOT – 2026-12-02:** ezt a naplót a [2026-12-03-i aktuális fejlesztési napló](JARVIS_CURRENT_PROGRESS_2026-12-03.md) váltotta fel. A 2026-12-03-i coverage- és CI-eredményeket ott kell követni.
+
 # JARVIS – aktuális fejlesztési napló és hátralévő érdemi feladatok
 
 **Frissítve:** 2026-12-02  
