@@ -806,5 +806,6 @@ def test_worldwide_market_uses_unrestricted_prompt(monkeypatch):
     )
 
     assert result["market_country"] == "Worldwide"
-    assert "Search worldwide with no country" in captured["system_instruction"]
+    assert "Search worldwide with no country" in client.models.last_contents
+    assert captured["max_output_tokens"] == research.MAX_RESEARCH_OUTPUT_TOKENS
 
