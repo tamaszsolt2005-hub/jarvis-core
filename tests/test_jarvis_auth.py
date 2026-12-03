@@ -35,14 +35,12 @@ class FakeClient:
         self.auth = auth
 
 
-def user(role="operator", *, confirmed=True, user_metadata=None, user_id="user-1"):
+def user(*, confirmed=True, user_id="user-1"):
     return SimpleNamespace(
         id=user_id,
-        email="operator@example.com",
+        email="user@example.com",
         email_confirmed_at="2026-01-01T00:00:00Z" if confirmed else None,
         confirmed_at=None,
-        app_metadata={"role": role},
-        user_metadata=user_metadata or {},
     )
 
 
@@ -70,128 +68,81 @@ def test_public_config_accepts_publishable_or_legacy_anon(monkeypatch):
         "SUPABASE_ANON_KEY": "anon",
     }
     monkeypatch.setattr(jarvis_auth, "get_secret", lambda name: values.get(name))
-    assert jarvis_auth.public_supabase_config() == (
-        "https://project.supabase.co", "publishable"
-    )
+    assert jarvis_auth.public_supabase_config() == ("https://project.supabase.co", "publishable")
     values["SUPABASE_PUBLISHABLE_KEY"] = None
     assert jarvis_auth.public_supabase_config()[1] == "anon"
 
 
-def test_sign_in_uses_auth_user_and_trusted_app_metadata_role():
-    auth = FakeAuth(user=user("operator", user_metadata={"role": "admin"}), session=session())
+def test_sign_in_requires_only_verified_user_identity():
+    auth = FakeAuth(user=user(), session=session())
     client = FakeClient(auth)
     result = jarvis_auth.sign_in_user(
-        " operator@example.com ", "password", client_factory=lambda: client
+        " user@example.com ", "password", client_factory=lambda: client
     )
     assert result == {
         "access_token": "access-token",
         "refresh_token": "refresh-token",
         "user_id": "user-1",
-        "email": "operator@example.com",
-        "role": "operator",
+        "email": "user@example.com",
     }
-    assert auth.sign_in_args == {
-        "email": "operator@example.com", "password": "password"
-    }
+    assert auth.sign_in_args == {"email": "user@example.com", "password": "password"}
 
 
-@pytest.mark.parametrize("role", [None, "superuser", "", [], {}, ["admin"], {"admin": True}, 1])
-def test_sign_in_rejects_missing_or_unknown_trusted_role(role):
-    metadata = {} if role is None else {"role": role}
+def test_sign_in_does_not_read_or_require_application_metadata():
     auth = FakeAuth(
         user=SimpleNamespace(
-            id="user-1", email="operator@example.com",
-            email_confirmed_at="confirmed", app_metadata=metadata,
+            id="user-1", email="user@example.com",
+            email_confirmed_at="confirmed", confirmed_at=None,
+            app_metadata={"arbitrary": "ignored"},
+            user_metadata={"role": "admin"},
         ),
         session=session(),
     )
-    client = FakeClient(auth)
-    with pytest.raises(PermissionError):
-        jarvis_auth.sign_in_user(
-            "operator@example.com", "password", client_factory=lambda: client
-        )
-    assert auth.signed_out is True
+    result = jarvis_auth.sign_in_user(
+        "user@example.com", "password", client_factory=lambda: FakeClient(auth)
+    )
+    assert "role" not in result
 
 
 def test_sign_in_rejects_unconfirmed_email():
     auth = FakeAuth(user=user(confirmed=False), session=session())
     client = FakeClient(auth)
-    with pytest.raises(PermissionError):
+    with pytest.raises(PermissionError, match="confirmed"):
         jarvis_auth.sign_in_user(
-            "operator@example.com", "password", client_factory=lambda: client
+            "user@example.com", "password", client_factory=lambda: client
         )
     assert auth.signed_out is True
 
 
-def test_verified_session_refreshes_and_rechecks_role():
-    auth = FakeAuth(user=user("reader"), session=session())
+def test_verified_session_refreshes_and_rechecks_user_identity():
+    auth = FakeAuth(user=user(), session=session())
     client = FakeClient(auth)
     verified, refreshed = jarvis_auth.verified_user_client(
         {
             "access_token": "old-access",
             "refresh_token": "old-refresh",
             "user_id": "user-1",
-            "role": "admin",
+            "role": "forged-legacy-value",
         },
-        allowed_roles={"reader"},
         client_factory=lambda: client,
     )
     assert verified is client
     assert auth.set_session_args == ("old-access", "old-refresh")
-    assert refreshed["role"] == "reader"
+    assert refreshed == {
+        "access_token": "access-token",
+        "refresh_token": "refresh-token",
+        "user_id": "user-1",
+        "email": "user@example.com",
+    }
 
 
 def test_verified_session_rejects_user_id_mismatch():
-    auth = FakeAuth(user=user("admin", user_id="different-user"), session=session())
-    with pytest.raises(PermissionError):
+    auth = FakeAuth(user=user(user_id="different-user"), session=session())
+    with pytest.raises(PermissionError, match="does not match"):
         jarvis_auth.verified_user_client(
             {"access_token": "a", "refresh_token": "r", "user_id": "expected"},
             client_factory=lambda: FakeClient(auth),
         )
-
-
-def test_verified_session_rejects_disallowed_role():
-    auth = FakeAuth(user=user("operator"), session=session())
-    with pytest.raises(PermissionError):
-        jarvis_auth.verified_user_client(
-            {"access_token": "a", "refresh_token": "r", "user_id": "user-1"},
-            allowed_roles={"admin"},
-            client_factory=lambda: FakeClient(auth),
-        )
-
-
-@pytest.mark.parametrize(
-    ("role", "permission", "allowed"),
-    [
-        ("admin", "settings.write", True),
-        ("admin", "system.diagnostics", True),
-        ("admin", "research.manage", True),
-        ("admin", "research.read", True),
-        ("operator", "system.diagnostics", False),
-        ("reader", "system.diagnostics", False),
-        ("operator", "leads.write", True),
-        ("operator", "settings.read", True),
-        ("operator", "research.read", True),
-        ("operator", "research.manage", True),
-        ("operator", "settings.write", False),
-        ("operator", "analytics.read", False),
-        ("reader", "leads.read", True),
-        ("reader", "research.read", True),
-        ("reader", "research.manage", False),
-        ("reader", "leads.write", False),
-        ("reader", "settings.read", False),
-        ("reader", "analytics.read", False),
-        (None, "leads.read", False),
-        ("unknown", "audit.read", False),
-    ],
-)
-def test_role_permission_matrix_fails_closed(role, permission, allowed):
-    assert jarvis_auth.has_permission(role, permission) is allowed
-    if allowed:
-        jarvis_auth.require_permission(role, permission)
-    else:
-        with pytest.raises(PermissionError):
-            jarvis_auth.require_permission(role, permission)
 
 
 def test_sign_in_rejects_missing_credentials():
@@ -215,22 +166,16 @@ def test_create_user_client_uses_only_public_supabase_key(monkeypatch):
     assert calls == [("https://project.supabase.co", "publishable-key")]
 
 
-def test_verified_user_rejects_missing_user_and_malformed_metadata():
+def test_verified_user_rejects_missing_user():
     with pytest.raises(PermissionError):
         jarvis_auth._verified_user(SimpleNamespace(user=None))
-    malformed = SimpleNamespace(
-        id="user-1", email_confirmed_at="confirmed",
-        confirmed_at=None, app_metadata=["admin"],
-    )
-    with pytest.raises(PermissionError):
-        jarvis_auth._verified_user(SimpleNamespace(user=malformed))
 
 
 def test_sign_in_rejects_missing_auth_session():
-    client = FakeClient(FakeAuth(user=user("admin"), session=None))
+    client = FakeClient(FakeAuth(user=user(), session=None))
     with pytest.raises(PermissionError):
         jarvis_auth.sign_in_user(
-            "admin@example.com", "password", client_factory=lambda: client
+            "user@example.com", "password", client_factory=lambda: client
         )
 
 
@@ -238,8 +183,7 @@ def test_sign_in_revokes_session_when_verified_user_lookup_fails():
     auth = FakeAuth(user=None, session=session())
     with pytest.raises(PermissionError):
         jarvis_auth.sign_in_user(
-            "admin@example.com", "password",
-            client_factory=lambda: FakeClient(auth),
+            "user@example.com", "password", client_factory=lambda: FakeClient(auth)
         )
     assert auth.signed_out is True
 
@@ -264,8 +208,8 @@ def test_sign_out_user_is_noop_for_missing_session():
     jarvis_auth.sign_out_user({"access_token": "only-access"})
 
 
-def test_sign_out_user_revokes_verified_session(monkeypatch):
-    auth = FakeAuth(user=user("admin"), session=session())
+def test_sign_out_user_revokes_verified_session():
+    auth = FakeAuth(user=user(), session=session())
     client = FakeClient(auth)
     jarvis_auth.sign_out_user(
         {"access_token": "access", "refresh_token": "refresh"},
@@ -275,30 +219,8 @@ def test_sign_out_user_revokes_verified_session(monkeypatch):
     assert auth.signed_out is True
 
 
-def test_verified_session_uses_fresh_server_role_not_stored_session_claim():
-    # The browser/session payload may contain a stale or forged role. Only the
-    # freshly verified Auth user's server-managed app_metadata is authoritative.
-    auth = FakeAuth(
-        user=user("reader", user_metadata={"role": "admin"}),
-        session=session(),
-    )
-    client = FakeClient(auth)
-    with pytest.raises(PermissionError, match="current role"):
-        jarvis_auth.verified_user_client(
-            {
-                "access_token": "access",
-                "refresh_token": "refresh",
-                "user_id": "user-1",
-                "role": "admin",
-            },
-            allowed_roles={"admin", "operator"},
-            client_factory=lambda: client,
-        )
-    assert auth.set_session_args == ("access", "refresh")
-
-
 def test_verified_session_rejects_unconfirmed_user_even_with_valid_session_tokens():
-    auth = FakeAuth(user=user("admin", confirmed=False), session=session())
+    auth = FakeAuth(user=user(confirmed=False), session=session())
     with pytest.raises(PermissionError, match="confirmed"):
         jarvis_auth.verified_user_client(
             {"access_token": "access", "refresh_token": "refresh", "user_id": "user-1"},
