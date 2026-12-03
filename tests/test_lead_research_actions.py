@@ -49,7 +49,7 @@ def _call(db, *, auth=True, factory_calls=None):
     result = actions.enqueue_single_lead_research(
         " lead-1 ",
         auth_session={"access_token": "session-token"},
-        authorize_user=lambda session: {"role": "operator"} if auth and session else None,
+        authorize_user=lambda session: {"user_id": "user-1"} if auth and session else None,
         service_client_factory=lambda: calls.append("created") or db,
     )
     return result, calls
