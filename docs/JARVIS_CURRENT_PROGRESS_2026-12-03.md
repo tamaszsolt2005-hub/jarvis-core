@@ -72,3 +72,40 @@ A workflow összesített státusza ennek ellenére success lett. Ez hibás vagy 
 - [Ingyenes globális cégfelderítés](FREE_TIER_COMPANY_DISCOVERY.md)
 - [Funkciónkénti CI-elfogadási terv](FEATURE_BY_FEATURE_CI_ACCEPTANCE_AND_LIVE_TEST_PLAN.md)
 - [Korábbi fejlesztési napló – 2026-12-02](JARVIS_CURRENT_PROGRESS_2026-12-02.md)
+
+
+## 7. Tavily és Gemini provider smoke – 2026-12-03
+
+- A kód- és kliensoldali Gemini hardening commit: [de8170491ff3397aca856132018fbb167d8906ba](https://github.com/tamaszsolt2005-hub/jarvis-core/commit/de8170491ff3397aca856132018fbb167d8906ba).
+- A kliens explicit egyetlen SDK HTTP-kísérletet használ; a smoke modellnév-normalizálást is alkalmaz. Ez a retry-viselkedést teszi kiszámíthatóvá, de a provider szerveroldali 503 válaszát nem javítja meg.
+- Fizetős, egyszeri provider smoke: [run 47113791230](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47113791230).
+  - Tavily Basic: **SUCCESS**.
+  - Gemini URL Context generate_content: **FAILED – HTTP 503 ServerError**, fázis: gemini_url_context_generate.
+  - A Gemini SDK 2.34.0 települt és a kliens inicializálása sikeres volt.
+  - Pontosan egy Tavily Basic és egy Gemini URL Context kérés futott; DB-írás nem történt.
+- Értelmezés: a hiba a Gemini szolgáltatói kérésnél jelentkezett, nem a Tavily lépésnél. A 503 átmeneti kapacitás-/elérhetőségi problémával összeegyeztethető, de az adott modell/projekt pontos oka nem bizonyított.
+- Döntés: a Gemini javítását későbbre halasztjuk; a Tavily marad az aktív, sikeresen tesztelt provider. Újabb fizetős Gemini/Tavily teszt csak külön jóváhagyással indulhat. API-kulcsot, secretet, billinget és kvótát nem módosítunk.
+
+## 8. Teljes CI eredmény – run 47113627955
+
+- [GitHub Actions – teljes CI](https://github.com/tamaszsolt2005-hub/jarvis-core/actions/runs/47113627955).
+- A Python/AppTest/browser tesztlépés eredménye: **1602 passed, 3 skipped**, tényleges tesztbukás nem látható.
+- A job mégis **FAILURE**, mert az összesített coverage **81,47%**, a kötelező küszöb pedig **82,00%**. A coverage-kapu tehát továbbra sincs teljesítve.
+- A company-research-postgres-integration és a backup-restore-integration jobok **SUCCESS** eredménnyel zártak.
+- A compileall, függőségtelepítés, CloudFormation-validáció és Playwright böngészőtelepítés sikeres volt.
+- Ezért a teljes CI-t nem tekintjük zöldnek; a következő kódoldali feladat a coverage-küszöb célzott, üzletileg értelmes tesztekkel történő elérése.
+
+## 9. Következő tesztelési szakasz: Supabase Auth/JWT/RLS
+
+- A következő még nem igazolt külső integrációs szakasz a [Supabase Auth/RLS live workflow](https://github.com/tamaszsolt2005-hub/jarvis-core/blob/main/.github/workflows/supabase-auth-rls-live.yml).
+- A hozzá tartozó offline contract tesztek a pytest suite részei; a teljes futásban nem jelent meg teszthiba. Ez **nem** bizonyítja a valós Auth-issued JWT és PostgREST/RLS végpontok működését.
+- A live smoke dedikált, nem production Supabase tesztprojektet követel meg. A script ideiglenes Auth usereket hoz létre, szintetikus lead/settings fixture-ket ír és töröl, valamint append-only audit eseményeket hagyhat hátra.
+- **Most nem futtattuk**, mert ez tényleges Supabase-adatírást és ideiglenes Auth provisioningot végezne; ezekhez külön, friss jóváhagyás szükséges. Production projektet a script explicit módon tilt.
+- Következő engedélyezett előkészítés: a tesztprojekt konfigurációjának és a workflow izolációs guardjainak read-only ellenőrzése. A live futtatás csak a külön jóváhagyás után következhet.
+
+## 10. Változatlan működési korlátok – frissítés
+
+- Közvetlen munka a main ágon; branch nem készült.
+- Production deploy, worker/scheduler futtatás, outbound e-mail, lead létrehozás és production adatbázis-módosítás nem történt.
+- A Gemini one-shot fizetős smoke a fenti, már befejezett, kifejezetten engedélyezett teszt volt; újabb provider API-kérés nincs engedélyezve.
+- A Supabase Auth/RLS live workflow és minden más Supabase DML/DDL futtatás külön jóváhagyásig tiltott.
