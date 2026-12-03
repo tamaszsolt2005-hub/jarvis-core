@@ -192,7 +192,7 @@ def test_crm_page_shows_empty_approved_lead_state(monkeypatch):
         "lead_customer_lifecycle": [],
         "lead_customer_lifecycle_events": [],
     })
-    crm.render_lead_customer_page(db, auth_enabled=True, role="reader")
+    crm.render_lead_customer_page(db, auth_enabled=True)
     assert any(
         name == "info" and "Még nincs jóváhagyott lead" in args[0]
         for name, args in ui.messages
@@ -217,7 +217,7 @@ def test_crm_page_renders_read_only_approved_pipeline_and_history(monkeypatch):
             "created_at": "2026-11-27T10:00:00Z", "to_stage": "qualified",
         }],
     })
-    crm.render_lead_customer_page(db, auth_enabled=True, role="reader")
+    crm.render_lead_customer_page(db, auth_enabled=True)
     rendered = " ".join(str(args) for _, args in ui.messages)
     assert any(name == "expander" and "Example Ltd" in str(args) for name, args in ui.messages)
     assert "Discovery call" in rendered
@@ -253,7 +253,7 @@ def test_research_ops_page_denies_unauthenticated_access(monkeypatch):
 
     ui = _UI()
     monkeypatch.setattr(ops, "st", ui)
-    ops.render_company_research_ops_page(_FakeDB(), auth_enabled=False, role="admin")
+    ops.render_company_research_ops_page(_FakeDB(), auth_enabled=False)
     assert any(name == "error" for name, _ in ui.messages)
 
 
@@ -263,7 +263,7 @@ def test_research_ops_page_fails_closed_on_incomplete_control_state(monkeypatch)
     ui = _UI()
     monkeypatch.setattr(ops, "st", ui)
     ops.render_company_research_ops_page(
-        _FakeDB(rpc_data={"paused": False}), auth_enabled=True, role="reader"
+        _FakeDB(rpc_data={"paused": False}), auth_enabled=True
     )
     assert any(
         name == "error" and "állapota hiányos" in args[0]
@@ -287,7 +287,7 @@ def test_research_ops_page_renders_reader_state_without_mutation(monkeypatch):
         "recent_jobs": [], "recent_events": [], "recent_job_events": [],
     }
     db = _FakeDB(rpc_data=state)
-    ops.render_company_research_ops_page(db, auth_enabled=True, role="reader")
+    ops.render_company_research_ops_page(db, auth_enabled=True)
     assert any(name == "warning" for name, _ in ui.messages)
     assert any(name == "error" for name, _ in ui.messages)
     assert any(name == "info" and "Olvasási mód" in args[0] for name, args in ui.messages)
@@ -355,7 +355,7 @@ def test_lead_review_renders_ranked_read_only_detail_without_side_effects(monkey
         rpc_data={"recent_jobs": []},
     )
     review.render_lead_review_page(
-        db, auth_enabled=True, role="reader",
+        db, auth_enabled=True,
         generate_text_fn=None, model_name_fn=lambda: "test-model",
     )
     rendered = " ".join(str(args) for _, args in ui.messages)
