@@ -108,9 +108,9 @@ SELECT throws_ok(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"}}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
 SELECT is((SELECT count(*) FROM public.business_pain_hypotheses),2::bigint,
-          'reader role can read all persisted company pain hypotheses');
+          'authenticated user can read all persisted company pain hypotheses');
 SELECT is((SELECT count(*) FROM public.market_problem_patterns),1::bigint,
           'reader role can read market patterns');
 SELECT is((SELECT count(*) FROM public.saas_opportunities),1::bigint,
@@ -118,12 +118,12 @@ SELECT is((SELECT count(*) FROM public.saas_opportunities),1::bigint,
 SELECT throws_ok(
   'INSERT INTO public.business_pain_hypotheses (lead_id,statement,confidence) VALUES (' ||
   quote_literal(:'opportunity_id') || ',''Reader write denied'',0.500)',
-  '42501', NULL, 'reader cannot insert opportunity data'
+  '42501', NULL, 'authenticated users cannot directly insert opportunity data'
 );
 SELECT throws_ok(
   'UPDATE public.market_problem_patterns SET title=''Reader changed'' WHERE id=' ||
   quote_literal(:'pattern_id'),
-  '42501', NULL, 'reader cannot update market patterns'
+  '42501', NULL, 'authenticated users cannot directly update market patterns'
 );
 RESET ROLE;
 
