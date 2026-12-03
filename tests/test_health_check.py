@@ -269,7 +269,7 @@ def test_diagnostics_reports_gemini_transport_failure(monkeypatch):
 
 
 
-def test_auth_diagnostics_uses_admin_user_jwt_and_never_service_role(monkeypatch):
+def test_auth_diagnostics_uses_verified_user_jwt_and_never_service_role(monkeypatch):
     import health_check
 
     calls = {}
@@ -277,13 +277,7 @@ def test_auth_diagnostics_uses_admin_user_jwt_and_never_service_role(monkeypatch
     monkeypatch.setattr(
         health_check,
         "get_enforced_user_supabase",
-        lambda session, permission, *, allowed_roles: (
-            calls.update({
-                "session": session,
-                "permission": permission,
-                "allowed_roles": allowed_roles,
-            }) or (user_db, {"role": "admin"})
-        ),
+        lambda session: (calls.update({"session": session}) or (user_db, {"user_id": "user-1"})),
     )
     monkeypatch.setattr(
         health_check, "get_service_supabase",
@@ -301,7 +295,7 @@ def test_auth_diagnostics_uses_admin_user_jwt_and_never_service_role(monkeypatch
     monkeypatch.setattr(health_check, "get_secret", lambda name: values.get(name))
 
     report = run_self_diagnostics(
-        auth_session={"access_token": "verified", "user_id": "admin-1"}
+        auth_session={"access_token": "verified", "user_id": "user-1"}
     )
 
     assert calls == {
@@ -315,13 +309,13 @@ def test_auth_diagnostics_uses_admin_user_jwt_and_never_service_role(monkeypatch
     assert "must-not-be-used" not in report
 
 
-def test_auth_diagnostics_denies_non_admin_before_any_external_probe(monkeypatch):
+def test_auth_diagnostics_requires_verified_user_before_any_external_probe(monkeypatch):
     import health_check
 
     calls = []
     monkeypatch.setattr(
         health_check, "get_enforced_user_supabase",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(PermissionError("reader denied")),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(PermissionError("user session denied")),
     )
     monkeypatch.setattr(
         health_check, "get_service_supabase",
@@ -336,7 +330,7 @@ def test_auth_diagnostics_denies_non_admin_before_any_external_probe(monkeypatch
         lambda name: calls.append(name) or None,
     )
 
-    report = run_self_diagnostics(auth_session={"access_token": "reader", "user_id": "reader-1"})
+    report = run_self_diagnostics(auth_session={"access_token": "unverified", "user_id": "user-1"})
 
-    assert "kizárólag ellenőrzött admin" in report
+    assert "ellenőrzött Supabase Auth-munkamenet" in report
     assert calls == []
