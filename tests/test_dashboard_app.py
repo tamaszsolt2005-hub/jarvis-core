@@ -678,7 +678,7 @@ def test_streamlit_individual_auth_uses_verified_user_client_without_legacy_fall
         "access_token": "verified-access",
         "refresh_token": "verified-refresh",
         "user_id": "10000000-0000-0000-0000-000000000001",
-        "email": "admin@example.com",
+        "email": "user@example.com",
     }
     client_calls = []
 
@@ -705,7 +705,7 @@ def test_streamlit_individual_auth_uses_verified_user_client_without_legacy_fall
     app.run()
     assert not app.exception
     assert len(app.text_input) == 2
-    app.text_input[0].set_value("admin@example.com")
+    app.text_input[0].set_value("user@example.com")
     app.text_input[1].set_value("test-password")
     app.button[0].click().run()
 
@@ -933,8 +933,7 @@ def test_streamlit_audit_page_renders_verified_user_view_and_integrity_result(mo
         "access_token": "verified-audit-access",
         "refresh_token": "verified-audit-refresh",
         "user_id": "10000000-0000-0000-0000-000000000001",
-        "email": "audit-admin@example.com",
-        "role": "admin",
+        "email": "audit-user@example.com",
     }
     db = object()
     monkeypatch.setattr(audit_access, "verified_audit_user_client", lambda _session: (db, session))
@@ -980,7 +979,7 @@ def test_streamlit_all_authenticated_users_can_access_research_and_settings(monk
         "access_token": "verified-access",
         "refresh_token": "verified-refresh",
         "user_id": "10000000-0000-0000-0000-000000000001",
-        "email": "reader@example.com",
+        "email": "user@example.com",
     }
     user_db = _ReadOnlyDB()
     monkeypatch.setattr(
@@ -1001,7 +1000,7 @@ def test_streamlit_all_authenticated_users_can_access_research_and_settings(monk
 
     app = AppTest.from_file(str(ROOT / "dashboard.py"), default_timeout=20)
     app.run()
-    app.text_input[0].set_value("reader@example.com")
+    app.text_input[0].set_value("user@example.com")
     app.text_input[1].set_value("test-password")
     app.button[0].click().run()
     app.button(key="jarvis_nav_research").click().run()
