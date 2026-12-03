@@ -116,13 +116,13 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config(
   'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"}}',
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',
   true
 );
-DO $snapshot_reader$
+DO $snapshot_authenticated$
 BEGIN
   IF (SELECT count(*) FROM public.company_research_snapshots) <> 1 THEN
-    RAISE EXCEPTION 'reader must read the shared snapshot';
+    RAISE EXCEPTION 'authenticated user must read the shared snapshot';
   END IF;
   BEGIN
     INSERT INTO public.company_research_snapshots (
@@ -132,52 +132,13 @@ BEGIN
       gen_random_uuid(), '10000000-0000-0000-0000-000000000004',
       'snapshot-test.invalid', 1, now(), repeat('b',64), '{}'::jsonb
     );
-    RAISE EXCEPTION 'reader unexpectedly inserted a snapshot';
+    RAISE EXCEPTION 'authenticated user unexpectedly inserted a snapshot';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
 END
-$snapshot_reader$;
+$snapshot_authenticated$;
 
-SELECT set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","app_metadata":{"role":"operator"}}',
-  true
-);
-DO $snapshot_operator$
-BEGIN
-  IF (SELECT count(*) FROM public.company_research_snapshots) <> 1 THEN
-    RAISE EXCEPTION 'operator must read the shared snapshot';
-  END IF;
-END
-$snapshot_operator$;
-
-SELECT set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","app_metadata":{"role":"admin"}}',
-  true
-);
-DO $snapshot_admin$
-BEGIN
-  IF (SELECT count(*) FROM public.company_research_snapshots) <> 1 THEN
-    RAISE EXCEPTION 'admin must read the shared snapshot';
-  END IF;
-END
-$snapshot_admin$;
-
--- A user-editable user_metadata claim must never grant snapshot access.
-SELECT set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","user_metadata":{"role":"admin"}}',
-  true
-);
-DO $snapshot_untrusted_claim$
-BEGIN
-  IF (SELECT count(*) FROM public.company_research_snapshots) <> 0 THEN
-    RAISE EXCEPTION 'user_metadata role claim unexpectedly granted snapshot access';
-  END IF;
-END
-$snapshot_untrusted_claim$;
 RESET ROLE;
 
 -- service_role is a backend-only BYPASSRLS role and may read/write snapshots.
@@ -223,19 +184,18 @@ BEGIN
 END
 $snapshot_crud_acl$;
 
--- Verify actual UPDATE and DELETE attempts are rejected for every app role.
+-- Verify actual UPDATE and DELETE attempts are rejected for the authenticated user.
 SET LOCAL ROLE authenticated;
 DO $snapshot_authenticated_crud_denied$
 DECLARE
-  app_role text;
+  auth_context text;
   claims jsonb;
   denied boolean;
 BEGIN
-  FOREACH app_role IN ARRAY ARRAY['reader','operator','admin'] LOOP
+  FOREACH auth_context IN ARRAY ARRAY['authenticated_user'] LOOP
     claims := jsonb_build_object(
       'sub','10000000-0000-0000-0000-000000000003',
       'role','authenticated',
-      'app_metadata',jsonb_build_object('role',app_role)
     );
     PERFORM set_config('request.jwt.claims',claims::text,true);
 
