@@ -1,5 +1,5 @@
 -- Exercise the final, post-migration service_role boundary on public.leads.
--- Run only after 20261126130000_enforce_atomic_company_lead_writes.sql
+-- Run only after 20261202181010_enforce_atomic_company_lead_writes.sql
 -- in the isolated PostgreSQL 17 CI fixture.
 BEGIN;
 SELECT plan(10);
