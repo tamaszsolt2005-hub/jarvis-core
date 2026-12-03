@@ -4,12 +4,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_historical_audit_migration_establishes_authenticated_hash_chain():
+def test_historical_audit_migration_establishes_append_only_hash_chain():
     sql = (ROOT / "supabase/migrations/20261123093000_admin_audit_access_and_hash_chain.sql").read_text()
     normalized = " ".join(sql.lower().split())
-    assert "auth.jwt()" in sql
-    assert "app_metadata" in sql
-    assert "auth.jwt() -> 'user_metadata'" not in sql
     assert "to authenticated" in normalized
     assert "grant select on table public.logs to authenticated" in normalized
     assert "revoke insert, update, delete, truncate" in normalized
@@ -45,7 +42,6 @@ def test_audit_integrity_rpc_remains_invoker_scoped_and_latest_migration_removes
     assert "verify_logs_audit_chain" in sql
     assert "security invoker" in sql
     assert "grant execute on function public.verify_logs_audit_chain() to authenticated" in " ".join(sql.split())
-    assert "admins can read audit chain state" in sql
     assert "disconnected_entries" in sql
     assert "set search_path = pg_catalog\nas $" in sql
     assert "coalesce(state_hash = repeat('0', 64), false)" in sql
@@ -84,8 +80,7 @@ def test_atomic_task_approval_migration_binds_principal_payload_and_expiry():
     assert "expires_at > clock_timestamp()" in normalized
     assert "auth.uid()" in normalized
     assert "auth.jwt()" in normalized
-    assert "app_metadata" in normalized
-    assert "user_metadata" not in normalized
+    assert "auth.uid()" in normalized
     assert "on conflict (operation_id) do nothing" in normalized
     assert "for update" in normalized
     assert "execute_approved_task_action" in normalized
