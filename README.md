@@ -1,6 +1,6 @@
 # JARVIS
 
-> **Aktuális állapot – 2026-12-03:** a lefedettségi javítás, az aktuális teszteredmények és a nyitott CI-kapuk elsődleges dokumentuma a [JARVIS 2026-12-03-i fejlesztési naplója](docs/JARVIS_CURRENT_PROGRESS_2026-12-03.md). Legutóbbi tesztjavító main commit: `21549148779152992e4aa614bb46abdaed0408ec`. A 82,00%-os coverage-küszöb teljesülése még nincs igazolva; a 2026-12-02-i teljes CI 81,90%-ot mutatott. A 2154914 commit provider és teljes CI futásai folyamatban vannak. Production deploy, worker/scheduler aktiválás és outbound e-mail nem történt.
+> **Aktuális állapot – 2026-12-03:** a lefedettségi javítás, az aktuális teszteredmények és a nyitott CI-kapuk elsődleges dokumentuma a [JARVIS 2026-12-03-i fejlesztési naplója](docs/JARVIS_CURRENT_PROGRESS_2026-12-03.md). Legutóbbi tesztjavító main commit: `21549148779152992e4aa614bb46abdaed0408ec`. A 82,00%-os coverage-küszöb teljesülése még nincs igazolva; a 2026-12-02-i teljes CI 81,90%-ot mutatott. A 2154914 provider tesztjei sikeresek (111 passed); a teljes CI még fut. Production deploy, worker/scheduler aktiválás és outbound e-mail nem történt.
 
 > A korábbi dátumozott státuszblokkok történeti pillanatképek, nem a jelenlegi release-állapotot írják le. A funkciókészültség, a production adatbázis állapota és a rollout-korlátok megkülönböztetéséhez a fenti aktuális fejlesztési napló az irányadó.
 
