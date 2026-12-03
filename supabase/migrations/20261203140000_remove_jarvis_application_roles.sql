@@ -113,6 +113,7 @@ BEGIN
       AND n.nspname IN ('public', 'private')
       AND pg_get_functiondef(p.oid) ILIKE '%app_metadata%'
       AND NOT (n.nspname = 'public' AND p.proname = 'list_crm_assignable_users')
+      AND NOT (n.nspname = 'private' AND p.proname = 'assert_task_approval_principal')
   LOOP
     SELECT pg_get_functiondef(function_row.oid) INTO v_definition;
 
@@ -179,9 +180,113 @@ BEGIN
 END;
 $migration$;
 
+-- Task approvals remain bound to the exact authenticated principal. The legacy
+-- p_require_writer parameter is retained for RPC compatibility but has no
+-- role-dependent meaning in the single-user application model.
+CREATE OR REPLACE FUNCTION private.assert_task_approval_principal(
+  p_principal text,
+  p_require_writer boolean DEFAULT true
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+  caller_role text := COALESCE(auth.jwt() ->> 'role', '');
+  caller_id uuid;
+BEGIN
+  IF p_principal IS NULL OR p_require_writer IS NULL THEN
+    RAISE EXCEPTION 'Approval principal and permission mode are required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF caller_role = 'authenticated' THEN
+    caller_id := auth.uid();
+    IF caller_id IS NULL
+       OR p_principal IS DISTINCT FROM ('auth:' || caller_id::text) THEN
+      RAISE EXCEPTION 'Approval principal does not match the authenticated user'
+        USING ERRCODE = '42501';
+    END IF;
+    RETURN caller_id;
+  ELSIF caller_role = 'service_role' THEN
+    IF p_principal !~* '^(legacy|auth):[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+CREATE OR REPLACE FUNCTION public.list_crm_assignable_users()
+RETURNS TABLE(user_id uuid, email text, display_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'crm_user_directory_requires_authenticated_user';
+  END IF;
+
+  RETURN QUERY
+  SELECT u.id,
+         u.email::text,
+         COALESCE(
+           NULLIF(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+           NULLIF(btrim(u.raw_user_meta_data ->> 'name'), ''),
+           u.email
+         )::text
+  FROM auth.users AS u
+  WHERE u.confirmed_at IS NOT NULL
+  ORDER BY COALESCE(
+    NULLIF(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+    NULLIF(btrim(u.raw_user_meta_data ->> 'name'), ''),
+    u.email
+  ), u.id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.list_crm_assignable_users() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.list_crm_assignable_users() TO authenticated;
+
+-- Fail closed if any active public policy or application function still
+-- consults an application-role claim.
+DO $verification$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND (
+        COALESCE(pg_get_expr(p.polqual, p.polrelid), '') ILIKE '%app_metadata%'
+        OR COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') ILIKE '%app_metadata%'
+      )
+  ) THEN
+    RAISE EXCEPTION 'Application-role predicates remain in public RLS policies';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE p.prokind = 'f'
+      AND n.nspname IN ('public', 'private')
+      AND pg_get_functiondef(p.oid) ILIKE '%app_metadata%'
+  ) THEN
+    RAISE EXCEPTION 'Application-role predicates remain in public/private functions';
+  END IF;
+END;
+$verification$;
+ THEN
+      RAISE EXCEPTION 'Invalid server-side approval principal'
+        USING ERRCODE = '42501';
+    END IF;
+    RETURN NULL;
+  END IF;
+
+  RAISE EXCEPTION 'A verified user session or trusted service role is required'
+    USING ERRCODE = '42501';
+END;
+$function$;
+
 -- The user directory no longer exposes or filters by an application role.
-DROP FUNCTION IF EXISTS public.list_crm_assignable_users();
-CREATE FUNCTION public.list_crm_assignable_users()
+CREATE OR REPLACE FUNCTION public.list_crm_assignable_users()
 RETURNS TABLE(user_id uuid, email text, display_name text)
 LANGUAGE plpgsql
 STABLE
