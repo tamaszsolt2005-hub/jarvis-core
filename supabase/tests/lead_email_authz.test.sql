@@ -113,7 +113,7 @@ SELECT ok(
   has_function_privilege('authenticated','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
   AND NOT has_function_privilege('anon','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
   AND NOT has_function_privilege('service_role','public.record_lead_email_event(uuid,text,text,text)','EXECUTE'),
-  'lead email event RPC is callable only through authenticated role and its internal admin/operator check'
+  'lead email event RPC is callable only through authenticated role and its authenticated identity check'
 );
 
 SELECT ok(
@@ -192,7 +192,7 @@ SELECT ok(
       'record_lead_email_event','record_lead_email_contact_permission',
       'suppress_lead_email_recipient','evaluate_lead_email_send_eligibility'
     ])
-      AND prosrc ILIKE '%app_metadata%')
+      AND prosrc NOT ILIKE '%app_metadata%')
   AND NOT EXISTS (
     SELECT 1 FROM pg_proc
      WHERE proname = ANY(ARRAY[
@@ -201,7 +201,7 @@ SELECT ok(
      ])
        AND prosrc ILIKE '%user_metadata%'
   ),
-  'email authorization RPCs trust app_metadata and never user_metadata'
+  'email authorization RPCs do not consult application metadata roles'
 );
 
 SELECT * FROM finish();
