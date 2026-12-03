@@ -878,8 +878,7 @@ def render_opportunity_center_page(db: Any) -> None:
                                         st.error("A SaaS-jelölt felülvizsgálata nem sikerült. Ellenőrizd a jogosultságot és a migrációt.")
                     elif not _auth_login_enabled():
                         st.caption("A SaaS-jelölt megtekinthető; a felülvizsgálathoz egyéni Supabase Auth-belépés szükséges.")
-                    else:
-                        st.caption("A SaaS-jelöltet megtekintheted, de felülvizsgálni csak admin vagy operator szerepkörrel lehet.")
+
                     scoring_status = str(item.get("scoring_status") or "insufficient_evidence")
                     if scoring_status == "scored" and item.get("weighted_score") is not None:
                         st.metric("Magyarázható üzleti pontszám", f"{float(item['weighted_score']):.2f}/100")
@@ -1339,9 +1338,7 @@ def render_settings_page() -> None:
         "A diagnosztika korlátozott, olvasási Supabase-próbákat végez. "
         "A Gemini próbakérés külső API-használatot és költséget okozhat; csak külön indításra fut."
     )
-    if False:
-        st.warning("Egyéni Supabase Auth módban a teljes rendszerdiagnosztika csak admin szerepkörrel indítható.")
-    elif st.button("Rendszerdiagnosztika futtatása", key="jarvis_settings_run_diagnostics", type="primary"):
+    if st.button("Rendszerdiagnosztika futtatása", key="jarvis_settings_run_diagnostics", type="primary"):
         try:
             diagnostic_report = run_self_diagnostics(
                 auth_session=st.session_state.get("_jarvis_auth_session") if auth_mode else None
@@ -1701,128 +1698,39 @@ def render_company_research_page(db: Any) -> None:
         st.caption(f"Legfeljebb 20 legutóbbi pillanatkép jelenik meg cégenként.")
 
 def render_audit_admin_page() -> None:
-    """Render the audit viewer only after a separately verified Supabase admin login."""
-    render_page_header("Központi auditnapló", "Külön Supabase Auth-admin belépés szükséges. A közös dashboard-jelszó nem ad hozzáférést az auditbejegyzésekhez.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st)
-    session_key = "_jarvis_audit_admin_session"
-    session = st.session_state.get(session_key)
-
-    if not session:
-        with st.form("jarvis_audit_admin_login", clear_on_submit=True):
-            email = st.text_input("Admin e-mail-cím", key="jarvis_audit_admin_email")
-            password = st.text_input(
-                "Supabase Auth jelszó", type="password",
-                key="jarvis_audit_admin_password",
-            )
-            submitted = st.form_submit_button("Admin belépés", type="primary")
-        if submitted:
-            try:
-                st.session_state[session_key] = audit_admin.sign_in_audit_admin(email, password)
-                st.rerun()
-            except PermissionError:
-                st.error("A belépés nem engedélyezett. Admin szerepkör szükséges.")
-            except (ValueError, RuntimeError) as exc:
-                st.error(str(exc))
-            except Exception as exc:
-                report_error(
-                    exc, module="dashboard", operation="audit_admin_sign_in",
-                    severity="warning",
-                )
-                st.error("A biztonságos audit-belépés nem sikerült.")
-        st.info(
-            "A belépéshez megerősített Supabase Auth-fiók és a megbízható "
-            "app_metadata.role = admin beállítás szükséges."
-        )
+    """Render the audit viewer for the current authenticated JARVIS user."""
+    render_page_header("Központi auditnapló", "A hitelesített JARVIS-munkamenet auditnézete.", "ADATGOVERNANCIA / AUDIT ÉS MEGFELELŐSÉG", streamlit_api=st)
+    session = st.session_state.get("_jarvis_auth_session")
+    if not isinstance(session, dict):
+        st.info("Az auditnaplóhoz Supabase Auth-belépés szükséges.")
         return
-
     try:
-        audit_client, refreshed_session = audit_admin.verified_admin_client(session)
-        st.session_state[session_key] = refreshed_session
+        audit_client, refreshed_session = audit_admin.verified_audit_user_client(session)
+        session.update(refreshed_session)
+        st.session_state["_jarvis_auth_session"] = session
     except Exception as exc:
-        st.session_state.pop(session_key, None)
         st.session_state.pop("_jarvis_audit_export_pending", None)
         st.session_state.pop("_jarvis_audit_cursor_stack", None)
-        report_error(
-            exc, module="dashboard", operation="audit_admin_session_validation",
-            severity="warning",
-        )
-        st.error("Az audit-admin munkamenet érvénytelen vagy lejárt. Jelentkezz be újra.")
+        report_error(exc, module="dashboard", operation="audit_user_session_validation", severity="warning")
+        st.error("Az auditnézethez tartozó munkamenet érvénytelen vagy lejárt. Jelentkezz be újra.")
         return
 
-    header, action = st.columns([4, 1])
-    with header:
-        st.caption(f"Hitelesített admin: {refreshed_session.get('email') or 'Supabase Auth felhasználó'}")
-    with action:
-        if st.button("Kilépés", key="jarvis_audit_admin_logout"):
-            pending_export = st.session_state.get("_jarvis_audit_export_pending")
-            if pending_export:
-                try:
-                    audit_event(
-                        audit_client,
-                        module="audit_admin",
-                        action="export_csv",
-                        status="blocked",
-                        operation_id=pending_export["operation_id"],
-                        result={"reason": "admin_signed_out_before_download"},
-                        approved=True,
-                        actor_user_id=pending_export.get("actor_user_id"),
-                    )
-                except Exception as exc:
-                    report_error(
-                        exc, module="dashboard", operation="audit_export_cancel",
-                        severity="warning",
-                    )
-            try:
-                audit_admin.sign_out_audit_admin(refreshed_session)
-            except Exception as exc:
-                report_error(
-                    exc, module="dashboard", operation="audit_admin_sign_out",
-                    severity="warning",
-                )
-            st.session_state.pop(session_key, None)
-            st.session_state.pop("_jarvis_audit_export_pending", None)
-            st.session_state.pop("_jarvis_audit_cursor_stack", None)
-            st.rerun()
-
-    module_filter = st.text_input(
-        "Modul szűrő (üres = minden modul)", key="jarvis_audit_module_filter"
-    ).strip() or None
-    status_filter = st.selectbox(
-        "Művelet státusza",
-        ["Összes státusz", "pending", "success", "failed", "blocked", "unknown"],
-        key="jarvis_audit_status_filter",
-    )
-    operation_filter = st.text_input(
-        "Operation ID (opcionális)", key="jarvis_audit_operation_filter"
-    ).strip() or None
-
+    st.caption(f"Hitelesített felhasználó: {refreshed_session.get('email') or 'Supabase Auth'}")
+    module_filter = st.text_input("Modul szűrő (üres = minden modul)", key="jarvis_audit_module_filter").strip() or None
+    status_filter = st.selectbox("Művelet státusza", ["Összes státusz", "pending", "success", "failed", "blocked", "unknown"], key="jarvis_audit_status_filter")
+    operation_filter = st.text_input("Operation ID (opcionális)", key="jarvis_audit_operation_filter").strip() or None
     filter_state = (module_filter, status_filter, operation_filter)
     if st.session_state.get("_jarvis_audit_filter_state") != filter_state:
         st.session_state["_jarvis_audit_filter_state"] = filter_state
         st.session_state["_jarvis_audit_cursor_stack"] = [None]
     cursor_stack = st.session_state.setdefault("_jarvis_audit_cursor_stack", [None])
-
     try:
-        page = audit_admin.fetch_audit_page(
-            audit_client,
-            module=module_filter,
-            status=status_filter,
-            operation_id=operation_filter,
-            cursor=cursor_stack[-1],
-            page_size=100,
-        )
-        rows = page["events"]
-        next_cursor = page["next_cursor"]
+        page = audit_admin.fetch_audit_page(audit_client, module=module_filter, status=status_filter, operation_id=operation_filter, cursor=cursor_stack[-1], page_size=100)
+        rows, next_cursor = page["events"], page["next_cursor"]
     except Exception as exc:
-        report_error(
-            exc, module="dashboard", operation="audit_admin_read",
-            severity="error",
-        )
-        st.error(
-            "Az auditnapló nem olvasható. Ellenőrizd, hogy az auditmezőket "
-            "és az admin-only RLS policy-t tartalmazó adatbázis-migráció alkalmazva van-e."
-        )
+        report_error(exc, module="dashboard", operation="audit_user_read", severity="error")
+        st.error("Az auditnapló nem olvasható. Ellenőrizd az adatbázis-migrációkat.")
         return
-
     nav_prev, nav_status, nav_next = st.columns([1, 2, 1])
     with nav_prev:
         if st.button("← Előző", disabled=len(cursor_stack) <= 1, key="jarvis_audit_prev"):
@@ -1834,145 +1742,50 @@ def render_audit_admin_page() -> None:
         if st.button("Következő →", disabled=next_cursor is None, key="jarvis_audit_next"):
             cursor_stack.append(next_cursor)
             st.rerun()
-
     if st.button("Hash-lánc integritásának ellenőrzése", key="jarvis_audit_integrity_check"):
         try:
             integrity = audit_admin.verify_audit_integrity(audit_client)
             if integrity.get("ok") is True:
-                st.success(
-                    f"Az audit hash-lánc ellenőrzése sikeres. "
-                    f"Vizsgált bejegyzések: {integrity.get('total_entries', 0)}."
-                )
+                st.success(f"Az audit hash-lánc ellenőrzése sikeres. Vizsgált bejegyzések: {integrity.get('total_entries', 0)}.")
             else:
-                st.error(
-                    "Az audit hash-lánc integritása nem igazolható. "
-                    f"Hibás hash: {integrity.get('invalid_hashes')}; "
-                    f"hiányzó előzmény: {integrity.get('missing_predecessors')}; "
-                    f"elágazás: {integrity.get('forks')}; "
-                    f"levált rekord: {integrity.get('disconnected_entries')}."
-                )
+                st.error(f"Az audit hash-lánc integritása nem igazolható: {integrity}.")
         except Exception as exc:
-            report_error(
-                exc, module="dashboard", operation="audit_integrity_check",
-                severity="critical",
-            )
+            report_error(exc, module="dashboard", operation="audit_integrity_check", severity="critical")
             st.error("Az audit integritásának ellenőrzése nem futtatható le.")
-
     if rows:
         st.dataframe(rows, use_container_width=True, hide_index=True)
         pending_key = "_jarvis_audit_export_pending"
         if pending_key not in st.session_state:
             if st.button("CSV export előkészítése", key="jarvis_audit_export_prepare"):
                 operation_id = str(uuid4())
-                try:
-                    recorded = audit_event(
-                        audit_client,
-                        module="audit_admin",
-                        action="export_csv",
-                        status="pending",
-                        operation_id=operation_id,
-                        result={"row_count": len(rows), "page": len(cursor_stack)},
-                        approved=True,
-                        actor_user_id=refreshed_session.get("user_id"),
-                    )
-                except Exception as exc:
-                    report_error(
-                        exc, module="dashboard", operation="audit_export_pending",
-                        severity="critical",
-                    )
-                    recorded = False
-                if not recorded:
-                    st.error("Az export nem indítható el, mert a pending auditbejegyzés nem menthető.")
-                else:
-                    st.session_state[pending_key] = {
-                        "operation_id": operation_id,
-                        "rows": rows,
-                        "actor_user_id": refreshed_session.get("user_id"),
-                        "created_at": time.time(),
-                        "page": len(cursor_stack),
-                    }
+                actor_id = refreshed_session.get("user_id")
+                recorded = audit_event(audit_client, module="audit", action="export_csv", status="pending", operation_id=operation_id, result={"row_count": len(rows)}, approved=True, actor_user_id=actor_id)
+                if recorded:
+                    st.session_state[pending_key] = {"operation_id": operation_id, "rows": rows, "actor_user_id": actor_id, "created_at": time.time(), "page": len(cursor_stack)}
                     st.rerun()
+                else:
+                    st.error("Az export nem indítható el, mert a pending auditbejegyzés nem menthető.")
         else:
             pending = st.session_state[pending_key]
             if not _audit_export_is_valid(pending, refreshed_session.get("user_id")):
                 st.session_state.pop(pending_key, None)
-                try:
-                    if isinstance(pending, dict) and pending.get("operation_id"):
-                        audit_event(
-                            audit_client,
-                            module="audit_admin",
-                            action="export_csv",
-                            status="blocked",
-                            operation_id=pending["operation_id"],
-                            result={"reason": "expired_or_wrong_admin_session"},
-                            approved=True,
-                            actor_user_id=refreshed_session.get("user_id"),
-                        )
-                except Exception as exc:
-                    report_error(
-                        exc, module="dashboard", operation="audit_export_expired",
-                        severity="warning",
-                    )
-                st.warning("Az audit CSV export jóváhagyása lejárt vagy másik felhasználóhoz tartozik. Készíts új exportot.")
-            else:
-                downloaded = st.download_button(
-                    "Audit CSV letöltése",
-                    data=audit_admin.audit_rows_to_csv(pending["rows"]),
-                    file_name="jarvis-audit-export.csv",
-                    mime="text/csv",
-                    key="jarvis_audit_csv_export",
-                )
-                if downloaded:
-                    try:
-                        completed = audit_event(
-                            audit_client,
-                            module="audit_admin",
-                            action="export_csv",
-                            status="success",
-                            operation_id=pending["operation_id"],
-                            result={"row_count": len(pending["rows"]), "page": pending["page"]},
-                            approved=True,
-                            actor_user_id=pending.get("actor_user_id"),
-                        )
-                    except Exception as exc:
-                        report_error(
-                            exc, module="dashboard", operation="audit_export_completion",
-                            severity="critical",
-                        )
-                        completed = False
-                    if not completed:
-                        try:
-                            audit_event(
-                                audit_client,
-                                module="audit_admin",
-                                action="export_csv",
-                                status="unknown",
-                                operation_id=pending["operation_id"],
-                                result={"completion_audit_failed": True, "download_was_triggered": True},
-                                approved=True,
-                                actor_user_id=pending.get("actor_user_id"),
-                                level="critical",
-                            )
-                        except Exception as exc:
-                            report_error(
-                                exc, module="dashboard", operation="audit_export_unknown",
-                                severity="critical",
-                            )
-                        st.error("A letöltés megtörtént, de a lezáró audit bizonytalan maradt.")
-                    st.session_state.pop(pending_key, None)
-                    st.rerun()
-    
+                st.warning("Az audit CSV export jóváhagyása lejárt. Készíts új exportot.")
+            elif st.download_button("Audit CSV letöltése", data=audit_admin.audit_rows_to_csv(pending["rows"]), file_name="jarvis-audit-export.csv", mime="text/csv", key="jarvis_audit_csv_export"):
+                completed = audit_event(audit_client, module="audit", action="export_csv", status="success", operation_id=pending["operation_id"], result={"row_count": len(pending["rows"]), "page": pending["page"]}, approved=True, actor_user_id=pending.get("actor_user_id"))
+                if not completed:
+                    st.error("A letöltés megtörtént, de a lezáró audit bizonytalan maradt.")
+                st.session_state.pop(pending_key, None)
+                st.rerun()
     else:
         st.info("A szűrésnek megfelelő auditbejegyzés nem található.")
 
 
 
+
+
 def _auth_login_enabled() -> bool:
-    # Enforced RBAC cannot coexist with the legacy shared-password identity.
-    return (
-        env_bool("JARVIS_SUPABASE_AUTH_LOGIN_ENABLED", False)
-        or env_bool("JARVIS_AUTH_RBAC_ENFORCED", False)
-    )
+    """Whether the single-model Supabase Auth login is enabled."""
+    return env_bool("JARVIS_SUPABASE_AUTH_LOGIN_ENABLED", False)
 
 
 def _auth_session_kwargs() -> dict[str, Any]:
@@ -2042,30 +1855,12 @@ def _stage_pending_action(action: dict[str, Any], db: Any) -> None:
     if principal is None:
         raise PermissionError("A jóváhagyás kiadásához aktív felhasználói munkamenet szükséges.")
 
-    # User JWTs cannot call issue_pending_approval. Re-verify each underlying
-    # permission server-side, then mint the one-use approval with the service
-    # role held exclusively by this server process.
-    required_permissions: list[tuple[str, set[str]]] = []
-    if isinstance(task_action, dict):
-        required_permissions.append(("tasks.write", {"admin", "operator"}))
-    if isinstance(pending.get("chat_email"), dict):
-        required_permissions.append(("email.send", {"admin", "operator"}))
-    if pending.get("market"):
-        required_permissions.append(("settings.write", {"admin"}))
-    if pending.get("research_prompt"):
-        required_permissions.append(("leads.write", {"admin", "operator"}))
-    if not required_permissions:
-        raise ValueError("A jóváhagyás nem tartalmaz végrehajtható műveletet.")
-
+    # The user identity is verified once. Business actions still require the
+    # explicit, one-use approval token below; no application roles are checked.
     if _auth_login_enabled():
         session = st.session_state.get("_jarvis_auth_session")
-        for permission, allowed_roles in required_permissions:
-            verified = get_enforced_user_supabase(
-                session, permission, allowed_roles=allowed_roles
-            )
-            if verified is None:
-                raise PermissionError("A felhasználói jogosultság ellenőrzése nem sikerült.")
-        # Refresh helpers update the session in-place; keep the stable principal.
+        if get_enforced_user_supabase(session) is None:
+            raise PermissionError("Ellenőrzött Supabase Auth-munkamenet szükséges.")
         if _approval_actor() != principal:
             raise PermissionError("A felhasználói munkamenet jóváhagyás közben megváltozott.")
 
@@ -2219,6 +2014,7 @@ def _get_dashboard_supabase():
         session = st.session_state.get("_jarvis_auth_session")
         db, refreshed = get_user_supabase(session)
         session.update(refreshed)
+        session.update(refreshed)
         st.session_state["_jarvis_auth_session"] = session
         return db
     return get_legacy_dashboard_supabase()
@@ -2271,7 +2067,7 @@ def authenticated() -> bool:
             try:
                 session = sign_in_user(email, password)
                 st.session_state["_jarvis_auth_session"] = session
-                        st.session_state["authenticated"] = True
+                st.session_state["authenticated"] = True
                 st.rerun()
             except Exception as exc:
                 report_error(
@@ -2949,17 +2745,16 @@ def main() -> None:
             if lead_db is None:
                 lead_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = lead_db
-            lead_role = None
             def _research_company_saas_market(prompt: str) -> dict[str, Any]:
-                    provider = GeminiUrlContextCompanyResearchProvider(
-                        client=jarvis_common.get_gemini_client(),
-                        model=get_model_name(),
-                        max_attempts=1,
-                        max_output_tokens=4096,
-                    )
-                    return provider.research_company(prompt=prompt, heartbeat=None)
+                provider = GeminiUrlContextCompanyResearchProvider(
+                    client=jarvis_common.get_gemini_client(),
+                    model=get_model_name(),
+                    max_attempts=1,
+                    max_output_tokens=4096,
+                )
+                return provider.research_company(prompt=prompt, heartbeat=None)
 
-                render_lead_review_page(
+            render_lead_review_page(
                     lead_db,
                     auth_enabled=_auth_login_enabled(),
                     generate_text_fn=generate_text,
@@ -2980,13 +2775,12 @@ def main() -> None:
             if email_db is None:
                 email_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = email_db
-            email_role = None
             render_email_center(
-                    email_db,
-                    auth_enabled=_auth_login_enabled(),
-                    generate_text_fn=generate_text,
-                    model_name_fn=get_model_name,
-                )
+                email_db,
+                auth_enabled=_auth_login_enabled(),
+                generate_text_fn=generate_text,
+                model_name_fn=get_model_name,
+            )
         except Exception as exc:
             report_error(exc, module="dashboard", operation="render_email_center", severity="error", db=email_db if "email_db" in locals() else None)
             st.error("Az E-mail központ oldal nem tudott betöltődni.")
@@ -3000,11 +2794,10 @@ def main() -> None:
             if customer_db is None:
                 customer_db = _get_dashboard_supabase()
                 st.session_state["_jarvis_db"] = customer_db
-            customer_role = None
             render_lead_customer_page(
-                    customer_db,
-                    auth_enabled=_auth_login_enabled(),
-                )
+                customer_db,
+                auth_enabled=_auth_login_enabled(),
+            )
         except Exception as exc:
             report_error(exc, module="dashboard", operation="render_lead_customer_page", severity="error", db=customer_db if "customer_db" in locals() else None)
             st.error("Az Ügyfélkapcsolatok oldal nem tudott betöltődni.")
