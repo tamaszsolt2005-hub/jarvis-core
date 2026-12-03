@@ -1,3 +1,5 @@
+> **Frissítés – 2026-12-03:** az alábbi korábbi szerepkörös leírások történeti állapotot rögzítenek. A jelenlegi JARVIS-modellben nincs alkalmazásszerepkör: minden megerősített, hitelesített Auth-felhasználó ugyanazt a JARVIS-funkciókészletet kapja. Az Auth session, `auth.uid()` actor/principal-kötés, RLS, explicit jóváhagyás, append-only audit és a backend-only `service_role` határ megmarad. A szerepkörmentes migráció tranzakciós próbája sikeres volt, de vissza lett görgetve; production alkalmazás még nem történt.
+
 # JARVIS – teljes, aktuális rendszerkézikönyv
 
 **Frissítve:** 2026-12-03 (coverage/CI állapotkiegészítés)  
@@ -177,7 +179,7 @@ A kapcsolók admin/operator jogosultsággal, kötelező indoklással és auditna
 | `market_pattern_discovery.py` | Cross-company pattern discovery |
 | `intelligence_engine.py`, `intelligence_graph.py` | Evidence/provenance és gráf |
 | `daily_briefing.py`, `jarvis_analytics.py` | Briefing és analitika |
-| `audit_admin.py`, `data_quality_guardian.py` | Audit és adatminőség |
+| `audit_access.py`, `data_quality_guardian.py` | Audit és adatminőség |
 | `company_research_ops_dashboard.py` | Kutatási worker operációs nézet |
 | `automation_control.py` | Mainen lévő DB-alapú automatizmus-kapuk |
 
@@ -185,8 +187,8 @@ A fájllista funkcionális térkép, nem teljes importgráf. A pontos implement�
 
 ## 5. Adatbiztonság és jogosultságok
 
-- Auth/RLS útvonalon a felhasználói jogosultságot a hitelesített session és a trusted `app_metadata.role` határozza meg.
-- Az admin/operator műveletek explicit engedélyhez és adott esetben kötelező indokláshoz kötöttek.
+- Auth/RLS útvonalon minden megerősített, hitelesített felhasználó azonos JARVIS-hozzáférést kap; nincs alkalmazásszerepkör.
+- A művelet-végrehajtás továbbra is külön, kifejezett emberi jóváhagyáshoz és adott esetben kötelező indokláshoz kötött.
 - A service-role kulcs szerveroldali titok; nem kerülhet a Streamlit kliensbe, dokumentációba vagy chatbe.
 - A CI titkokat nem szabad logolni vagy commitolni.
 - A hiányzó auth, hiányzó DB-állapot vagy DB-hiba biztonságkritikus útvonalon fail-closed működést igényel.
