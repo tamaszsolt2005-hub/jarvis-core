@@ -48,7 +48,7 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config(
   'request.jwt.claims',
-  '{"sub":"a0000000-0000-4000-8000-000000000007","role":"authenticated","app_metadata":{"role":"operator"}}',
+  '{"sub":"a0000000-0000-4000-8000-000000000007","role":"authenticated"}',
   true
 );
 SELECT is(
