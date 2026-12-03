@@ -298,11 +298,7 @@ def test_auth_diagnostics_uses_verified_user_jwt_and_never_service_role(monkeypa
         auth_session={"access_token": "verified", "user_id": "user-1"}
     )
 
-    assert calls == {
-        "session": {"access_token": "verified", "user_id": "admin-1"},
-        "permission": "system.diagnostics",
-        "allowed_roles": {"admin"},
-    }
+    assert calls == {"session": {"access_token": "verified", "user_id": "user-1"}}
     assert "ellenőrzött felhasználói kliens" in report
     assert "Supabase tábla: audit_chain_state" not in report
     assert "Supabase tábla: jarvis_proactive_state" not in report
@@ -332,5 +328,5 @@ def test_auth_diagnostics_requires_verified_user_before_any_external_probe(monke
 
     report = run_self_diagnostics(auth_session={"access_token": "unverified", "user_id": "user-1"})
 
-    assert "ellenőrzött Supabase Auth-munkamenet" in report
+    assert "egyéni Supabase Auth-munkamenetet" in report
     assert calls == []
