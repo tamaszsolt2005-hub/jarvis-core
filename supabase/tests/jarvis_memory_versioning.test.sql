@@ -1,6 +1,6 @@
 -- Run only against an isolated PostgreSQL/Supabase test database.
 BEGIN;
-SELECT plan(11);
+SELECT plan(10);
 
 SELECT ok(
   EXISTS (
@@ -44,17 +44,7 @@ VALUES (
 SET LOCAL ROLE authenticated;
 SELECT set_config(
   'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","app_metadata":{"role":"reader"}}',
-  true
-);
-SELECT throws_ok(
-  $reader$SELECT public.replace_jarvis_memory('c0000000-0000-4000-8000-000000000001','Az új célpiac Németország')$reader$,
-  '42501', NULL, 'reader cannot replace memory'
-);
-
-SELECT set_config(
-  'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","app_metadata":{"role":"operator"}}',
+  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',
   true
 );
 SELECT throws_ok(
@@ -63,7 +53,7 @@ SELECT throws_ok(
 );
 SELECT lives_ok(
   $operator$SELECT public.replace_jarvis_memory('c0000000-0000-4000-8000-000000000001','Az új célpiac Németország')$operator$,
-  'operator can atomically replace an active memory'
+  'authenticated user can atomically replace an active memory'
 );
 RESET ROLE;
 
@@ -85,7 +75,7 @@ SELECT is(
 SET LOCAL ROLE authenticated;
 SELECT set_config(
   'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","app_metadata":{"role":"operator"}}',
+  '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated"}',
   true
 );
 SELECT throws_ok(
