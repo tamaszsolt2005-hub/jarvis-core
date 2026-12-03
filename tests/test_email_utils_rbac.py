@@ -20,7 +20,7 @@ def test_email_send_denies_missing_auth_session_before_smtp(monkeypatch):
 def test_email_send_requires_explicit_approval_in_enforced_mode(monkeypatch):
     monkeypatch.setattr(
         email_utils, "get_enforced_user_supabase",
-        lambda *_args, **_kwargs: (object(), {"role": "operator"}),
+        lambda *_args, **_kwargs: (object(), {"user_id": "user-1"}),
     )
     monkeypatch.setattr(email_utils, "EMAIL_DELIVERY_ENABLED", True)
 
