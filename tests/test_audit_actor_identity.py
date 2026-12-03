@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import audit_admin
+import audit_access
 import jarvis_common
 
 
@@ -30,7 +30,7 @@ def test_audit_event_records_verified_actor_user_id():
     db = InsertDB()
     ok = jarvis_common.audit_event(
         db,
-        module="audit_admin",
+        module="audit_access",
         action="export_csv",
         status="pending",
         actor_user_id="10000000-0000-0000-0000-000000000001",
@@ -45,7 +45,7 @@ def test_audit_event_rejects_invalid_actor_id_without_writing(monkeypatch):
     monkeypatch.setattr(jarvis_common, "report_error", lambda *args, **kwargs: errors.append(args))
     ok = jarvis_common.audit_event(
         db,
-        module="audit_admin",
+        module="audit_access",
         action="export_csv",
         status="pending",
         actor_user_id="not-a-uuid",
@@ -58,8 +58,8 @@ def test_audit_event_rejects_invalid_actor_id_without_writing(monkeypatch):
 def test_fetch_audit_page_uses_bounded_composite_cursor(monkeypatch):
     calls = []
     expected = {"events": [{"id": "event-1"}], "next_cursor": {"created_at": "2026-11-23T00:00:00+00:00", "id": "event-1"}}
-    monkeypatch.setattr(audit_admin, "get_audit_events_page", lambda client, **kwargs: calls.append(kwargs) or expected)
-    result = audit_admin.fetch_audit_page(
+    monkeypatch.setattr(audit_access, "get_audit_events_page", lambda client, **kwargs: calls.append(kwargs) or expected)
+    result = audit_access.fetch_audit_page(
         object(),
         module="email_sender",
         status="failed",
