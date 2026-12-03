@@ -1,3 +1,5 @@
+> **2026-12-03 CI/coverage gate kiegészítés:** a teljes CI csak akkor fogadható el, ha a pytest naplóban nincs hiba és az összesített coverage eléri a 82,00%-ot. A 2026-12-02-i run 81,90%-ot jelzett és explicit coverage hibát írt ki, noha a workflow success lett; ez nem elfogadott zöld eredmény. A 7c92957 commit célzott offline tesztjavításaihoz tartozó provider/full CI futásokat a [2026-12-03-i fejlesztési napló](JARVIS_CURRENT_PROGRESS_2026-12-03.md) követi. A hibás workflow-státusz/pytest exit code eltérést külön ki kell vizsgálni.
+
 # JARVIS – Funkciónkénti CI-elfogadás és későbbi éles tesztelés
 
 Dátum: 2026-12-01
