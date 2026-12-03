@@ -247,7 +247,7 @@ def execute_task_action(
         raise PermissionError("A jóváhagyás felhasználói kötése hiányzik vagy érvénytelen.")
 
     # The enforcement helper swaps the legacy service client for a verified
-    # user-JWT client whenever Auth/RBAC enforcement is enabled.
+    # user-JWT client whenever Auth session verification is enabled.
     enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _refreshed_session = enforced
