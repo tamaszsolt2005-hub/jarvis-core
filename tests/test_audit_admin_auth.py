@@ -48,7 +48,7 @@ class FakeClient:
 
 def test_sign_in_requires_only_verified_user_identity(monkeypatch):
     client = FakeClient()
-    monkeypatch.setattr(audit_admin, "_client", lambda: client)
+    monkeypatch.setattr(audit_access, "_client", lambda: client)
     result = audit_access.sign_in_audit_user("admin@example.test", "secret")
     assert result == {
         "access_token": "access-token",
@@ -60,14 +60,14 @@ def test_sign_in_requires_only_verified_user_identity(monkeypatch):
 
 def test_sign_in_ignores_application_metadata(monkeypatch):
     client = FakeClient()
-    monkeypatch.setattr(audit_admin, "_client", lambda: client)
+    monkeypatch.setattr(audit_access, "_client", lambda: client)
     result = audit_access.sign_in_audit_user("admin@example.test", "secret")
     assert result["user_id"] == "user-123"
     assert client.auth.signed_out is False
 
 
 def test_sign_in_rejects_missing_credentials(monkeypatch):
-    monkeypatch.setattr(audit_admin, "_client", lambda: pytest.fail("client must not be created"))
+    monkeypatch.setattr(audit_access, "_client", lambda: pytest.fail("client must not be created"))
     with pytest.raises(ValueError):
         audit_access.sign_in_audit_user("", "secret")
 
@@ -80,14 +80,14 @@ def test_public_client_never_uses_legacy_or_service_role_key(monkeypatch):
         "SUPABASE_KEY": "legacy-key",
         "SUPABASE_SERVICE_ROLE_KEY": "service-role-secret",
     }
-    monkeypatch.setattr(audit_admin, "get_secret", lambda name: values.get(name))
+    monkeypatch.setattr(audit_access, "get_secret", lambda name: values.get(name))
     with pytest.raises(RuntimeError, match="SUPABASE_PUBLISHABLE_KEY"):
         audit_access._public_supabase_config()
 
 
 def test_verified_client_refreshes_tokens_without_application_roles(monkeypatch):
     client = FakeClient()
-    monkeypatch.setattr(audit_admin, "_client", lambda: client)
+    monkeypatch.setattr(audit_access, "_client", lambda: client)
     verified, session = audit_access.verified_audit_user_client({
         "access_token": "access-token",
         "refresh_token": "refresh-token",
@@ -100,7 +100,7 @@ def test_verified_client_refreshes_tokens_without_application_roles(monkeypatch)
 
 def test_verified_client_rejects_user_id_substitution(monkeypatch):
     client = FakeClient(user_id="different-user")
-    monkeypatch.setattr(audit_admin, "_client", lambda: client)
+    monkeypatch.setattr(audit_access, "_client", lambda: client)
     with pytest.raises(PermissionError, match="nem egyezik"):
         audit_access.verified_audit_user_client({
             "access_token": "access-token",
@@ -153,7 +153,7 @@ def test_sign_in_rejects_unverified_email(monkeypatch):
         return response
 
     client.auth.get_user = unverified
-    monkeypatch.setattr(audit_admin, "_client", lambda: client)
+    monkeypatch.setattr(audit_access, "_client", lambda: client)
     with pytest.raises(PermissionError, match="e-mail-címet"):
         audit_access.sign_in_audit_user("admin@example.test", "secret")
     assert client.auth.signed_out is True
