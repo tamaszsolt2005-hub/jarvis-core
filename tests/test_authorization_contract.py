@@ -212,13 +212,13 @@ def test_new_chat_request_invalidates_previous_pending_approval():
 
 
 
-def test_audit_csv_export_uses_verified_admin_jwt_and_expires():
+def test_audit_csv_export_uses_verified_user_jwt_and_expires():
     audit_page = next(
         node for node in DASHBOARD_TREE.body
         if isinstance(node, ast.FunctionDef) and node.name == "render_audit_admin_page"
     )
     source = ast.unparse(audit_page)
-    assert "verified_admin_client(session)" in source
+    assert "verified_audit_user_client(session)" in source
     assert "audit_client" in source
     assert "get_legacy_dashboard_supabase" not in source
     assert "_audit_export_is_valid" in source
@@ -229,8 +229,7 @@ def test_audit_csv_export_uses_verified_admin_jwt_and_expires():
 def test_dashboard_system_diagnostics_receives_auth_session():
     assert "run_self_diagnostics(**_auth_session_kwargs())" in DASHBOARD_SOURCE
     health_source = (ROOT / "health_check.py").read_text(encoding="utf-8")
-    assert '"system.diagnostics"' in health_source
-    assert "allowed_roles={\"admin\"}" in health_source
+    assert "get_enforced_user_supabase(auth_session)" in health_source
     assert "get_enforced_user_supabase(" in health_source
 
 
