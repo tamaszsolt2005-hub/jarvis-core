@@ -103,9 +103,7 @@ def save_memory(
     db: Any, content: str, category: str = "business_preference",
     *, auth_session: dict[str, str] | None = None,
 ) -> bool:
-    enforced = get_enforced_user_supabase(
-        auth_session, "memory.write", allowed_roles={"admin", "operator"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _ = enforced
     if not _valid_memory(content):
@@ -158,9 +156,7 @@ def get_memories(
     db: Any, question: str = "", limit: int = 100,
     *, auth_session: dict[str, str] | None = None,
 ) -> list[dict]:
-    enforced = get_enforced_user_supabase(
-        auth_session, "memory.read", allowed_roles={"admin", "operator", "reader"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _ = enforced
     return _get_memories(db, question, limit)
@@ -171,9 +167,7 @@ def get_memory_history(
     db: Any, limit: int = 100, *, auth_session: dict[str, str] | None = None
 ) -> list[dict]:
     """Return active and superseded memory versions for an authorized review."""
-    enforced = get_enforced_user_supabase(
-        auth_session, "memory.read", allowed_roles={"admin", "operator", "reader"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _ = enforced
     rows = db.table("jarvis_memory").select(
@@ -190,9 +184,7 @@ def replace_memory(
     auth_session: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Atomically supersede exactly one fully matched active memory version."""
-    enforced = get_enforced_user_supabase(
-        auth_session, "memory.write", allowed_roles={"admin", "operator"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _ = enforced
     if not _valid_memory(new_content):
@@ -233,9 +225,7 @@ def forget_memories(
     db: Any, phrase: str, *, auth_session: dict[str, str] | None = None
 ) -> int:
     """Deactivate exact or fully matching meaningful phrase terms; empty means all."""
-    enforced = get_enforced_user_supabase(
-        auth_session, "memory.write", allowed_roles={"admin", "operator"}
-    )
+    enforced = get_enforced_user_supabase(auth_session)
     if enforced is not None:
         db, _ = enforced
     query = db.table("jarvis_memory").update({"active": False}).eq("active", True)
