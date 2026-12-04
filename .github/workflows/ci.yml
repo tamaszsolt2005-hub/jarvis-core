@@ -586,13 +586,6 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261124130000_shared_workspace_role_access.sql
           # Replaying the final migration proves recovery after a committed RBAC step.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261124130000_shared_workspace_role_access.sql
-          rbac_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/shared_workspace_role_access.test.sql)"
-          printf '%s\n' "$rbac_output"
-          if grep -q '^not ok ' <<< "$rbac_output"; then
-            echo "pgTAP reported failed RBAC assertions."
-            exit 1
-          fi
-          grep -q '1..14' <<< "$rbac_output"
           # Add the stable task-creation idempotency key after the existing
           # RBAC schema is in place; replay to verify forward recovery.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261125150000_task_creation_idempotency.sql
@@ -936,6 +929,15 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203135517_route_rls_auth_checks_through_private_helpers.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203140000_remove_jarvis_application_roles.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261204120000_remove_multi_account_crm_owner_assignment.sql
+          # This contract asserts no app_metadata role gates, so it belongs after
+          # the roleless migration, not beside the historical RBAC migration.
+          rbac_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/shared_workspace_role_access.test.sql)"
+          printf '%s\n' "$rbac_output"
+          if grep -q '^not ok ' <<< "$rbac_output"; then
+            echo "pgTAP reported failed roleless shared-workspace assertions."
+            exit 1
+          fi
+          grep -q '1..14' <<< "$rbac_output"
           # The audit-read assertion is roleless, so run it only after the final
           # migration has converted the legacy app_metadata policy to auth.uid().
           audit_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/audit_access_and_integrity.test.sql)"
