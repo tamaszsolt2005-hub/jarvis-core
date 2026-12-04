@@ -583,13 +583,6 @@ jobs:
           fi
           # Forward recovery replays the last committed migration before proceeding.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261123093000_admin_audit_access_and_hash_chain.sql
-          output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/audit_access_and_integrity.test.sql)"
-          printf '%s\n' "$output"
-          if grep -q '^not ok ' <<< "$output"; then
-            echo "pgTAP reported failed audit assertions."
-            exit 1
-          fi
-          grep -q '1..17' <<< "$output"
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261124130000_shared_workspace_role_access.sql
           # Replaying the final migration proves recovery after a committed RBAC step.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261124130000_shared_workspace_role_access.sql
@@ -943,6 +936,15 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203135517_route_rls_auth_checks_through_private_helpers.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203140000_remove_jarvis_application_roles.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261204120000_remove_multi_account_crm_owner_assignment.sql
+          # The audit-read assertion is roleless, so run it only after the final
+          # migration has converted the legacy app_metadata policy to auth.uid().
+          audit_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/audit_access_and_integrity.test.sql)"
+          printf '%s\n' "$audit_output"
+          if grep -q '^not ok ' <<< "$audit_output"; then
+            echo "pgTAP reported failed roleless audit assertions."
+            exit 1
+          fi
+          grep -q '1..15' <<< "$audit_output"
           crm_single_workspace_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/crm_owner_assignment.test.sql)"
           printf '%s\n' "$crm_single_workspace_output"
           if grep -q '^not ok ' <<< "$crm_single_workspace_output"; then
