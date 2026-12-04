@@ -85,8 +85,8 @@ select is(
   'any authenticated user can read audit events'
 );
 select ok(
-  (select ok from public.verify_logs_audit_chain()) is false,
-  'any authenticated user can verify the audit hash chain'
+  (select ok from public.verify_logs_audit_chain()) is true,
+  'any authenticated user can verify the complete shared-workspace audit hash chain'
 );
 
 
