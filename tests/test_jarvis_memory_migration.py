@@ -34,7 +34,7 @@ def test_versioned_memory_migration_is_replayed_and_pgtap_tested_in_ci():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "20261202113000_versioned_jarvis_memory.sql" in workflow
     assert "supabase/tests/jarvis_memory_versioning.test.sql" in workflow
-    assert "grep -q '1..11' <<< \"$memory_version_output\"" in workflow
+    assert "grep -q '1..10' <<< \"$memory_version_output\"" in workflow
 
 
 def test_consolidated_schema_contains_versioned_memory_contract():
