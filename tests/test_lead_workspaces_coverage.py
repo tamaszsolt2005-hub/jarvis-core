@@ -34,7 +34,7 @@ class _DB:
         self.rpc_calls.append((name, payload))
         data = (
             [{"user_id": "user-operator", "email": "operator@example.invalid",
-              "display_name": "CRM User"}]
+              "display_name": "CRM Operator"}]
             if name == "list_crm_assignable_users" else {"ok": True}
         )
         return SimpleNamespace(execute=lambda: SimpleNamespace(data=data))
