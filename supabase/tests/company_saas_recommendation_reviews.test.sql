@@ -29,7 +29,7 @@ VALUES ('Company SaaS review test','https://company-saas-review.invalid')
 RETURNING id \gset company_saas_review_lead_
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated","app_metadata":{"role":"admin"}}',true);
+  '{"sub":"20000000-0000-0000-0000-000000000099","role":"authenticated"}',true);
 SELECT public.record_company_saas_recommendation(
   :'company_saas_review_lead_id',
   '{"version":"1.0","status":"provisional","winner_id":"vendor-1","alternatives":[{"id":"vendor-1","name":"Verified inventory SaaS"}]}'::jsonb,
