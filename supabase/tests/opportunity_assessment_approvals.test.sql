@@ -57,7 +57,7 @@ RETURNING id \gset rejected_opportunity_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000091","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000091","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 
 INSERT INTO public.opportunity_assessments (
   opportunity_id,market_pattern_id,idempotency_key,
