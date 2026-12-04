@@ -736,16 +736,10 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127154043_authenticated_company_research_snapshot_read.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127154043_authenticated_company_research_snapshot_read.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_research_snapshots.test.sql
-          # Add secure, Auth-backed CRM owner assignment and verify its authorization/audit contract.
+          # Apply the legacy CRM lifecycle schema; the final single-workspace migration
+          # below removes its optional multi-account owner-assignment RPCs.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128120000_crm_owner_assignment.sql
-          crm_owner_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/crm_owner_assignment.test.sql)"
-          printf '%s\\n' "$crm_owner_output"
-          if grep -q '^not ok ' <<< "$crm_owner_output"; then
-            echo "pgTAP reported failed CRM owner assignment assertions."
-            exit 1
-          fi
-          grep -q '1..12' <<< "$crm_owner_output"
-          # Replay to prove the additive owner schema and RPCs are idempotent.
+          # Replay the additive legacy schema to verify idempotence before retiring its RPCs.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128120000_crm_owner_assignment.sql
           # Add idempotent inbound email-to-CRM lifecycle events.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128130000_crm_inbound_reply_events.sql
@@ -859,7 +853,7 @@ jobs:
           test "$remaining" = "2"
           index_count="$(PGPASSWORD=postgres psql "$preflight_url" --no-psqlrc --tuples-only --no-align --command "SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND tablename='leads' AND indexname='leads_email_normalized_uidx'")"
           test "$index_count" = "0"
-      - name: Replay remaining production-ledger migrations and verify all 47 files
+      - name: Replay final production-ledger migrations and verify all 52 files
         shell: bash
         run: |
           set -euo pipefail
@@ -943,6 +937,19 @@ jobs:
           END
           $complete_migration_replay$;
           SQL
+          # Apply the final RLS optimization and private Auth helpers before removing
+          # application-role predicates. Then retire the legacy multi-account CRM RPCs.
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203135147_optimize_recent_rls_initplans.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203135517_route_rls_auth_checks_through_private_helpers.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203140000_remove_jarvis_application_roles.sql
+          PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261204120000_remove_multi_account_crm_owner_assignment.sql
+          crm_single_workspace_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/crm_owner_assignment.test.sql)"
+          printf '%s\\n' "$crm_single_workspace_output"
+          if grep -q '^not ok ' <<< "$crm_single_workspace_output"; then
+            echo "pgTAP reported failed single-workspace CRM assertions."
+            exit 1
+          fi
+          grep -q '1..12' <<< "$crm_single_workspace_output"
       - name: Verify SECURITY DEFINER business RPC authorization matrix
         shell: bash
         run: |
@@ -953,7 +960,7 @@ jobs:
             echo "pgTAP reported failed SECURITY DEFINER authorization assertions."
             exit 1
           fi
-          grep -q '1..44' <<< "$security_definer_output"
+          grep -q '1..20' <<< "$security_definer_output'
       - name: Verify authenticated and service-role lead ACLs and audit/RBAC catalog postconditions
         shell: bash
         run: |
@@ -973,7 +980,7 @@ jobs:
             echo "pgTAP reported failed JARVIS automation-control security assertions."
             exit 1
           fi
-          grep -q '1..26' <<< "$automation_control_output"
+          grep -q '1..24' <<< "$automation_control_output'
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
           recommendation_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendations.test.sql)"
