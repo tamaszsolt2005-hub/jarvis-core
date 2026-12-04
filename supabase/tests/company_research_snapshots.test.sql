@@ -116,7 +116,7 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config(
   'request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"}}',
   true
 );
 DO $snapshot_authenticated$
@@ -195,7 +195,8 @@ BEGIN
   FOREACH auth_context IN ARRAY ARRAY['authenticated_user'] LOOP
     claims := jsonb_build_object(
       'sub','10000000-0000-0000-0000-000000000003',
-      'role','authenticated'
+      'role','authenticated',
+      'app_metadata',jsonb_build_object('role','reader')
     );
     PERFORM set_config('request.jwt.claims',claims::text,true);
 
