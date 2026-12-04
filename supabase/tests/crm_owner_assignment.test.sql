@@ -14,8 +14,11 @@ SELECT has_column('public','lead_customer_lifecycle','next_action','CRM lifecycl
 SELECT has_column('public','lead_customer_lifecycle','next_action_due','CRM lifecycle stores the next-action due date');
 SELECT has_column('public','lead_customer_lifecycle_events','event_type','CRM event history stores event types');
 SELECT ok(
-  has_column('public','lead_customer_lifecycle_events','summary')
-  AND has_column('public','lead_customer_lifecycle_events','actor_id'),
+  (SELECT count(*) = 2
+     FROM information_schema.columns
+    WHERE table_schema='public'
+      AND table_name='lead_customer_lifecycle_events'
+      AND column_name IN ('summary','actor_id')),
   'CRM event history stores an audit summary and authenticated actor'
 );
 
