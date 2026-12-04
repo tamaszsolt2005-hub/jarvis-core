@@ -325,6 +325,7 @@ def test_real_worker_research_snapshot_pains_and_cross_company_discovery_vertica
     assert second["result"]["pain_hypotheses_created"] == 1
     assert second["result"]["market_pattern_discovery"] == {
         "pain_hypotheses": 2,
+        "pattern_candidates": 1,
         "patterns_created": 1,
         "evidence_links_created": 2,
         "saas_candidates_created": 1,
@@ -354,6 +355,7 @@ def test_real_worker_research_snapshot_pains_and_cross_company_discovery_vertica
     assert replay["result"]["pain_hypotheses_created"] == 0
     assert replay["result"]["market_pattern_discovery"] == {
         "pain_hypotheses": 2,
+        "pattern_candidates": 1,
         "patterns_created": 0,
         "evidence_links_created": 0,
         "saas_candidates_created": 0,
