@@ -222,7 +222,7 @@ def test_crm_page_renders_read_only_approved_pipeline_and_history(monkeypatch):
     assert any(name == "expander" and "Example Ltd" in str(args) for name, args in ui.messages)
     assert "Discovery call" in rendered
     assert "Discovery completed" in rendered
-    assert db.rpc_calls == [("list_crm_assignable_users", {})]
+    assert db.rpc_calls == []
 
 
 def test_research_ops_rpc_helpers_validate_payloads_and_wrap_errors():
