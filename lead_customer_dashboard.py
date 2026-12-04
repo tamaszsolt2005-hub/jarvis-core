@@ -199,9 +199,10 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
     if can_manage:
         try:
             response = db.rpc("list_crm_assignable_users", {}).execute()
-            assignable_users = getattr(response, "data", None)
-            if not isinstance(assignable_users, list):
+            response_users = getattr(response, "data", None)
+            if not isinstance(response_users, list):
                 raise RuntimeError("Unexpected CRM user directory response.")
+            assignable_users = response_users
         except Exception as exc:
             st.warning("A felelőslista nem érhető el; a CRM többi funkciója tovább használható.")
             st.caption("Hibatípus: " + type(exc).__name__)
