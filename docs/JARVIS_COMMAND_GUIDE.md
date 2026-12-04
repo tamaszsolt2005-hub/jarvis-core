@@ -228,3 +228,14 @@ Részletes technikai leírás: [Opportunity Engine – működés és biztonság
 | Kutatás nem indul | Explicit céges kutatási kérés? Előnézet jóváhagyása? Támogatott célpiac? |
 
 **Megjegyzés:** a dokumentált kód a main ágba merge-ölve van. A production alkalmazás nincs deployolva; a helyi működést külön manuális dashboard smoke-kal kell ellenőrizni.
+
+
+## Éles szerepkörmentes átállás – 2026-12-04
+
+A Supabase production migrációs naplója már tartalmazza a `20261204104009 / remove_jarvis_application_roles` bejegyzést. Ez a production adatbázison rögzített alkalmazást jelzi; a repository migrációs fájlja `supabase/migrations/20261203140000_remove_jarvis_application_roles.sql`. A két verzióazonosító eltér, ezért a dokumentáció külön jelzi a naplóban szereplő production verziót, és nem állítja, hogy a repository fájl verziószáma azonos a naplóbejegyzéssel.
+
+**2026-12-04-i read-only production ellenőrzés:** 64 public RLS-policy; közülük 0 tartalmaz `app_metadata` szerepkörfeltételt; 0 public táblánál hiányzik az RLS; 0 public/private függvényben maradt `app_metadata`-hivatkozás. A `private.assert_task_approval_principal()` és a `public.list_crm_assignable_users()` függvények léteznek. A Supabase platform-szerepkörök (`anon`, `authenticated`, `service_role`, `supabase_read_only_user`, `pg_read_all_data`, `pg_monitor`) megmaradtak.
+
+Az Auth-session, az `auth.uid()`-alapú principal/actor-kötés, az RLS, az egyszer használatos jóváhagyási tokenek, az audit és a service-role szerveroldali elkülönítése továbbra is biztonsági követelmény. Ez a szerepkörmentesítés nem jelent anon hozzáférést vagy hitelesítés nélküli globális hozzáférést.
+
+**Rollout-határ:** a fenti adatbázis-ellenőrzés read-only volt. E dokumentálási körben nem történt új migráció-alkalmazás, deploy, worker/scheduler indítás, e-mail-küldés, üzleti adatírás vagy CI-futtatás. A korábbi kódmódosítások a GitHub `main` ágán maradnak; az utolsó ellenőrzött repository commit továbbra is `0a207124579ee2d3333f6b6c37d05cee3275652d`.
