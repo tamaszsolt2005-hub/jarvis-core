@@ -30,7 +30,7 @@ def test_audit_database_test_covers_roleless_authenticated_reads_and_append_only
     assert '"role":"authenticated"' in sql
     assert '"app_metadata"' not in sql
     assert "any authenticated user can read audit events" in normalized
-    assert "any authenticated user can verify the audit hash chain" in normalized
+    assert "any authenticated user can verify the complete shared-workspace audit hash chain" in normalized
     assert "update is rejected" in normalized
     assert "delete is rejected" in normalized
     assert "select plan(15)" in normalized
