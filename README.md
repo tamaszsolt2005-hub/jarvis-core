@@ -163,3 +163,8 @@ A jóváhagyott leadek kézzel követhető státuszai, interakciós naplója és
 - **Adatállapot értelmezése:** a legutóbb ellenőrzött production pillanatképben 11 lead mellett nem volt strukturált grounding source és nem volt cégkutatási snapshot; 0 jóváhagyott lead és 0 e-mail-piszkozat szerepelt. Ezért a Lead pontozatlansága és az E-mail/CRM üres állapota önmagában nem UI-hiba. A Feladatközpont 0-s adatbázis-állapota ehhez a frissítéshez nem lett újra lekérdezve.
 
 Részletes képernyő- és fejlesztési terv: [Lead Intelligence Center](docs/LEAD_INTELLIGENCE_CENTER.md).
+
+
+## UI-frissítés – Claude prototípus integráció
+
+A feltöltött Claude UI-prototípus vizuális irányából bekerült a sötét/világos téma kapcsoló, valamint a forrásolt tények és üzleti hipotézisek eltérő, szemantikus jelölése. A meglévő Streamlit oldalak és biztonsági/adatkezelési útvonalak maradtak az alapok; a prototípus fiktív adatai és demó-gombjai nem kerültek át. Részletek: [Claude UI integrációs napló](docs/JARVIS_CLAUDE_UI_INTEGRATION_2026-12-04.md). A változtatásokhoz tesztek készültek, de ebben a körben nem futott pytest vagy CI, production deploy sem történt.
