@@ -53,7 +53,7 @@ A CRM eseménytörténet a státuszváltozásokat, kézzel rögzített interakci
 ## Migráció
 
 - `supabase/migrations/20261127210000_lead_customer_lifecycle.sql`
-- `supabase/migrations/20261128120000_crm_owner_assignment.sql`
+- `supabase/migrations/20261128120000_crm_owner_assignment.sql` (legacy, nem alkalmazandó termékfunkció; RPC-it a `20261204120000_remove_multi_account_crm_owner_assignment.sql` migráció eltávolítja)
 
 A migráció kizárólag a PR #35 fejlesztési ágban van; production adatbázison nem futott le.
 
@@ -93,7 +93,7 @@ A belső folyamat az alábbi, emberi döntési pontokat megtartó módon kapcsol
 
 1. A kutatási workflow a grounded leadből belső task-javaslatot készít, amely a `lead_id` mezőn keresztül kapcsolódik a leadhez.
 2. A task tényleges létrehozása külön, principalhez kötött, egyszer használatos jóváhagyással, atomikus adatbázis-RPC-n keresztül történik. A művelet auditált és idempotens.
-3. A task lezárása és a CRM-státuszváltás külön művelet. A CRM státuszát admin/operator külön indoklással rögzíti; a task lezárása nem lépteti automatikusan a CRM-et.
+3. A task lezárása és a CRM-státuszváltás külön művelet. A CRM státuszát az egyetlen hitelesített JARVIS-operátor külön indoklással rögzíti; a task lezárása nem lépteti automatikusan a CRM-et.
 4. Az ügyfélinterakció CRM eseményként kerül naplózásra. Az összefoglalóban szerepelhet a kapcsolódó task UUID és a rögzített üzleti eredmény, hogy a két append-only előzmény visszaegyeztethető legyen.
 5. A task outcome a task notes `Eredmény:` sorában tárolódik. Az outcome-besorolás csak a task lezárása után, a workflow következő belső felülvizsgálati feladatának ajánlásakor történik; pozitív/negatív/nincs válasz kategórián kívüli szövegnél kézi besorolást kér.
 
@@ -133,9 +133,9 @@ A CRM következő teendői, státuszai és interakciói közös munkaterület-ad
 - A Task due_at timestamptz, a CRM next_action_due date. A kapcsolat megvalósításához rögzíteni kell a Europe/Budapest üzleti naptári nap szabályát és a DST/éjfél teszteket; ne legyen csendes, kétirányú duplikált határidő.
 
 ### Implementációs következmények
-- Az új migrációban a Task assigned_to mező nullable FK legyen auth.users(id)-re, explicit GRANT/RLS és célzott index mellett. Meglévő sorok NULL-on maradnak.
-- Az új RPC műveletet a meglévő execute_approved_task_action allowlistjéhez és approval/idempotency/audit keretrendszeréhez kell illeszteni; külön, közvetlen table write útvonal nem nyitható.
-- Az assignee validációt megbízható app_metadata.role alapján kell végezni. CRM/Task jelenlegi admin/operator modell marad; a Customer Validation single-admin döntés nem terjed át erre.
+- Task owner/assignee mező nem készül; a Taskok a közös munkaterület részei.
+- A Task írása továbbra is a meglévő execute_approved_task_action approval/idempotency/audit keretrendszerén keresztül történik.
+- Nincs assignee-validáció és nincs JARVIS admin/operator/reader üzleti szerepkör; a backend műveletek hitelesített Auth-identitáshoz kötöttek.
 - A CRM teendő lezárása külön, append-only completion/cancellation eventet igényel. A Task lezárása önmagában nem törölheti és nem teljesítheti automatikusan a CRM teendőt, amíg az explicit összekapcsolt tranzakciós RPC nincs bevezetve.
 - A jelenlegi dokumentált terv végrehajtása előtt még ellenőrizni kell a Supabase CLI checkoutban a tényleges schema diffet és migration replay-t. Ebben a munkamenetben nem készült migráció és nem történt adatbázis-módosítás.
 ## JARVIS-P1-007 – korábbi terv lezárása
