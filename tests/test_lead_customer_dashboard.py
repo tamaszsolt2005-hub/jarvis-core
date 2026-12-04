@@ -53,7 +53,7 @@ def test_crm_roleless_migration_removes_multi_account_owner_rpcs():
     from pathlib import Path
 
     migration = Path(
-        "supabase/migrations/20261203140000_remove_jarvis_application_roles.sql"
+        "supabase/migrations/20261204120000_remove_multi_account_crm_owner_assignment.sql"
     ).read_text(encoding="utf-8")
     assert "DROP FUNCTION IF EXISTS public.list_crm_assignable_users()" in migration
     assert "DROP FUNCTION IF EXISTS public.assign_lead_customer_owner(uuid,uuid,text)" in migration
