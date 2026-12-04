@@ -126,10 +126,9 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 /* Keep Streamlit's mobile sidebar above the workspace instead of letting
    WebKit include it in the main flex row and shrink the chat column. */
 [data-testid="stSidebar"]{
- position:fixed!important;top:0!important;left:0!important;bottom:0!important;
- height:100vh!important;height:100dvh!important;
- width:min(21rem,85vw)!important;min-width:min(21rem,85vw)!important;
- max-width:85vw!important;flex:0 0 auto!important;z-index:1001!important;
+ /* Preserve Streamlit's own width and closed/open transform state. */
+ position:fixed!important;top:0!important;bottom:0!important;
+ height:100vh!important;height:100dvh!important;z-index:1001!important;
 }
 [data-testid="stMain"]{
  position:relative!important;flex:1 1 0%!important;
