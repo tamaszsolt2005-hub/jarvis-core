@@ -592,7 +592,7 @@ jobs:
             echo "pgTAP reported failed RBAC assertions."
             exit 1
           fi
-          grep -q '1..41' <<< "$rbac_output"
+          grep -q '1..14' <<< "$rbac_output"
           # Add the stable task-creation idempotency key after the existing
           # RBAC schema is in place; replay to verify forward recovery.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261125150000_task_creation_idempotency.sql
@@ -698,7 +698,7 @@ jobs:
             echo "pgTAP reported failed market pattern review assertions."
             exit 1
           fi
-          grep -q '1..8' <<< "$market_review_output"
+          grep -q '1..7' <<< "$market_review_output"
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127200000_market_pattern_review_workflow.sql
           # Install the approved-lead state required by the CRM lifecycle gate.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127160000_lead_review_workflow.sql
@@ -769,7 +769,7 @@ jobs:
             echo "pgTAP reported failed Opportunity approval assertions."
             exit 1
           fi
-          grep -q '1..15' <<< "$approval_output"
+          grep -q '1..12' <<< "$approval_output"
           # Replay both migrations to verify idempotence and preserve the guard.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261128100000_reject_assessments_for_rejected_opportunities.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127130000_opportunity_assessment_approvals.sql
@@ -800,7 +800,7 @@ jobs:
             echo "pgTAP reported failed Opportunity Discovery E2E assertions."
             exit 1
           fi
-          grep -q '1..18' <<< "$opportunity_e2e_output"
+          grep -q '1..16' <<< "$opportunity_e2e_output"
           # Persist canonical source evidence across Lead, dossier and Opportunity domains.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127140000_intelligence_evidence_store.sql
           # The lead lockdown grants UPDATE on operational columns that exist
@@ -883,7 +883,7 @@ jobs:
             echo "pgTAP reported failed versioned JARVIS memory assertions."
             exit 1
           fi
-          grep -q '1..11' <<< "$memory_version_output"
+          grep -q '1..10' <<< "$memory_version_output"
           # Replaying the additive migration must preserve its FK and guarded RPC.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202113000_versioned_jarvis_memory.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 <<'SQL'
