@@ -24,7 +24,7 @@ def test_versioned_memory_migration_is_additive_and_uses_guarded_invoker_rpc():
         / "20261203140000_remove_jarvis_application_roles.sql"
     ).read_text(encoding="utf-8").lower()
     assert "private.assert_task_approval_principal" in roleless
-    approval_function = roleless.split("CREATE OR REPLACE FUNCTION private.assert_task_approval_principal", 1)[1].split("$function$;", 1)[0]
+    approval_function = roleless.split("create or replace function private.assert_task_approval_principal", 1)[1].split("$function$;", 1)[0]
     assert "trusted_role" not in approval_function
     assert "app_metadata" in roleless  # the migration detects and removes live claim predicates
 
