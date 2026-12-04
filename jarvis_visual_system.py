@@ -10,8 +10,8 @@ from html import escape
 import streamlit as st
 
 _CSS = r"""
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
-:root{--j-bg:#090e17;--j-surface:#0f1623;--j-surface-2:#141d2d;--j-surface-3:#1a2538;--j-line:#222d42;--j-line-strong:#32415c;--j-text:#e9eef6;--j-text-2:#b4c0d4;--j-muted:#8393ad;--j-accent:#4da6ff;--j-accent-strong:#2f8bea;--j-accent-soft:rgba(77,166,255,.12);--j-ok:#3fcf9b;--j-warn:#f0b866;--j-danger:#f2788a;--j-fact:#5bb8ff;--j-hypothesis:#e8b25a;--j-ai:#a78bfa;--j-r-ctl:8px;--j-r-panel:12px;--j-r-hero:18px;--j-font:"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap');
+:root{--j-bg:#090e17;--j-surface:#0f1623;--j-surface-2:#141d2d;--j-surface-3:#1a2538;--j-line:#222d42;--j-line-strong:#32415c;--j-text:#e9eef6;--j-text-2:#b4c0d4;--j-muted:#8393ad;--j-accent:#4da6ff;--j-accent-strong:#2f8bea;--j-accent-soft:rgba(77,166,255,.12);--j-ok:#3fcf9b;--j-warn:#f0b866;--j-danger:#f2788a;--j-fact:#5bb8ff;--j-hypothesis:#e8b25a;--j-ai:#a78bfa;--j-r-ctl:8px;--j-r-panel:12px;--j-r-hero:18px;--j-font:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
 html,body,[data-testid="stApp"],[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stMainBlockContainer"]{background:var(--j-bg)!important;color:var(--j-text)!important;font-family:var(--j-font)!important;font-size:15px;-webkit-font-smoothing:antialiased}
 [data-testid="stAppViewContainer"]{background:var(--j-bg)!important}[data-testid="stHeader"]{background:transparent!important}#MainMenu,footer,[data-testid="stDecoration"]{visibility:hidden;height:0}
 .block-container{max-width:1600px!important;padding:2rem clamp(18px,3vw,48px) 6.5rem!important}[data-testid="stVerticalBlock"]{gap:.85rem}[data-testid="stHorizontalBlock"]{gap:1rem}hr{border-color:var(--j-line)!important}::selection{background:rgba(77,166,255,.35)}
