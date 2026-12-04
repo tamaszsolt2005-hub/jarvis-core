@@ -1537,7 +1537,8 @@ def render_company_research_page(db: Any) -> None:
                 if not isinstance(fact, dict):
                     continue
                 st.markdown(
-                    '<div class="jarvis-evidence-card">'
+                    '<div class="jarvis-evidence-card" data-evidence-kind="fact">'
+                    '<div class="jarvis-evidence-kind fact">Forrásolt tény</div>'
                     f'<div class="jarvis-evidence-label">{html_escape(str(fact.get("category") or "Vállalati tény")[:60])}</div>'
                     f'<div class="jarvis-evidence-text">{html_escape(str(fact.get("fact") or "")[:700])}</div>'
                     '</div>',
@@ -1607,6 +1608,12 @@ def render_company_research_page(db: Any) -> None:
         for pain in pains:
             if not isinstance(pain, dict):
                 continue
+            st.markdown(
+                '<div class="jarvis-evidence-card" data-evidence-kind="hypothesis">'
+                '<div class="jarvis-evidence-kind hypothesis">Hipotézis · ellenőrzendő</div>'
+                '</div>',
+                unsafe_allow_html=True,
+            )
             with st.container(border=True):
                 st.markdown(f"**{str(pain.get('category') or 'Üzleti terület').replace('_', ' ').title()}**")
                 st.write(str(pain.get("statement") or ""))
@@ -2576,6 +2583,11 @@ def main() -> None:
             '</div>',
             unsafe_allow_html=True,
         )
+        theme_label = "☀  Világos téma" if st.session_state.get("jarvis_theme", "dark") != "light" else "☾  Sötét téma"
+        if st.button(theme_label, key="jarvis_theme_toggle", width="stretch"):
+            st.session_state["jarvis_theme"] = "light" if st.session_state.get("jarvis_theme", "dark") != "light" else "dark"
+            st.rerun()
+
         if _auth_login_enabled():
             st.caption(f"Bejelentkezve: {st.session_state.get('_jarvis_auth_session', {}).get('email', '')}")
             if st.button("Kijelentkezés", key="jarvis_auth_logout", width="stretch"):
