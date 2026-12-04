@@ -28,7 +28,7 @@ A meglévő sötét téma maradt az alapértelmezett. A bejelentkezett munkater�
 
 ### Bizonyítékok vizuális jelölése
 
-A cégkutatási dosszié kiemelt ténykártyái `data-evidence-kind="fact"` jelölést és „Forrásolt tény” címkét kaptak. Az üzleti igényhipotézisek külön „Hipotézis · ellenőrzendő” jelölést kapnak, szaggatott borostyán kerettel. Az AI kategória szín- és CSS-szabályai elő vannak készítve; a prototípus demóadataiból nem hoztunk létre új, nem létező üzleti tartalmat.
+A cégkutatási dosszié kiemelt ténykártyái `data-evidence-kind="fact"` jelölést és „Forrásolt tény” címkét kaptak. Az üzleti igényhipotézisek külön „Hipotézis · ellenőrzendő” jelölést kapnak, szaggatott borostyán kerettel. A strukturált illeszkedési értékelés indoklása külön lila „AI-javaslat · ellenőrzendő következtetés” kártyán jelenik meg. Az AI-javaslat továbbra sem forrásolt tény; a prototípus demóadataiból nem hoztunk létre új, nem létező üzleti tartalmat.
 
 ### Meglévő JARVIS oldalakhoz illesztés
 
