@@ -184,8 +184,8 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
     if not approved_leads:
         st.info("Még nincs jóváhagyott lead az ügyfélkapcsolati folyamatban.")
         return
-
-
+ 
+    counts = {stage: 0 for stage in _STAGES}
     for lead in approved_leads:
         state = state_by_lead.get(str(lead["id"]), {})
         stage = str(state.get("stage") or "approved_lead")
@@ -260,7 +260,7 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
         )
         with st.expander(f"{name} · {_STAGES.get(stage, stage)}", expanded=False):
             st.caption(str(lead.get("website") or "Nincs weboldal"))
-            st.write(f"**Következő teendő:** {state.get('next_action') or 'Nincs megadva'}"){state.get('next_action') or 'Nincs megadva'}")
+            st.write(f"**Következő teendő:** {state.get('next_action') or 'Nincs megadva'}")
             if lead_id in overdue_ids:
                 st.warning("A következő teendő határideje lejárt.")
             st.caption(
