@@ -63,7 +63,7 @@ SELECT is(
   'a confirmed Auth user without app_metadata can read shared leads'
 );
 SELECT throws_ok(
-  $INSERT INTO public.leads (company_name,status) VALUES ('Roleless insert','new')$,
+  'INSERT INTO public.leads (company_name,status) VALUES (''Roleless insert'',''new'')',
   '42501', NULL,
   'roleless authentication does not bypass atomic lead creation'
 );
