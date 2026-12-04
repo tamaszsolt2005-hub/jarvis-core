@@ -1520,7 +1520,13 @@ def render_company_research_page(db: Any) -> None:
                 min_card_width=165,
             )
             if assessment.get("rationale"):
-                st.write(assessment["rationale"])
+                st.markdown(
+                    '<div class="jarvis-evidence-card" data-evidence-kind="ai">'
+                    '<div class="jarvis-evidence-kind ai">AI-javaslat · ellenőrzendő következtetés</div>'
+                    f'<div class="jarvis-evidence-text">{html_escape(str(assessment.get("rationale") or "")[:1600])}</div>'
+                    '</div>',
+                    unsafe_allow_html=True,
+                )
             assessment_verification = assessment.get("verification") or {}
             st.caption(
                 "ÁLLÍTÁSTÍPUS: KÖVETKEZTETÉS · Ellenőrzés: "
@@ -1611,12 +1617,12 @@ def render_company_research_page(db: Any) -> None:
             st.markdown(
                 '<div class="jarvis-evidence-card" data-evidence-kind="hypothesis">'
                 '<div class="jarvis-evidence-kind hypothesis">Hipotézis · ellenőrzendő</div>'
+                f'<div class="jarvis-evidence-label">{html_escape(str(pain.get("category") or "Üzleti terület").replace("_", " ").title())}</div>'
+                f'<div class="jarvis-evidence-text">{html_escape(str(pain.get("statement") or "")[:1600])}</div>'
                 '</div>',
                 unsafe_allow_html=True,
             )
             with st.container(border=True):
-                st.markdown(f"**{str(pain.get('category') or 'Üzleti terület').replace('_', ' ').title()}**")
-                st.write(str(pain.get("statement") or ""))
                 verification = pain.get("verification") or {}
                 st.caption(
                     "ÁLLÍTÁSTÍPUS: FELTÉTELEZÉS · Ellenőrzés: "
