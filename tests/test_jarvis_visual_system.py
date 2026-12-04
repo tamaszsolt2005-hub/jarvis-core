@@ -222,3 +222,34 @@ def test_all_ui_html_classes_have_a_shared_css_rule():
             missing[path] = absent
     assert not missing, f"UI classes missing from shared CSS: {missing}"
 
+
+
+def test_theme_injection_supports_light_and_dark_session_preferences(monkeypatch):
+    import jarvis_visual_system
+    from jarvis_visual_system import inject_jarvis_visual_system
+
+    class FakeStreamlit:
+        def __init__(self, theme):
+            self.session_state = {"jarvis_theme": theme}
+            self.markdowns = []
+
+        def markdown(self, value, **_kwargs):
+            self.markdowns.append(value)
+
+    dark = FakeStreamlit("dark")
+    monkeypatch.setattr(jarvis_visual_system, "st", dark)
+    inject_jarvis_visual_system()
+    assert "--j-fact:#5bb8ff" in dark.markdowns[0]
+
+    light = FakeStreamlit("light")
+    monkeypatch.setattr(jarvis_visual_system, "st", light)
+    inject_jarvis_visual_system()
+    assert "color-scheme:light" in light.markdowns[0]
+    assert "--j-bg:#f5f7fa" in light.markdowns[0]
+
+
+def test_evidence_visual_language_distinguishes_fact_hypothesis_and_ai():
+    css = _visual_css()
+    for evidence_kind in ("fact", "hypothesis", "ai"):
+        assert f'data-evidence-kind="{evidence_kind}"' in css
+    assert "border-left:3px dashed var(--j-hypothesis)" in css
