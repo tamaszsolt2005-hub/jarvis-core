@@ -130,6 +130,9 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
  position:fixed!important;top:0!important;bottom:0!important;
  height:100vh!important;height:100dvh!important;z-index:1001!important;
 }
+/* Keep Streamlit's full-width header layer behind the open sidebar so its
+   transparent area cannot intercept taps on the sidebar close control. */
+[data-testid="stHeader"]{z-index:999!important}
 [data-testid="stMain"]{
  position:relative!important;flex:1 1 0%!important;
  width:100%!important;min-width:0!important;max-width:100%!important;
