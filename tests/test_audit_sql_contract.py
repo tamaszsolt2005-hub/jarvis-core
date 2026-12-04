@@ -64,7 +64,7 @@ def test_latest_roleless_migration_rewrites_policy_and_function_role_gates_safel
     assert "caller_role = 'service_role'" in approval
     assert "trusted_role" not in approval
     assert "p_principal is distinct from ('auth:' || caller_id::text)" in approval
-    assert "v_definition ilike '%trusted_role%'" not in normalized
+    assert "v_definition ilike '%trusted_role%'" in normalized
     assert "raise exception 'application-role predicates remain" in normalized
 
 
