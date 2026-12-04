@@ -283,3 +283,8 @@ A Supabase production migrációs naplója már tartalmazza a `20261204104009 / 
 Az Auth-session, az `auth.uid()`-alapú principal/actor-kötés, az RLS, az egyszer használatos jóváhagyási tokenek, az audit és a service-role szerveroldali elkülönítése továbbra is biztonsági követelmény. Ez a szerepkörmentesítés nem jelent anon hozzáférést vagy hitelesítés nélküli globális hozzáférést.
 
 **Rollout-határ:** a fenti adatbázis-ellenőrzés read-only volt. E dokumentálási körben nem történt új migráció-alkalmazás, deploy, worker/scheduler indítás, e-mail-küldés, üzleti adatírás vagy CI-futtatás. A korábbi kódmódosítások a GitHub `main` ágán maradnak; az utolsó ellenőrzött repository commit továbbra is `0a207124579ee2d3333f6b6c37d05cee3275652d`.
+
+
+## UI-frissítés – Claude prototípus integráció
+
+A feltöltött Claude UI-prototípus vizuális irányából bekerült a sötét/világos téma kapcsoló, valamint a forrásolt tények és üzleti hipotézisek eltérő, szemantikus jelölése. A meglévő Streamlit oldalak és biztonsági/adatkezelési útvonalak maradtak az alapok; a prototípus fiktív adatai és demó-gombjai nem kerültek át. Részletek: [Claude UI integrációs napló](docs/JARVIS_CLAUDE_UI_INTEGRATION_2026-12-04.md). A változtatásokhoz tesztek készültek, de ebben a körben nem futott pytest vagy CI, production deploy sem történt.
