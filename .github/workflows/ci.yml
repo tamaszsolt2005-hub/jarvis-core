@@ -234,6 +234,10 @@ jobs:
             fi
           done
           sudo apt-get update
+          # age is packaged in Ubuntu Universe, which is not enabled on every runner image.
+          sudo apt-get install --yes software-properties-common
+          sudo add-apt-repository --yes universe
+          sudo apt-get update
           sudo apt-get install --yes postgresql-client-17 age
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
           export PATH="/usr/lib/postgresql/17/bin:$PATH"
