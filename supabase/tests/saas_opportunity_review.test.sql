@@ -37,7 +37,7 @@ RETURNING id \gset saas_review_rejected_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 
 SELECT ok(
   public.review_saas_opportunity(:'saas_review_candidate_id','under_review','Check demand and implementation evidence') IS NOT NULL,
@@ -56,7 +56,7 @@ RESET ROLE;
 UPDATE public.market_problem_patterns SET status='validated' WHERE id=:'saas_review_pattern_id';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 
 SELECT ok(
   public.review_saas_opportunity(:'saas_review_candidate_id','shortlisted','Two companies support this reusable workflow') IS NOT NULL,
@@ -74,7 +74,7 @@ SELECT throws_ok(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000101","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 SELECT throws_ok(
   format('SELECT public.review_saas_opportunity(%L,''under_review'',''Try to reopen rejected idea'')', :'saas_review_rejected_id'),
   '23514',NULL,'rejected candidates cannot be reopened'
