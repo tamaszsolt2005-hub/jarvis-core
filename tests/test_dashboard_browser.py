@@ -303,6 +303,19 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                             width,
                             sidebar.evaluate("(el) => { const r=el.getBoundingClientRect(); return {x:r.x,right:r.right,width:r.width,transform:getComputedStyle(el).transform}; }"),
                         )
+                        # Capture the workspace width while the sidebar is
+                        # collapsed. Streamlit/WebKit may reserve a few pixels
+                        # inside the viewport; overlay behavior is determined by
+                        # whether opening the sidebar changes this baseline.
+                        main_workspace = mobile_page.locator('[data-testid="stMainBlockContainer"]')
+                        assert main_workspace.count() == 1 and main_workspace.is_visible(), (
+                            "Streamlit main workspace container is missing before sidebar expansion",
+                            width,
+                        )
+                        workspace_width_before = main_workspace.evaluate(
+                            "(el) => el.getBoundingClientRect().width"
+                        )
+
                         open_sidebar_controls.click()
                         mobile_page.wait_for_function(
                             "() => { const el=document.querySelector('[data-testid=stSidebar]'); "
@@ -310,7 +323,6 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                             "return r.width > 1 && r.right > 1 && s.visibility !== 'hidden' && s.display !== 'none'; }",
                             timeout=10000,
                         )
-                        main_workspace = mobile_page.locator('[data-testid="stMainBlockContainer"]')
                         available_testids = mobile_page.locator('[data-testid]').evaluate_all(
                             "(nodes) => nodes.map(node => node.getAttribute('data-testid'))"
                         )
@@ -322,10 +334,10 @@ def test_cross_browser_responsive_dashboard_and_analytics_interactions(tmp_path,
                         main_geometry = main_workspace.evaluate(
                             "(el) => { const r=el.getBoundingClientRect(); return {x:r.x,width:r.width,scrollWidth:document.documentElement.scrollWidth}; }"
                         )
-                        assert main_geometry["width"] >= width - 2, (
+                        assert main_geometry["width"] >= workspace_width_before - 2, (
                             "opening the mobile sidebar must overlay, not squeeze, the chat workspace",
                             width,
-                            main_geometry,
+                            {"before": workspace_width_before, **main_geometry},
                         )
                         assert main_geometry["scrollWidth"] <= width + 1, (
                             "mobile sidebar must not create horizontal page overflow",
