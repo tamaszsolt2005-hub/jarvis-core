@@ -33,7 +33,7 @@ VALUES (:'crm_lead_id','approved');
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 SELECT lives_ok(
   'SELECT public.record_lead_customer_lifecycle_event(' ||
   quote_literal(:'crm_lead_id') || '::uuid,''stage_changed'',''contacted'',NULL,' ||
