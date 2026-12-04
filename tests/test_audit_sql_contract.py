@@ -57,8 +57,8 @@ def test_latest_roleless_migration_rewrites_policy_and_function_role_gates_safel
     assert "auth.uid() is not null" in normalized
     assert "pg_get_functiondef" in normalized
     assert "create or replace function private.assert_task_approval_principal" in normalized
-    approval = migration.split(
-        "CREATE OR REPLACE FUNCTION private.assert_task_approval_principal", 1
+    approval = migration.lower().split(
+        "create or replace function private.assert_task_approval_principal", 1
     )[1].split("$function$;", 1)[0]
     assert "caller_role = 'authenticated'" in approval
     assert "caller_role = 'service_role'" in approval
