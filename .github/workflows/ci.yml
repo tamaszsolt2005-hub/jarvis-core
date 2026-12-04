@@ -960,7 +960,7 @@ jobs:
             echo "pgTAP reported failed SECURITY DEFINER authorization assertions."
             exit 1
           fi
-          grep -q '1..20' <<< "$security_definer_output'
+          grep -q '1..20' <<< "$security_definer_output"
       - name: Verify authenticated and service-role lead ACLs and audit/RBAC catalog postconditions
         shell: bash
         run: |
@@ -980,7 +980,7 @@ jobs:
             echo "pgTAP reported failed JARVIS automation-control security assertions."
             exit 1
           fi
-          grep -q '1..24' <<< "$automation_control_output'
+          grep -q '1..24' <<< "$automation_control_output"
           PGPASSWORD=postgres psql "$catalog_url" --set ON_ERROR_STOP=1 \
             --file supabase/tests/catalog_postconditions.test.sql
           recommendation_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$catalog_url" --set ON_ERROR_STOP=1 --file supabase/tests/company_saas_recommendations.test.sql)"
