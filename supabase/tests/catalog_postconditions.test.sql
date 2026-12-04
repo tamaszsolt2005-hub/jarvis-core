@@ -14,6 +14,10 @@ DECLARE
     'lead_company_aliases', 'lead_contact_candidates'
   ];
 BEGIN
+  IF to_regprocedure('public.list_crm_assignable_users()') IS NOT NULL
+     OR to_regprocedure('public.assign_lead_customer_owner(uuid,uuid,text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'Single-workspace CRM must not expose multi-account owner RPCs';
+  END IF;
   IF to_regclass('public.opportunity_assessments_market_pattern_idx') IS NULL THEN
     RAISE EXCEPTION 'missing market_pattern_id foreign-key covering index on opportunity_assessments';
   END IF;
@@ -539,11 +543,6 @@ BEGIN
     RAISE EXCEPTION 'CRM lifecycle RPC EXECUTE matrix must be authenticated-only';
   END IF;
 
-  IF has_function_privilege('anon','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE')
-     OR has_function_privilege('service_role','public.assign_lead_customer_owner(uuid,uuid,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'CRM owner assignment EXECUTE matrix must be authenticated-only';
-  END IF;
 
   IF has_function_privilege('anon','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE')
      OR has_function_privilege('authenticated','public.record_crm_inbound_reply(uuid,text,text,text)','EXECUTE')
@@ -563,11 +562,6 @@ BEGIN
     RAISE EXCEPTION 'SaaS opportunity review EXECUTE matrix is incorrect';
   END IF;
 
-  IF has_function_privilege('anon','public.list_crm_assignable_users()','EXECUTE')
-     OR NOT has_function_privilege('authenticated','public.list_crm_assignable_users()','EXECUTE')
-     OR has_function_privilege('service_role','public.list_crm_assignable_users()','EXECUTE') THEN
-    RAISE EXCEPTION 'CRM assignable-user directory EXECUTE matrix must be authenticated-only';
-  END IF;
 
   IF has_function_privilege('anon','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.record_lead_email_event(uuid,text,text,text)','EXECUTE')
