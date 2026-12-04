@@ -65,7 +65,7 @@ class _UI:
             "markdown", "write", "divider", "metric",
         }:
             return lambda *args, **kwargs: self.messages.append((name, args))
-        if name in {"container", "form"}:
+        if name in {"container", "form", "popover"}:
             return lambda *args, **kwargs: _Context()
         if name == "expander":
             return lambda *args, **kwargs: self.messages.append((name, args)) or _Context()
