@@ -112,6 +112,7 @@ BEGIN
     WHERE p.prokind = 'f'
       AND n.nspname IN ('public', 'private')
       AND pg_get_functiondef(p.oid) ILIKE '%app_metadata%'
+      AND NOT (n.nspname = 'public' AND p.proname = 'list_crm_assignable_users')
       AND NOT (n.nspname = 'private' AND p.proname = 'assert_task_approval_principal')
   LOOP
     SELECT pg_get_functiondef(function_row.oid) INTO v_definition;
@@ -203,10 +204,40 @@ BEGIN
   RAISE EXCEPTION 'A verified user session or trusted service role is required' USING ERRCODE = '42501';
 END;
 $function$;
--- JARVIS has one shared workspace, not a multi-account CRM assignment model.
--- Remove these optional RPCs whether or not the legacy owner-assignment migration ran.
-DROP FUNCTION IF EXISTS public.assign_lead_customer_owner(uuid,uuid,text);
-DROP FUNCTION IF EXISTS public.list_crm_assignable_users();
+-- The user directory no longer exposes or filters by an application role.
+-- No database object depends on this RPC's old four-column return type.
+DROP FUNCTION public.list_crm_assignable_users();
+CREATE FUNCTION public.list_crm_assignable_users()
+RETURNS TABLE(user_id uuid, email text, display_name text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'crm_user_directory_requires_authenticated_user';
+  END IF;
+
+  RETURN QUERY
+  SELECT u.id,
+         u.email::text,
+         COALESCE(
+           NULLIF(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+           NULLIF(btrim(u.raw_user_meta_data ->> 'name'), ''),
+           u.email
+         )::text
+  FROM auth.users AS u
+  WHERE u.confirmed_at IS NOT NULL
+  ORDER BY COALESCE(
+    NULLIF(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+    NULLIF(btrim(u.raw_user_meta_data ->> 'name'), ''),
+    u.email
+  ), u.id;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.list_crm_assignable_users() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.list_crm_assignable_users() TO authenticated;
 
 -- Fail closed if any active public policy or application function still
 -- consults an application-role claim.
