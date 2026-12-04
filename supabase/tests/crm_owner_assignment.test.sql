@@ -1,11 +1,21 @@
 BEGIN;
-SELECT plan(5);
+SELECT plan(12);
 
 SELECT ok(
-  (SELECT relrowsecurity FROM pg_class WHERE oid='public.lead_customer_lifecycle'::regclass)
-  AND (SELECT relrowsecurity FROM pg_class WHERE oid='public.lead_customer_lifecycle_events'::regclass),
-  'CRM lifecycle and event tables keep RLS enabled'
+  (SELECT relrowsecurity FROM pg_class WHERE oid='public.lead_customer_lifecycle'::regclass),
+  'CRM lifecycle table keeps RLS enabled'
 );
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid='public.lead_customer_lifecycle_events'::regclass),
+  'CRM lifecycle event table keeps RLS enabled'
+);
+SELECT has_column('public','lead_customer_lifecycle','stage','CRM lifecycle stores its stage');
+SELECT has_column('public','lead_customer_lifecycle','next_action','CRM lifecycle stores the next action');
+SELECT has_column('public','lead_customer_lifecycle','next_action_due','CRM lifecycle stores the next-action due date');
+SELECT has_column('public','lead_customer_lifecycle_events','event_type','CRM event history stores event types');
+SELECT has_column('public','lead_customer_lifecycle_events','summary','CRM event history stores human-readable audit summaries');
+SELECT has_column('public','lead_customer_lifecycle_events','actor_id','CRM event history binds changes to the authenticated actor');
+
 SELECT ok(
   to_regprocedure('public.list_crm_assignable_users()') IS NULL,
   'single-workspace CRM does not expose a multi-account user directory'
@@ -20,9 +30,17 @@ SELECT ok(
     JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname='public' AND p.proname='record_lead_customer_lifecycle_event'
       AND has_function_privilege('authenticated',p.oid,'EXECUTE')
-      AND NOT has_function_privilege('anon',p.oid,'EXECUTE')
   ),
-  'lifecycle event writes remain authenticated-only'
+  'authenticated callers can record CRM lifecycle events'
+);
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname='record_lead_customer_lifecycle_event'
+      AND has_function_privilege('anon',p.oid,'EXECUTE')
+  ),
+  'anonymous callers cannot record CRM lifecycle events'
 );
 SELECT ok(
   NOT EXISTS (
