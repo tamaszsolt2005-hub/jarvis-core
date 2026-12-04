@@ -80,7 +80,7 @@ GRANT SELECT ON opportunity_e2e_assessment_payload TO authenticated;
 
 
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 SELECT ok(
   public.review_market_pattern(
     :'opportunity_e2e_pattern_id','validated',
@@ -110,7 +110,7 @@ RETURNING id \gset opportunity_e2e_candidate_
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 
 
 SELECT throws_ok(
@@ -122,7 +122,7 @@ SELECT throws_ok(
 );
 
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000202","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 SELECT ok(
   public.review_saas_opportunity(
     :'opportunity_e2e_candidate_id','under_review',
