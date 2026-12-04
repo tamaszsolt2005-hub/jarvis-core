@@ -122,6 +122,25 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 .jarvis-summary-value{color:var(--j-text);font-size:clamp(1.35rem,2vw,1.8rem);font-weight:650;line-height:1.1;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:760px){.jarvis-summary-grid{gap:10px}.jarvis-summary-metric{min-height:84px;padding:12px}}
 @media(max-width:760px){.jarvis-kpi-grid{gap:12px}.jarvis-kpi-grid>.jarvis-kpi{min-height:128px}}
+@media(max-width:760px){
+/* Keep Streamlit's mobile sidebar above the workspace instead of letting
+   WebKit include it in the main flex row and shrink the chat column. */
+[data-testid="stSidebar"]{
+ position:fixed!important;top:0!important;left:0!important;bottom:0!important;
+ height:100vh!important;height:100dvh!important;
+ width:min(21rem,85vw)!important;min-width:min(21rem,85vw)!important;
+ max-width:85vw!important;flex:0 0 auto!important;z-index:1001!important;
+}
+[data-testid="stMain"]{
+ position:relative!important;flex:1 1 0%!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ margin-left:0!important;
+}
+[data-testid="stMainBlockContainer"]{
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ box-sizing:border-box!important;
+}
+}
 
 """
 
