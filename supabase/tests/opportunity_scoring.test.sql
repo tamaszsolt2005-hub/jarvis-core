@@ -50,7 +50,7 @@ SELECT throws_ok(
 );
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"}}',true);
 SELECT is((SELECT weighted_score FROM public.saas_opportunities WHERE id=:'scored_id'),
           76.50::numeric, 'authenticated user can inspect calculated scores');
 SELECT throws_ok(
