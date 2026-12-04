@@ -250,8 +250,6 @@ def render_lead_review_page(
     can_decide = auth_enabled
     if not auth_enabled:
         st.info("A leadekhez és döntésekhez ellenőrzött Supabase Auth-munkamenet szükséges.")
-    elif not can_decide:
-        
 
     try:
         leads = _load_rows(
