@@ -13,8 +13,11 @@ SELECT has_column('public','lead_customer_lifecycle','stage','CRM lifecycle stor
 SELECT has_column('public','lead_customer_lifecycle','next_action','CRM lifecycle stores the next action');
 SELECT has_column('public','lead_customer_lifecycle','next_action_due','CRM lifecycle stores the next-action due date');
 SELECT has_column('public','lead_customer_lifecycle_events','event_type','CRM event history stores event types');
-SELECT has_column('public','lead_customer_lifecycle_events','summary','CRM event history stores human-readable audit summaries');
-SELECT has_column('public','lead_customer_lifecycle_events','actor_id','CRM event history binds changes to the authenticated actor');
+SELECT ok(
+  has_column('public','lead_customer_lifecycle_events','summary')
+  AND has_column('public','lead_customer_lifecycle_events','actor_id'),
+  'CRM event history stores an audit summary and authenticated actor'
+);
 
 SELECT ok(
   to_regprocedure('public.list_crm_assignable_users()') IS NULL,
