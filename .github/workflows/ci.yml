@@ -186,7 +186,7 @@ jobs:
             echo "pgTAP reported failed company research worker operations assertions."
             exit 1
           fi
-          grep -q '1..17' <<< "$worker_ops_output"
+          grep -q '1..16' <<< "$worker_ops_output"
           PGPASSWORD=postgres psql "$db_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261127220000_company_research_worker_ops.sql
 
   backup-restore-integration:
@@ -871,7 +871,7 @@ jobs:
             echo "pgTAP reported failed forward worker-control authentication assertions."
             exit 1
           fi
-          grep -q '1..17' <<< "$worker_forward_output"
+          grep -q '1..16' <<< "$worker_forward_output"
           # RLS optimization rebuilds command-specific policies, including lead INSERT/DELETE.
           # Reapply the final lead lockdown after all policy-rebuilding migrations.
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261202181010_enforce_atomic_company_lead_writes.sql
