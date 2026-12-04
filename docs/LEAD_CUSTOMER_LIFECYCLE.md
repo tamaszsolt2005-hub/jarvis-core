@@ -46,9 +46,9 @@ Minden esemény append-only előzményként kerül tárolásra. A CRM aktuális 
 
 ## Egyszemélyes, közös CRM-munkaterület
 
-A JARVIS egyetlen közös munkaterületet használ. A CRM nem tartalmaz felhasználói névjegyzéket, felelős-hozzárendelést vagy több Auth-fiók közötti munkamegosztást. A Supabase Auth kizárólag technikai hitelesítési réteg; a CRM-adatok közös munkaterülethez tartoznak, nem külön felhasználói tulajdonhoz.
+A JARVIS egyetlen közös munkaterületet használ. A CRM nem tartalmaz felhasználói névjegyzéket, felelős-hozzárendelési felületet, RPC-t vagy több Auth-fiók közötti munkamegosztást. A Supabase Auth kizárólag technikai hitelesítési réteg; a CRM-adatok közös munkaterülethez tartoznak, nem külön felhasználói tulajdonhoz.
 
-A CRM eseménytörténet a státuszváltozásokat, kézzel rögzített interakciókat és következő teendőket őrzi meg. Az outbound e-mail-küldés ettől továbbra is külön, kikapcsolt funkció.
+A korábbi CRM-migrációból származó owner oszlopok és eseménytípusok adatmegőrzési okból a sémában maradhatnak, de az alkalmazás nem olvassa, nem írja és nem használja őket. Az új migráció a többfiókos owner RPC-ket eltávolítja. A CRM eseménytörténet aktív része a státuszváltozásokat, kézzel rögzített interakciókat és következő teendőket őrzi meg. Az outbound e-mail-küldés ettől továbbra is külön, kikapcsolt funkció.
 
 ## Migráció
 
