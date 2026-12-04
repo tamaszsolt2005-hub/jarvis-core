@@ -49,39 +49,15 @@ def test_crm_overdue_follow_up_rejects_noncanonical_or_invalid_dates(due_value):
 
 
 
-def test_crm_owner_assignment_migration_is_roleless_authenticated_and_audited():
+def test_crm_roleless_migration_removes_multi_account_owner_rpcs():
     from pathlib import Path
 
     migration = Path(
         "supabase/migrations/20261203140000_remove_jarvis_application_roles.sql"
     ).read_text(encoding="utf-8")
-    assert "CREATE FUNCTION public.list_crm_assignable_users()" in migration
-    assert "RETURNS TABLE(user_id uuid, email text, display_name text)" in migration
-    assert "crm_user_directory_requires_authenticated_user" in migration
-    assert "requires_admin_or_operator" in migration
-    assert "requires_authenticated_user" in migration
-    assignable_rpc = migration.split("CREATE FUNCTION public.list_crm_assignable_users()", 1)[1].split("$function$;", 1)[0]
-    assert "raw_app_meta_data" not in assignable_rpc
-    assert "owner_assigned" in Path(
-        "supabase/migrations/20261128120000_crm_owner_assignment.sql"
-    ).read_text(encoding="utf-8")
-
-
-@pytest.mark.parametrize(
-    ("state", "selected_owner", "expected"),
-    [
-        ({"assigned_to": "operator-1"}, "all", True),
-        ({"assigned_to": "operator-1"}, "operator-1", True),
-        ({"assigned_to": "operator-1"}, "operator-2", False),
-        ({}, "unassigned", True),
-        ({"assigned_to": None}, "unassigned", True),
-        ({"assigned_to": "operator-1"}, "unassigned", False),
-    ],
-)
-def test_crm_owner_filter_matches_assigned_and_unassigned_records(state, selected_owner, expected):
-    from lead_customer_dashboard import _matches_owner_filter
-
-    assert _matches_owner_filter(state, selected_owner) is expected
+    assert "DROP FUNCTION IF EXISTS public.list_crm_assignable_users()" in migration
+    assert "DROP FUNCTION IF EXISTS public.assign_lead_customer_owner(uuid,uuid,text)" in migration
+    assert "CREATE FUNCTION public.list_crm_assignable_users()" not in migration
 
 
 def test_crm_inbound_reply_is_a_structured_lifecycle_event_and_advances_responded_stage():
