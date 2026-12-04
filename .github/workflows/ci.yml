@@ -944,7 +944,7 @@ jobs:
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261203140000_remove_jarvis_application_roles.sql
           PGPASSWORD=postgres psql "$audit_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20261204120000_remove_multi_account_crm_owner_assignment.sql
           crm_single_workspace_output="$(PGPASSWORD=postgres psql --no-psqlrc --no-align --tuples-only "$audit_url" --set ON_ERROR_STOP=1 --file supabase/tests/crm_owner_assignment.test.sql)"
-          printf '%s\\n' "$crm_single_workspace_output"
+          printf '%s\n' "$crm_single_workspace_output"
           if grep -q '^not ok ' <<< "$crm_single_workspace_output"; then
             echo "pgTAP reported failed single-workspace CRM assertions."
             exit 1
