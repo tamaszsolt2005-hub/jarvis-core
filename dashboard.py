@@ -1364,14 +1364,6 @@ def render_settings_page() -> None:
 def render_company_research_page(db: Any) -> None:
     """Render a read-only, evidence-first company dossier workspace."""
     render_page_header("Cégkutatási előzmények", "A nyilvános forrásokból összeállított vállalati profilok, üzleti igények és bizonyítékok verziózott archívuma. Ez az oldal kizárólag olvas; nem indít kutatást és nem módosít üzleti rekord.", "CÉGINTELLIGENCIA / KUTATÁSI ELŐZMÉNYEK", streamlit_api=st)
-    if _auth_login_enabled():
-        st.info(
-            "Az egyéni Supabase Auth-munkamenetekhez a cégkutatási előzménytábla "
-            "olvasási jogosultsága még nincs kivezetve. A hozzáférést nem kerülöm meg "
-            "service-role klienssel; külön RLS- és jogosultsági tervezés szükséges."
-        )
-        return
-
     lead_status: dict[str, Any] = {}
     leads = _safe_rows(
         db, "leads", "id,company_name,website,source,created_at", 500, status=lead_status
