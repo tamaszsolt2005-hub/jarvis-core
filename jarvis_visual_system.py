@@ -217,6 +217,40 @@ div[data-testid="stFormSubmitButton"]>button:disabled,
   width:100%!important;
   min-width:0!important;
 }
+/* Small-screen layout: keep sidebar status in document flow and preserve touch scrolling. */
+@media(max-width:760px){
+  [data-testid="stSidebar"] .jarvis-sidebar-status{
+    position:static!important;
+    width:auto!important;
+    margin:18px 0 4px!important;
+  }
+  [data-testid="stSidebar"] [data-testid="stVerticalBlock"]{
+    padding-bottom:12px!important;
+  }
+  [data-testid="stTabs"] [role="tablist"]{
+    scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+  }
+  [data-testid="stTabs"] button[role="tab"]{
+    flex:0 0 auto!important;
+    min-width:max-content!important;
+    padding-left:12px!important;
+    padding-right:12px!important;
+  }
+  [data-testid="stDataFrame"],[data-testid="stDataEditor"],[data-testid="stTable"]{
+    max-width:100%!important;
+    overflow-x:auto!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  [data-testid="stMetric"]{min-width:0!important}
+  [data-testid="stMetricValue"]{overflow-wrap:anywhere!important}
+  [data-testid="stExpander"] summary{
+    min-height:46px!important;
+    align-items:center!important;
+  }
+}
+
 @media(max-width:760px){
   [data-testid="stForm"]{padding:12px!important}
   [data-testid="stDataFrame"],[data-testid="stDataEditor"]{
