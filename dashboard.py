@@ -3051,13 +3051,20 @@ def main() -> None:
             elif memory_action == "history":
                 stage = "JARVIS memória verziótörténete"
                 history = get_memory_history(db, limit=100, **_auth_session_kwargs())
-                memory_notice = "JARVIS MEMÓRIAELŐZMÉNYEK (az inaktív verziók is megmaradnak):\n" + (
-                    "\n".join(
-                        f"- [{'aktív' if item.get('active') else 'archivált'}] "
-                        f"[{item.get('category', 'business_preference')}] {item.get('content', '')}"
-                        for item in history[:50]
+                active_count = sum(1 for item in history if item.get("active"))
+                archived_count = len(history) - active_count
+                memory_notice = (
+                    f"MEMÓRIA-VERZIÓTÖRTÉNET | {active_count} aktív | "
+                    f"{archived_count} archivált\\n"
+                    + (
+                        "\\n".join(
+                            f"- {'🟢 Aktív' if item.get('active') else '⚪ Archivált'} "
+                            f"| {item.get('category', 'business_preference')} | "
+                            f"{item.get('content', '')}"
+                            for item in history[:50]
+                        )
+                        if history else "Még nincs elmentett emlék."
                     )
-                    if history else "Még nincs elmentett emlék."
                 )
             elif memory_action == "forget":
                 stage = "JARVIS memória törlése"
@@ -3070,12 +3077,24 @@ def main() -> None:
                 saved_memories = get_memories(
                     db, "", limit=100, **_auth_session_kwargs()
                 )
-                memory_notice = "JARVIS AKTÍV HOSSZÚ TÁVÚ MEMÓRIÁJA:\n" + (
-                    "\n".join(
-                        f"- [{item.get('category', 'business_preference')}] {item.get('content', '')}"
-                        for item in saved_memories[:50]
+                category_counts: dict[str, int] = {}
+                for item in saved_memories:
+                    category = str(item.get("category") or "business_preference")
+                    category_counts[category] = category_counts.get(category, 0) + 1
+                category_summary = " | ".join(
+                    f"{category}: {count}" for category, count in sorted(category_counts.items())
+                ) or "Nincs még kategorizált emlék"
+                memory_notice = (
+                    f"AKTÍV HOSSZÚ TÁVÚ MEMÓRIA | {len(saved_memories)} elem\\n"
+                    f"Kategóriák: {category_summary}\\n"
+                    + (
+                        "\\n".join(
+                            f"- **{item.get('category', 'business_preference')}** — "
+                            f"{item.get('content', '')}"
+                            for item in saved_memories[:50]
+                        )
+                        if saved_memories else "Még nincs elmentett emlék."
                     )
-                    if saved_memories else "Még nincs elmentett emlék."
                 )
 
             relevant_memories = get_memories(
