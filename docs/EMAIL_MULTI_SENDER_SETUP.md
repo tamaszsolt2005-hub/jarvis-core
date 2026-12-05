@@ -66,9 +66,15 @@ separate security review and explicit approval to enable a real provider.
 
 ## Approval workflow scope
 
-The chat-initiated email approval path is wired to the rotating sender selector.
-The separate lead-linked Email Center approval button remains a draft-review
-decision only: it does not send. That workflow also requires its existing
-recipient permission, suppression and eligibility checks. Connecting that
-button to automatic delivery must be a separate change that preserves those
-checks; approval of a draft alone must never bypass them.
+Both approval paths are wired to the rotating sender selector:
+- Chat-initiated email approval uses the existing chat delivery flow.
+- Lead-linked Email Center approval invokes a service-role-only final eligibility
+  gate, then the same rotating sender selector.
+
+The final gate rechecks that the lead and draft are approved, the recipient
+matches a current non-expired authorized contact permission, the recipient is
+not globally suppressed, and the draft has a secure HTTPS source. A failed
+check blocks delivery. The sender reservation then enforces the per-account
+daily limit and records the outcome. The provider kill switch remains hard
+disabled, so neither path can currently send live email. Do not enable it
+without a separate review and explicit approval.
