@@ -187,4 +187,6 @@ def test_system_control_page_worker_state_error_disables_worker_controls(monkeyp
 
 
 def test_system_control_exposes_market_intelligence_switch():
-    assert "market_intelligence_watch" in page.__dict__["render_system_control_page"].__code__.co_consts
+    import inspect
+
+    assert "market_intelligence_watch" in inspect.getsource(page.render_system_control_page)
