@@ -202,7 +202,7 @@ def render_tasks_page(db: Any) -> None:
     )
     if task_status.get("error"):
         st.error("A feladatlista nem érhető el. Az adatforrás hibáját nem tekintem üres listának.")
-        st.caption(f"Hibatípus: {task_status.get('error_type') or 'ismeretlen'}")
+
         return
 
     now = pd.Timestamp.now(tz="UTC")
@@ -235,7 +235,7 @@ def render_tasks_page(db: Any) -> None:
         st.warning(f"LEJÁRT FELADATOK: {len(overdue_tasks)} nyitott feladat határideje lejárt.")
 
     if not normalized:
-        st.info("Még nincs feladat. A chatben például így hozhatsz létre egyet: Hozz létre feladat: Első feladat; prioritás=normal")
+        st.info("Nincs még feladat.")
 
     if normalized:
         filter_col, sort_col = st.columns([1.2, 1.2], gap="medium")
@@ -297,14 +297,10 @@ def render_tasks_page(db: Any) -> None:
                 "Feladatazonosító": str(item.get("id") or ""),
             })
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
-        st.caption(f"{len(visible)} feladat látható · legfeljebb 500 rekord kerül betöltésre.")
+        st.caption(f"{len(visible)} feladat")
 
     st.subheader("Utánkövetési sor")
-    st.caption(
-        "Csak a még esedékes vagy a következő 7 napban esedékes, igazolt hozzájárulású, "
-        "válasz és leiratkozás nélküli leadek jelennek meg. Ez belső ellenőrzőlista; "
-        "nem küld e-mailt és nem módosít leadállapotot."
-    )
+    st.caption("Érvényes hozzájárulású, válasz és leiratkozás nélküli leadek · következő 7 nap.")
     lead_status: dict[str, Any] = {}
     follow_up_leads = _safe_rows(
         db, "leads",
@@ -339,10 +335,7 @@ def render_tasks_page(db: Any) -> None:
             if crm_task_rows:
                 st.dataframe(pd.DataFrame(crm_task_rows), width="stretch", hide_index=True)
                 overdue_crm = sum(item["Állapot"] == "LEJÁRT" for item in crm_task_rows)
-                st.caption(
-                    f"{len(crm_task_rows)} jóváhagyott leadhez tartozó CRM-teendő · "
-                    f"{overdue_crm} lejárt · a kapcsolt feladatok csak olvasási egyeztetésre szolgálnak."
-                )
+                st.caption(f"{len(crm_task_rows)} CRM-teendő · {overdue_crm} lejárt")
             else:
                 st.info("Nincs rögzített CRM-következő teendő jóváhagyott leadhez.")
         follow_up_queue = build_follow_up_queue(follow_up_leads, days_ahead=7)
@@ -375,10 +368,7 @@ def render_tasks_page(db: Any) -> None:
             if str(item.get("workflow_stage") or "").startswith("outcome_")
         ]
         st.subheader("Eredményalapú következő teendők")
-        st.caption(
-            "A lezárt eredménymérési feladat egyértelmű, rögzített besorolásából készülő "
-            "belső javaslat. A JARVIS nem következtet szabad szövegből és nem kezdeményez kapcsolatfelvételt."
-        )
+        st.caption("Lezárt eredménymérési feladatokból készülő belső javaslatok.")
         if outcome_recommendations:
             for item in outcome_recommendations:
                 st.markdown(f"**{item['task_title']}**")
@@ -394,20 +384,14 @@ def render_tasks_page(db: Any) -> None:
             )
 
     with st.expander("Feladatműveletek a chatben"):
-        st.markdown(
-            "A változtatások nem innen, közvetlenül történnek: a JARVIS előbb megmutatja a pontos "
-            "módosítást, majd külön jóváhagyást kér. Példák:"
-        )
+        st.caption("A módosításokat a chatben, külön jóváhagyással végezheted el.")
         st.code(
             "Módosítsd a feladatot: <UUID>; határidő=2026-12-01; prioritás=high\n"
             "Módosítsd a feladatot: <UUID>; eredmény=Az üzleti igény igazolódott\n"
             "Zárd le a feladatot: <UUID>",
             language="text",
         )
-        st.caption(
-            "Az eredmény a meglévő jegyzethez fűződik; a workflow-szakaszjelölő megmarad. "
-            "Külső e-mail vagy kapcsolatfelvétel ebből az oldalból nem indul."
-        )
+
 
 
 
