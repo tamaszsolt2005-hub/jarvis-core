@@ -83,6 +83,7 @@ from company_research_execution import GeminiUrlContextCompanyResearchProvider
 from opportunity_evaluator import evaluate_opportunity_candidate
 from intelligence_graph import build_graph_snapshot, to_graphviz_dot
 from market_trend_intelligence import build_market_trend_report
+from market_external_intelligence import match_external_signals_to_pains
 from lead_review_dashboard import render_lead_review_page
 from lead_customer_dashboard import render_lead_customer_page
 from lead_email_dashboard import render_email_center
@@ -435,6 +436,24 @@ def render_opportunity_center_page(db: Any) -> None:
         db, "business_pain_hypotheses",
         "id,lead_id,statement,category,confidence,status,evidence,created_at", 500, status=pains_status,
     )
+    external_signals_status: dict[str, Any] = {}
+    external_signals = _safe_rows(
+        db, "market_intelligence_signals",
+        "id,source_key,source_name,source_kind,title,summary,source_url,source_domain,topic_tags,published_at,captured_at,status",
+        300, status=external_signals_status,
+    )
+    external_sources_status: dict[str, Any] = {}
+    external_sources = _safe_rows(
+        db, "market_intelligence_sources",
+        "source_key,display_name,source_kind,enabled,last_fetched_at,last_status,last_error_code",
+        30, status=external_sources_status,
+    )
+    external_runs_status: dict[str, Any] = {}
+    external_runs = _safe_rows(
+        db, "market_intelligence_runs",
+        "id,started_at,completed_at,status,sources_checked,items_seen,items_inserted,errors",
+        20, status=external_runs_status,
+    )
     lead_name_status: dict[str, Any] = {}
     lead_name_rows = _safe_rows(db, "leads", "id,company_name", 500, status=lead_name_status)
     lead_names = {
@@ -521,8 +540,8 @@ def render_opportunity_center_page(db: Any) -> None:
             + ". Ez nem üres eredményt jelent; a tárolási séma és jogosultságok külön fejlesztési lépés."
         )
 
-    intelligence_tab, graph_tab, pain_tab, pattern_tab, trend_tab, idea_tab, evaluation_tab, history_tab, dossier_tab, validation_tab = st.tabs(
-        ["Intelligence áttekintő", "Intelligence Graph", "Cégproblémák", "Ismétlődő mintázatok", "Piaci trendek", "SaaS-ötletek", "Értékelési előnézet", "Döntési előzmények", "Cégdossziék", "Ügyfélvalidáció"]
+    intelligence_tab, graph_tab, pain_tab, pattern_tab, trend_tab, external_tab, idea_tab, evaluation_tab, history_tab, dossier_tab, validation_tab = st.tabs(
+        ["Intelligence áttekintő", "Intelligence Graph", "Cégproblémák", "Ismétlődő mintázatok", "Piaci trendek", "Külső figyelés", "SaaS-ötletek", "Értékelési előnézet", "Döntési előzmények", "Cégdossziék", "Ügyfélvalidáció"]
     )
     with validation_tab:
         st.subheader("Ügyfélvalidáció · interjúk, WTP és pilot")
@@ -807,6 +826,124 @@ def render_opportunity_center_page(db: Any) -> None:
                 "A hiányzó dátum, az elutasított hipotézis és a forrás nélküli rekord nem számít bele. "
                 "A trendjelzés nem validál automatikusan piaci mintázatot és nem pontoz át lehetőséget."
             )
+
+    with external_tab:
+        st.subheader("Külső piaci, technológiai és szabályozási figyelés")
+        st.caption(
+            "A JARVIS nyilvános RSS-forrásokból gyűjt új fejleményeket. "
+            "Az alábbi kapcsolatok kulcsszó-alapú vizsgálati javaslatok, nem bizonyított ok-okozati összefüggések."
+        )
+        if external_signals_status.get("error"):
+            st.warning(
+                "A külső piaci figyelés adattáblái még nem olvashatók. "
+                "Telepítsd a 20261206100000_external_market_intelligence.sql migrációt."
+            )
+        else:
+            latest_run = external_runs[0] if external_runs else {}
+            render_summary_metrics(
+                [
+                    ("Begyűjtött jelzések", len(external_signals)),
+                    ("Aktív RSS-forrás", sum(1 for row in external_sources if row.get("enabled") is True)),
+                    ("Utolsó futás", str(latest_run.get("status") or "Még nem futott")),
+                    ("Utolsó futás új elemei", latest_run.get("items_inserted", 0)),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
+            if external_sources_status.get("error"):
+                st.info("A források állapota most nem olvasható.")
+            else:
+                source_rows = [{
+                    "Forrás": row.get("display_name") or row.get("source_key"),
+                    "Típus": row.get("source_kind"),
+                    "Állapot": {
+                        "ok": "Rendben",
+                        "not_modified": "Nem változott",
+                        "error": "Hiba",
+                        "never": "Még nem futott",
+                    }.get(str(row.get("last_status") or "never"), "Ismeretlen"),
+                    "Utolsó ellenőrzés": row.get("last_fetched_at") or "—",
+                    "Hibakód": row.get("last_error_code") or "—",
+                } for row in external_sources]
+                with st.expander("RSS-források és frissítési állapot", expanded=False):
+                    if source_rows:
+                        st.dataframe(pd.DataFrame(source_rows), width="stretch", hide_index=True)
+                    else:
+                        st.info("Nincs konfigurált RSS-forrás.")
+            if not external_signals:
+                st.info(
+                    "Még nincs begyűjtött külső jelzés. A gyűjtő csak a migráció telepítése, "
+                    "a Supabase GitHub Actions secret-ek beállítása és az automatizmus engedélyezése után indul."
+                )
+            else:
+                matches = match_external_signals_to_pains(external_signals, pains)
+                match_by_id = {item["signal_id"]: item for item in matches}
+                kind_labels = {
+                    "market_news": "Piaci hír",
+                    "technology": "Technológia",
+                    "regulation": "Szabályozás",
+                }
+                external_query = st.text_input(
+                    "Külső jelzés keresése",
+                    placeholder="Cím, forrás, technológia vagy témakör…",
+                    key="jarvis_external_market_search",
+                ).strip().casefold()
+                kind_filter = st.selectbox(
+                    "Jelzés típusa",
+                    options=["Mind", "Piaci hír", "Technológia", "Szabályozás"],
+                    key="jarvis_external_market_kind",
+                )
+                visible_signals = [
+                    row for row in external_signals
+                    if external_query in " ".join((
+                        str(row.get("title") or ""),
+                        str(row.get("summary") or ""),
+                        str(row.get("source_name") or ""),
+                        " ".join(row.get("topic_tags") or []),
+                    )).casefold()
+                    and (kind_filter == "Mind" or kind_labels.get(str(row.get("source_kind"))) == kind_filter)
+                ]
+                st.caption(
+                    f"{len(visible_signals)} / {len(external_signals)} jelzés · "
+                    f"{len(matches)} jelzésnél találtunk lehetséges kapcsolatot a meglévő cégproblémákkal"
+                )
+                for signal in visible_signals:
+                    signal_id = str(signal.get("id") or "")
+                    match = match_by_id.get(signal_id)
+                    title = str(signal.get("title") or "Névtelen jelzés")
+                    with st.expander(
+                        f"{kind_labels.get(str(signal.get('source_kind')), 'Külső jelzés')} · {title[:150]}",
+                        expanded=False,
+                    ):
+                        st.write(str(signal.get("summary") or "A forrás nem adott külön összefoglalót."))
+                        st.caption(
+                            f"Forrás: {signal.get('source_name') or signal.get('source_domain') or '—'} · "
+                            f"Közzétéve: {signal.get('published_at') or 'ismeretlen'} · "
+                            f"Begyűjtve: {signal.get('captured_at') or '—'}"
+                        )
+                        tags = signal.get("topic_tags") if isinstance(signal.get("topic_tags"), list) else []
+                        if tags:
+                            st.caption("Témák: " + " · ".join(str(tag) for tag in tags))
+                        source_url = _safe_research_source_url(signal.get("source_url"))
+                        if source_url:
+                            st.markdown(f"[Eredeti forrás megnyitása]({source_url})")
+                        if match:
+                            st.markdown("**Lehetséges kapcsolódás a JARVIS meglévő cégproblémáihoz**")
+                            for related in match["related_pains"]:
+                                company = lead_names.get(related["company_id"], related["company_id"] or "—")
+                                st.write(
+                                    f"- {company}: {related['pain_category']} · "
+                                    f"közös kifejezések: {', '.join(related['shared_terms'])}"
+                                )
+                            st.caption(
+                                "Kulcsszó-egyezésen alapuló kutatási támpont; "
+                                "nem igazol piaci keresletet vagy ok-okozati kapcsolatot."
+                            )
+                        else:
+                            st.caption("A jelenlegi cégproblémák között nem találtunk elég erős kulcsszó-egyezést.")
+            if not external_runs_status.get("error") and external_runs:
+                with st.expander("Legutóbbi gyűjtési futások", expanded=False):
+                    st.dataframe(pd.DataFrame(external_runs), width="stretch", hide_index=True)
 
     with pattern_tab:
         if patterns_status.get("error"):
