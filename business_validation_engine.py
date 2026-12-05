@@ -74,7 +74,8 @@ def build_business_validation_plan(
         str(item.get("company_id") or item.get("lead_id") or "")
         for item in company_pains or []
         if isinstance(item, dict) and (item.get("company_id") or item.get("lead_id"))
-        and item.get("status") != "rejected"\n        and isinstance(item.get("evidence"), list) and len(item.get("evidence")) > 0
+        and item.get("status") != "rejected"
+        and isinstance(item.get("evidence"), list) and len(item.get("evidence")) > 0
     }
     company_ids.update(item["company_id"] for item in valid_interviews)
     interview_companies = {item["company_id"] for item in valid_interviews}
