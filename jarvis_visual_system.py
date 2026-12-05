@@ -292,6 +292,55 @@ div[data-testid="stFormSubmitButton"]>button:disabled,
 }
 
 
+/* Shared page title and section hierarchy. */
+[data-testid="stHeading"]:has(h1){
+  padding:0 0 13px!important;
+  margin:0 0 5px!important;
+  border-bottom:1px solid var(--j-line)!important;
+}
+[data-testid="stHeading"]:has(h1) h1{
+  max-width:1100px;
+  overflow-wrap:anywhere;
+  text-wrap:balance;
+}
+[data-testid="stHeading"]:has(h2){
+  padding:0 0 7px!important;
+  margin:1.55rem 0 .45rem!important;
+  border-bottom:1px solid var(--j-line)!important;
+}
+[data-testid="stHeading"]:has(h3){margin-top:1.05rem!important}
+[data-testid="stHeading"]+[data-testid="stCaptionContainer"]{
+  margin-top:5px!important;
+  margin-bottom:17px!important;
+}
+.jarvis-page-eyebrow{
+  display:block;
+  width:fit-content;
+  max-width:100%;
+  padding:4px 9px;
+  margin:0 0 8px!important;
+  border:1px solid color-mix(in srgb,var(--j-accent) 24%,transparent);
+  border-radius:6px;
+  background:var(--j-accent-soft);
+  color:var(--j-accent)!important;
+  line-height:1.25!important;
+}
+[data-testid="stMarkdownContainer"] h2{
+  scroll-margin-top:90px;
+}
+@media(max-width:760px){
+  [data-testid="stHeading"]:has(h1){padding-bottom:10px!important}
+  [data-testid="stHeading"]:has(h1) h1{
+    font-size:clamp(1.55rem,7vw,1.9rem)!important;
+    line-height:1.18!important;
+  }
+  [data-testid="stHeading"]:has(h2){margin-top:1.25rem!important}
+  [data-testid="stHeading"]+[data-testid="stCaptionContainer"]{
+    margin-bottom:13px!important;
+  }
+}
+
+
 """
 
 
