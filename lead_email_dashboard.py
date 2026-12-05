@@ -258,7 +258,7 @@ def render_email_center(
     model_name_fn: Any,
 ) -> None:
     """Render the email drafting and approval workspace; delivery is never invoked."""
-    render_page_header("E-mail központ", "Minden piszkozat egy jóváhagyott leadhez tartozik. Itt lehet szerkeszteni és külön jóváhagyni; a jóváhagyás nem indít küldést.", "ÜGYFÉLMŰKÖDÉS / KOMMUNIKÁCIÓ", streamlit_api=st)
+    render_page_header("E-mail központ", "Jóváhagyás után a rendszer a napi keretek alapján választ feladót és küld, ha az e-mail-küldés engedélyezett.", "E-MAIL", streamlit_api=st)
     can_edit = auth_enabled
     if not can_edit:
         st.info("A szerkesztéshez és döntéshez Supabase Auth-munkamenet szükséges.")
