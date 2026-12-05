@@ -2971,9 +2971,25 @@ def main() -> None:
             f"JARVIS beszélgetés · {len(st.session_state.chat)} üzenet",
             expanded=True,
         ):
-            for role, message in st.session_state.chat:
-                with st.chat_message(role):
-                    st.markdown(message)
+            chat_search = st.text_input(
+                "Keresés a beszélgetésben",
+                placeholder="Keress korábbi kérdésre vagy válaszra…",
+                key="jarvis_chat_history_search",
+            ).strip().casefold()
+            visible_chat = [
+                (role, message) for role, message in st.session_state.chat
+                if not chat_search or chat_search in str(message).casefold()
+            ]
+            st.caption(
+                f"{len(visible_chat)} / {len(st.session_state.chat)} üzenet látható"
+                + (" · a keresés csak a megjelenítést szűri" if chat_search else "")
+            )
+            if not visible_chat:
+                st.info("Nincs a keresésnek megfelelő üzenet.")
+            else:
+                for role, message in visible_chat:
+                    with st.chat_message(role):
+                        st.markdown(message)
 
     prompt = st.chat_input("Írj üzenetet a JARVIS-nak...")
     if prompt:
