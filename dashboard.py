@@ -2926,6 +2926,19 @@ def retrieve_context(db: Any, question: str) -> tuple[str, list[str]]:
             market_rows.sort(
                 key=lambda row: str(row.get("captured_at") or ""), reverse=True
             )
+            preferred_market_kind = (
+                "regulation" if any(term in q for term in ("szabályoz", "jogszab", "ai act", "gdpr", "compliance"))
+                else "technology" if any(term in q for term in ("technológ", "technology", "ai", "szoftver", "software"))
+                else "market_news" if any(term in q for term in ("piac", "market", "kereslet", "iparág"))
+                else None
+            )
+            if preferred_market_kind:
+                preferred_rows = [
+                    row for row in market_rows
+                    if row.get("source_kind") == preferred_market_kind
+                ]
+                if preferred_rows:
+                    market_rows = preferred_rows
             if not market_rows:
                 sections.append(
                     "KÜLSŐ PIACI INTELLIGENCIA: még nincs begyűjtött RSS-jelzés. "
