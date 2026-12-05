@@ -2728,6 +2728,7 @@ def retrieve_context(db: Any, question: str) -> tuple[str, list[str]]:
         "szabályozás", "jogszabály", "ai act", "gdpr", "újdonság",
         "új fejlemény", "külső figyel", "saaS", "saas", "iparági változás",
         "piaci változás", "új technológia", "új technológiák",
+        "market intelligence", "market", "markets", "technology", "regulation", "news",
     ))
     wants_logs = wants_all or wants_analytics or any(x in q for x in ("napló", "aktivit", "hiba", "rendszer"))
     wants_ranking = wants_opportunities or any(x in q for x in ("rangsor", "rangsorol", "pontoz", "priorit", "legjobb lead", "legjobb cég", "melyik lead", "weboldal"))
@@ -2971,7 +2972,6 @@ def retrieve_context(db: Any, question: str) -> tuple[str, list[str]]:
                 matches = match_external_signals_to_pains(
                     market_rows, pain_rows, company_contexts=company_contexts
                 )
-                match_by_signal = {item["signal_id"]: item for item in matches}
                 safe_market_rows = [{
                     "type": row.get("source_kind"),
                     "title": str(row.get("title") or "")[:300],
