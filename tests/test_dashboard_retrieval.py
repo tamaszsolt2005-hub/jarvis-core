@@ -1,5 +1,6 @@
 """Behavioral tests for schema-tolerant, read-only Supabase retrieval."""
 import ast
+import json
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "dashboard.py").read_text(encoding="utf-8")
 TREE = ast.parse(SOURCE)
 _NAMESPACE = {
-    "Any": Any, "pd": pd, "safe_get": safe_get, "close_response": close_response,
+    "Any": Any, "pd": pd, "json": json, "safe_get": safe_get, "close_response": close_response,
     "_auth_session_kwargs": lambda: {},
 }
 
