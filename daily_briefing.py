@@ -11,6 +11,7 @@ from lead_workflow import build_lead_workflow_recommendations
 from crm_outcome_learning import build_crm_outcome_learning_report
 from evidence_quality_calibration import build_evidence_quality_report
 from opportunity_evidence_audit import build_opportunity_evidence_audits
+from market_trend_intelligence import build_market_trend_report
 from human_decision_benchmark import (
     attach_lead_review_predictions_to_outcomes,
     build_human_decision_benchmark,
@@ -207,6 +208,20 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
     except Exception as exc:
         opportunity_audit_available = False
         report_error(exc, module="daily_briefing", operation="opportunity_evidence_audit")
+
+    market_trend_available = True
+    market_trend_report: dict[str, Any] = {}
+    try:
+        pain_rows = db.table("business_pain_hypotheses").select(
+            "id,lead_id,category,status,evidence,created_at"
+        ).order("created_at", desc=True).limit(3000).execute().data or []
+        market_trend_report = build_market_trend_report(
+            pain_rows, now=datetime.now(LOCAL_TZ), window_days=30,
+            min_signals=3, min_companies=2,
+        )
+    except Exception as exc:
+        market_trend_available = False
+        report_error(exc, module="daily_briefing", operation="market_trend_intelligence")
 
     research_leads = []
     for row in leads:
@@ -453,6 +468,37 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
                 ) + "."
             )
         lines.append("- Az audit csak explicit módon rögzített bizonyítékot és ellentmondást mutat; nem állítja, hogy a fel nem jegyzett ellentmondás nem létezik. Csak olvas, nem módosít opportunity-t vagy pontszámot.")
+
+    lines += ["", "## Piaci trendfigyelés – forrásolt cégprobléma-jelzések"]
+    if not market_trend_available:
+        lines.append("- A piaci trendadatok most nem olvashatók; ez nem jelent nulla piaci jelzést.")
+    elif not market_trend_report.get("trends"):
+        lines.append("- Még nincs elegendő időbélyegzett, forrásolt cégprobléma a trendfigyeléshez.")
+    else:
+        trend_labels = {
+            "rising": "erősödő jelzés",
+            "new_signal": "új jelzés",
+            "stable": "stabil",
+            "declining": "gyengülő jelzés",
+            "insufficient_data": "kevés adat",
+        }
+        interpreted = [
+            item for item in market_trend_report["trends"]
+            if item["eligible_for_interpretation"]
+        ]
+        for item in interpreted[:8]:
+            lines.append(
+                f"- {item['category']}: {trend_labels[item['direction']]}; "
+                f"új jelzés {item['current_signal_count']} / előző időablak "
+                f"{item['previous_signal_count']} cégprobléma, "
+                f"jelenleg {item['current_company_count']} különböző cégtől."
+            )
+        if not interpreted:
+            lines.append("- A vizsgált kategóriákban még nincs legalább 3 jelzés és 2 különböző cég az értelmezéshez.")
+        lines.append(
+            "- A trend a JARVIS-ba újonnan bekerült, forrásolt cégprobléma-jelzéseket méri; "
+            "nem reprezentatív teljes piaci statisztika, és nem validál automatikusan üzleti lehetőséget."
+        )
 
     lines += ["", "## Kiemelt nyitott feladatok"]
     lines += [f"- {x.get('title') or 'Névtelen feladat'} (prioritás: {x.get('priority')})" for x in priority_tasks[:10]]
