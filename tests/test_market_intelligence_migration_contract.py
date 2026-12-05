@@ -17,6 +17,11 @@ def test_external_market_intelligence_migration_is_shared_read_only_and_service_
     assert "VALUES ('market_intelligence_watch', false" in sql
     assert "competitor" not in sql.casefold()
 
+    rpc_sql = (ROOT / "supabase/migrations/20261206110000_extend_market_intelligence_automation_rpc.sql").read_text(encoding="utf-8")
+    assert "market_intelligence_watch" in rpc_sql
+    assert "v_control_count > 6" in rpc_sql
+    assert "auth.uid() IS NULL" in rpc_sql
+
 
 def test_external_market_worker_is_scheduled_but_fail_closed():
     workflow = (ROOT / ".github/workflows/external-market-intelligence.yml").read_text(encoding="utf-8")
