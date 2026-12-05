@@ -63,6 +63,8 @@ def render_system_control_page(
          "A meglévő adatok változásait figyeli, és egy technikai pillanatképet frissít. Nem módosít leadet vagy feladatot, nem küld üzenetet és nem indít külső megkeresést."),
         ("global_lead_research", "Globális cégkutatás",
          "Nyilvános céges információkat kutat; nem ad kapcsolatfelvételi engedélyt és nem küld e-mailt."),
+        ("market_intelligence_watch", "Külső piaci intelligencia",
+         "Hatóránként nyilvános RSS-forrásokból piaci, technológiai és EU-s/magyar szabályozási híreket gyűjt. Nem kutat célzottan versenytársakat, nem küld megkeresést, és nem pontoz át automatikusan lehetőségeket."),
     )
     try:
         automation_state = load_automation_controls_state(db)
