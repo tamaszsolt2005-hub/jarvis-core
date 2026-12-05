@@ -382,6 +382,7 @@ def render_email_center(
         f"Elutasított ({len(rejected_drafts)})",
         "Stílusprofil",
         "Engedélyek és küldési sor",
+        "Feladói fiókok",
     ])
 
     with tabs[0]:
@@ -752,5 +753,95 @@ def render_email_center(
         feedback = _rows(db, "email_style_feedback", "category,note,created_at", 100)
         for item in feedback[:20]:
             st.caption(f"{_FEEDBACK_LABELS.get(item.get('category'), item.get('category'))}: {item.get('note')}")
+
+
+    with tabs[6]:
+        st.markdown("**Kimenő feladói fiókok**")
+        st.caption("A jelszavak és API-kulcsok kizárólag szerveroldali titkokban tárolhatók. Az adatbázis csak a titok nevét (prefixét) tárolja.")
+        try:
+            sender_accounts = _rows(
+                db, "email_sender_accounts",
+                "id,sender_email,provider,from_name,secret_prefix,smtp_host,smtp_port,daily_limit,enabled,created_at",
+                500,
+            )
+            from email_sender_accounts import _local_day
+            today = _local_day()
+            sender_stats = _rows(
+                db, "email_sender_daily_stats",
+                "sender_account_id,local_day,sent_count,reserved_count,updated_at",
+                5000,
+            )
+            sender_stats = [row for row in sender_stats if str(row.get("local_day")) == today]
+            stats_by_account = {str(row.get("sender_account_id")): row for row in sender_stats}
+            st.caption(f"Napi statisztika napja: {today} · időzóna: {get_secret('EMAIL_STATS_TIMEZONE', 'Europe/Budapest') or 'Europe/Budapest'}")
+            total_sent = sum(int(row.get("sent_count") or 0) for row in sender_stats)
+            total_reserved = sum(int(row.get("reserved_count") or 0) for row in sender_stats)
+            st.metric("Mai összes küldés", total_sent)
+            st.caption(f"Folyamatban lévő foglalások: {total_reserved}")
+            if can_edit:
+                with st.expander("Új feladói cím hozzáadása", expanded=not sender_accounts):
+                    with st.form("email_sender_account_add"):
+                        sender_email = st.text_input("Feladó e-mail-cím")
+                        sender_provider = st.selectbox("Küldési szolgáltató", ["smtp", "resend"])
+                        sender_from_name = st.text_input("Feladó megjelenített neve", value="JARVIS", max_chars=120)
+                        sender_secret_prefix = st.text_input("Szerveroldali titok prefixe", placeholder="EMAIL_ACCOUNT_ONE")
+                        sender_daily_limit = st.number_input("Napi limit ennél a címnél", min_value=1, max_value=10000, value=30, step=1)
+                        sender_smtp_host = st.text_input("SMTP host (SMTP esetén)", value="smtp.gmail.com")
+                        sender_smtp_port = st.number_input("SMTP port", min_value=1, max_value=65535, value=587, step=1)
+                        sender_add = st.form_submit_button("Feladó hozzáadása")
+                    if sender_add:
+                        try:
+                            import re
+                            normalized_sender = sender_email.strip().lower()
+                            normalized_prefix = sender_secret_prefix.strip().upper()
+                            if not _email(normalized_sender):
+                                raise ValueError("Érvényes feladói e-mail-cím szükséges.")
+                            if not re.fullmatch(r"[A-Z][A-Z0-9_]{2,63}", normalized_prefix):
+                                raise ValueError("A titok prefixe 3–64 karakteres, nagybetűvel kezdődő azonosító legyen.")
+                            account_values = {
+                                "sender_email": normalized_sender,
+                                "provider": sender_provider,
+                                "from_name": sender_from_name.strip() or "JARVIS",
+                                "secret_prefix": normalized_prefix,
+                                "smtp_host": sender_smtp_host.strip() if sender_provider == "smtp" else None,
+                                "smtp_port": int(sender_smtp_port),
+                                "daily_limit": int(sender_daily_limit),
+                                "enabled": True,
+                            }
+                            db.table("email_sender_accounts").insert(account_values).execute()
+                            st.success("A feladó hozzáadva. A hozzá tartozó szerveroldali titkot még konfigurálni kell; addig nem használható küldésre.")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"A feladó nem menthető ({type(exc).__name__}): {str(exc)[:180]}")
+            if not sender_accounts:
+                st.info("Még nincs feladói fiók rögzítve.")
+            for account in sender_accounts:
+                account_id = str(account.get("id") or "")
+                stat = stats_by_account.get(account_id, {})
+                sent_count = int(stat.get("sent_count") or 0)
+                reserved_count = int(stat.get("reserved_count") or 0)
+                daily_limit = int(account.get("daily_limit") or 0)
+                with st.container(border=True):
+                    st.markdown(f"**{account.get('sender_email')}** · {account.get('provider')}")
+                    st.caption(f"Ma elküldve: {sent_count} · foglalva: {reserved_count} · napi limit: {daily_limit} · állapot: {'aktív' if account.get('enabled') else 'szüneteltetve'}")
+                    st.progress(min(1.0, sent_count / daily_limit) if daily_limit > 0 else 0.0)
+                    if can_edit:
+                        with st.form(f"email_sender_account_update_{account_id}"):
+                            updated_limit = st.number_input("Napi limit", min_value=1, max_value=10000, value=max(1, daily_limit), step=1, key=f"sender_limit_{account_id}")
+                            updated_enabled = st.checkbox("Aktív", value=bool(account.get("enabled")), key=f"sender_enabled_{account_id}")
+                            account_update = st.form_submit_button("Feladó beállításainak mentése")
+                        if account_update:
+                            try:
+                                db.table("email_sender_accounts").update({
+                                    "daily_limit": int(updated_limit),
+                                    "enabled": bool(updated_enabled),
+                                }).eq("id", account_id).execute()
+                                st.success("Feladói beállítások mentve.")
+                                st.rerun()
+                            except Exception as exc:
+                                st.error(f"A feladó beállításai nem menthetők ({type(exc).__name__}).")
+        except Exception as exc:
+            st.warning("A többfeladós e-mail-modul adatbázis-migrációja még nincs telepítve vagy nem érhető el.")
+            st.caption(f"Hibatípus: {type(exc).__name__}")
 
     st.caption(f"AI-modell: {str(model_name_fn())[:120]}. Küldés nincs bekapcsolva; e-mail-küldés nincs végrehajtva ezen az oldalon.")
