@@ -503,3 +503,55 @@ def test_decision_learning_report_keeps_partial_source_failures_explicit():
     assert report["benchmark_available"] is False
     assert report["benchmark"] is None
     assert report["read_only"] is True
+
+
+
+def test_external_market_analytics_reads_are_bounded_to_selected_period():
+    from datetime import datetime, timezone
+    import jarvis_analytics as analytics
+
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    end = datetime(2026, 12, 5, tzinfo=timezone.utc)
+
+    class Result:
+        data = [{"id": "signal-1", "source_kind": "regulation"}]
+
+    class Query:
+        def __init__(self):
+            self.filters = []
+
+        def select(self, fields):
+            self.fields = fields
+            return self
+
+        def gte(self, key, value):
+            self.filters.append(("gte", key, value))
+            return self
+
+        def lte(self, key, value):
+            self.filters.append(("lte", key, value))
+            return self
+
+        def limit(self, value):
+            self.limit_value = value
+            return self
+
+        def execute(self):
+            return Result()
+
+    class DB:
+        def table(self, name):
+            assert name == "market_intelligence_signals"
+            self.query = Query()
+            return self.query
+
+    db = DB()
+    rows = analytics._read_analytics_rows(
+        db, "market_intelligence_signals", "id,source_kind,captured_at",
+        start_utc=start, end_utc=end, date_column="captured_at", limit=5000,
+    )
+
+    assert rows == [{"id": "signal-1", "source_kind": "regulation"}]
+    assert db.query.fields == "id,source_kind,captured_at"
+    assert db.query.limit_value == 5000
+    assert [item[0] for item in db.query.filters] == ["gte", "lte"]
