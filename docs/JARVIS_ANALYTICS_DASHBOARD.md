@@ -37,7 +37,7 @@ Részletes leírás: [CRM döntési tanulás és üzleti eredmény-visszacsatol�
 
 Az Analitika oldal külön, csak olvasási panelen jeleníti meg a meglévő CRM Outcome Learning és Human Decision Benchmark eredményeit.
 
-- A CRM outcome a jóváhagyott leadek aktuális CRM-életciklusából és a lezárt, strukturált eredménymérési feladatokból készül.
+- A CRM outcome a leadek rögzített CRM-életciklusából és a lezárt, strukturált eredménymérési feladatokból készül.
 - Pozitív, negatív, engagement, no-response, unknown és conflicting kategóriákat különít el. A válaszhiány nem negatív eredmény; az ellentmondó CRM/task jelek kimaradnak a tanulási csoportokból.
 - A legalább 3 pozitív/negatív döntési mintát tartalmazó csoportok iparág, kutatási bizonyosság és korábbi belső ajánlási szakasz szerint jelennek meg.
 - Az emberi review benchmark a döntés előtt, adatbázis-trigger által rögzített prediction snapshotokat használja. A későbbi CRM-eredményhez csak az eredmény időpontjánál nem későbbi snapshot kapcsolható.
