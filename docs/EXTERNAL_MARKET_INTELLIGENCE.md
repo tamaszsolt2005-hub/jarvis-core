@@ -66,11 +66,11 @@ A napi vezetői briefing a legfrissebb külső jelzésekből rövid összefoglal
 
 ## Telepítés és aktiválás
 
-1. A \`20261206100000_external_market_intelligence.sql\` migrációt először izolált/staging Supabase környezetben kell alkalmazni és ellenőrizni. Production DB-re ez a fejlesztés nem alkalmazta.
+1. A \`20261206100000_external_market_intelligence.sql\`, \`20261206110000_extend_market_intelligence_automation_rpc.sql\`, \`20261206120000_expand_external_market_intelligence_sources.sql\` és \`20261206130000_localize_hungarian_regulation_feed.sql\` migrációkat ebben a sorrendben, először izolált/staging Supabase környezetben kell alkalmazni és ellenőrizni. Production DB-re ez a fejlesztés nem alkalmazta.
 2. A GitHub Actions repository secrets között ellenőrizni kell a meglévő Supabase URL-t és service-role secretet. A secret értéke nem kerül a repositoryba.
 3. A workflow az alapértelmezett ágra történő bekerülés után hatóránként indulhat.
 4. A Rendszervezérlő oldalon a **Külső piaci intelligencia** kapcsolót külön, indoklással kell engedélyezni.
-5. Az első sikeres futás után az Opportunity Centerben ellenőrizhető a forrásállapot, a jelzések és a kapcsolódó cégproblémák.
+5. Az első sikeres futás után az Opportunity Centerben ellenőrizhető a forrásállapot, a jelzések, a kapcsolódó cégdossziék, problémahipotézisek, piaci mintázatok és SaaS-ötletek.
 
 ## Tesztelési állapot
 
