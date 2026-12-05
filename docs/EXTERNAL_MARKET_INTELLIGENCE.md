@@ -75,3 +75,32 @@ A napi vezetői briefing a legfrissebb külső jelzésekből rövid összefoglal
 ## Tesztelési állapot
 
 A parser, URL-normalizálás, feed-allowlist, ETag, forrás-kapcsolat, duplikáció és worker-kapcsoló tesztjei bekerültek a repositoryba. A célzott tesztcsomag és a migráció izolált Supabase környezetben történő alkalmazása még hátravan. GitHub Actions futtatást nem indítottunk.
+
+
+## Állapot és folytatási pont – félretéve, helyi gépes ellenőrzésre vár
+
+**Állapot: a kód és a dokumentáció elkészült, az automatikus külső adatgyűjtés nincs aktiválva.** A fejlesztést itt szándékosan megállítjuk addig, amíg a fejlesztői gép és az izolált Supabase-környezet ismét elérhető.
+
+### Eddig elkészült
+- A külső RSS-források és a hatórás GitHub Actions ütemezés kódja bekerült.
+- A jelzések összevetése a JARVIS cégdossziéival, problémahipotéziseivel, piaci mintázataival és SaaS-ötleteivel bekötve.
+- A piaci jelzések megjelenítése az Opportunity Centerben, a JARVIS chat kontextusában, a napi briefingben és az Analitikában.
+- A négy szükséges adatbázis-migráció és a célzott tesztek elkészültek.
+
+### Folytatás, amikor a fejlesztői gép elérhető
+1. A négy migráció alkalmazása kizárólag az izolált helyi Supabase-környezetben, ebben a sorrendben:
+   - `20261206100000_external_market_intelligence.sql`
+   - `20261206110000_extend_market_intelligence_automation_rpc.sql`
+   - `20261206120000_expand_external_market_intelligence_sources.sql`
+   - `20261206130000_localize_hungarian_regulation_feed.sql`
+2. A célzott piaci intelligencia-, dashboard- és analitikai tesztek futtatása; a hibák javítása és az eredmények dokumentálása.
+3. Ellenőrizni, hogy a források és a futásállapotok helyesen jelennek-e meg a felületen.
+4. Csak ezután, külön egyeztetéssel lehet a workflow-t az alapértelmezett ágra vinni, majd az automatizmust engedélyezni a Rendszervezérlőben.
+
+### Amíg ez nincs elvégezve
+- Ne engedélyezd a `market_intelligence_watch` automatizmust.
+- Ne alkalmazd a migrációkat hosted vagy production Supabase-adatbázisra.
+- Ne tekintsd a hatórás gyűjtést működő, aktív szolgáltatásnak.
+- Ne nyiss PR-t, ne merge-ölj és ne indíts élesítést külön jóváhagyás nélkül.
+
+**Folytatás innen:** először a négy migráció izolált helyi alkalmazása és a célzott tesztek. A fejlesztés jelenleg parkolópályán van; nincs szükség most semmilyen helyi műveletre.
