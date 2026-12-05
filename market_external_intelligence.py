@@ -185,11 +185,10 @@ def _canonical_url(raw: str) -> str | None:
             return None
         host = parts.hostname.casefold().rstrip(".")
         try:
-            address = ipaddress.ip_address(host)
-        except ValueError:
-            address = None
-        if address is not None and not address.is_global:
+            ipaddress.ip_address(host)
             return None
+        except ValueError:
+            pass
         if host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local")):
             return None
         query = [
