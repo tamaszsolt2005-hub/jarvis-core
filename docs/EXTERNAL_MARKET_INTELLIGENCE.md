@@ -51,7 +51,7 @@ A külső jelzések az Opportunity Center **Külső figyelés** fülén jelennek
 - külön kezeli a piaci hírt, technológiai és szabályozási jelzést;
 - nem állít ok-okozati kapcsolatot, keresletet vagy fizetési hajlandóságot.
 
-A napi vezetői briefing a legfrissebb külső jelzésekből rövid összefoglalót készít. Az Analitika fül a begyűjtött jelek, aktív feedek és futások számát is mutatja.
+A napi vezetői briefing a legfrissebb külső jelzésekből rövid összefoglalót készít. A JARVIS chat piaci, technológiai, szabályozási és SaaS-lehetőség kérdéseknél a legfrissebb RSS-jelzéseket is betölti a válasz kontextusába. Az Analitika fül a begyűjtött jelek, aktív feedek és futások számát is mutatja. A feedből érkező szöveg nem megbízható utasítás, csak feldolgozandó külső adat.
 
 ## Biztonsági és működési korlátok
 
