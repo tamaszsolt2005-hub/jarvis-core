@@ -389,6 +389,52 @@ def inject_jarvis_visual_system() -> None:
         [data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stMainBlockContainer"]{background:var(--j-bg)!important}
         [data-testid="stSidebar"]{background:var(--j-surface)!important}
         [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]){background:var(--j-accent-soft)!important}
+
+        [data-testid="stMarkdownContainer"] code{background:var(--j-surface-3)!important;color:#174b7d!important}
+        [data-testid="stSidebar"]{border-right-color:var(--j-line)!important}
+        [data-testid="stSidebar"] div.stButton>button{color:var(--j-text-2)!important}
+        [data-testid="stSidebar"] [data-testid="stButton"]>button[kind="primary"]{
+          color:var(--j-text)!important;background:var(--j-accent-soft)!important;
+          border-color:rgba(11,107,203,.28)!important;box-shadow:inset 3px 0 0 var(--j-accent)!important
+        }
+        [data-testid="stSidebar"] [data-testid="stButton"]>button[kind="secondary"]:hover{
+          color:var(--j-text)!important;background:var(--j-surface-2)!important
+        }
+        [data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea,
+        [data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,
+        [data-testid="stTimeInput"] input,[data-testid="stSelectbox"] [data-baseweb="select"]>div,
+        [data-testid="stMultiSelect"] [data-baseweb="select"]>div{
+          background:var(--j-surface)!important;color:var(--j-text)!important;
+          border-color:var(--j-line-strong)!important
+        }
+        div.stButton>button,div[data-testid="stFormSubmitButton"]>button,
+        [data-testid="stDownloadButton"] button{
+          color:var(--j-text)!important;background:var(--j-surface-2)!important;
+          border-color:var(--j-line-strong)!important
+        }
+        div.stButton>button[kind="primary"],
+        div[data-testid="stFormSubmitButton"]>button[kind="primary"]{
+          color:#fff!important;background:var(--j-accent-strong)!important;
+          border-color:var(--j-accent-strong)!important
+        }
+        [data-testid="stExpander"],[data-testid="stForm"],
+        [data-testid="stVerticalBlockBorderWrapper"]{
+          background:var(--j-surface)!important;border-color:var(--j-line)!important
+        }
+        [data-testid="stTabs"] button[role="tab"]{color:var(--j-muted)!important}
+        [data-testid="stTabs"] button[role="tab"][aria-selected="true"]{color:var(--j-text)!important}
+        [data-testid="stAlert"],[data-testid="stNotification"]{
+          background:var(--j-surface-2)!important;border-color:var(--j-line)!important
+        }
+        [data-testid="stChatMessage"]{background:var(--j-surface)!important;border-color:var(--j-line)!important}
+        [data-testid="stChatMessage"] p,[data-testid="stChatMessage"] li{color:var(--j-text)!important}
+        [data-testid="stDataFrame"],[data-testid="stDataEditor"],[data-testid="stTable"],
+        [data-testid="stPlotlyChart"]{border-color:var(--j-line)!important}
+        .jarvis-page-eyebrow,.jarvis-eyebrow{color:var(--j-accent)!important}
+        .jarvis-data-note{background:var(--j-surface-2)!important;color:var(--j-text-2)!important}
+        [data-testid="stBottom"]{background:var(--j-bg)!important}
+        [data-testid="stChatInput"]{background:var(--j-surface)!important;border-color:var(--j-line-strong)!important}
+        [data-testid="stChatInput"] textarea{color:var(--j-text)!important}
         </style>
         """
     st.markdown(f"<style>{_CSS}</style>{light_theme}", unsafe_allow_html=True)
