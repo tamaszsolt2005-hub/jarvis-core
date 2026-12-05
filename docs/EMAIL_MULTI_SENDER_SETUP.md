@@ -78,3 +78,8 @@ check blocks delivery. The sender reservation then enforces the per-account
 daily limit and records the outcome. The provider kill switch remains hard
 disabled, so neither path can currently send live email. Do not enable it
 without a separate review and explicit approval.
+
+## Test evidence
+
+The isolated local database and targeted Python test results are recorded in
+[`EMAIL_MULTI_SENDER_TEST_EVIDENCE_2026-12-05.md`](EMAIL_MULTI_SENDER_TEST_EVIDENCE_2026-12-05.md).
