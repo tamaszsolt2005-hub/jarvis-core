@@ -228,12 +228,36 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
     external_market_available = True
     external_market_signals: list[dict[str, Any]] = []
     external_market_matches: list[dict[str, Any]] = []
+    company_contexts: list[dict[str, Any]] = []
     try:
         external_market_signals = db.table("market_intelligence_signals").select(
             "id,source_name,source_kind,title,summary,source_url,topic_tags,published_at,captured_at,status"
         ).neq("status", "ignored").order("captured_at", desc=True).limit(50).execute().data or []
+        try:
+            snapshot_rows = db.table("company_research_snapshots").select(
+                "lead_id,dossier,researched_at"
+            ).order("researched_at", desc=True).limit(1000).execute().data or []
+            company_names = {
+                str(row.get("id")): str(row.get("company_name") or row.get("id"))
+                for row in leads if row.get("id")
+            }
+            seen_company_ids: set[str] = set()
+            for snapshot in snapshot_rows:
+                company_id = str(snapshot.get("lead_id") or "")
+                dossier = snapshot.get("dossier") if isinstance(snapshot.get("dossier"), dict) else {}
+                if not company_id or company_id in seen_company_ids or not dossier:
+                    continue
+                seen_company_ids.add(company_id)
+                company_contexts.append({
+                    "company_id": company_id,
+                    "company_name": company_names.get(company_id, company_id),
+                    "dossier": dossier,
+                })
+        except Exception as exc:
+            report_error(exc, module="daily_briefing", operation="external_market_company_context")
         external_market_matches = match_external_signals_to_pains(
-            external_market_signals, pain_rows, min_shared_terms=2
+            external_market_signals, pain_rows,
+            company_contexts=company_contexts, min_shared_terms=2,
         )
     except Exception as exc:
         external_market_available = False
