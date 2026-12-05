@@ -33,7 +33,62 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 [data-testid="stBottom"]{background:var(--j-bg)!important;border-top:0!important;padding:1rem clamp(16px,4vw,56px) 1.3rem!important}[data-testid="stChatInput"]{background:var(--j-surface-2)!important;border:1px solid var(--j-line-strong)!important;border-radius:14px!important;box-shadow:none!important}[data-testid="stChatInput"] textarea{color:var(--j-text)!important;caret-color:var(--j-accent)!important}
 .jarvis-home-hero{padding:clamp(20px,2.6vw,32px);margin:2px 0 20px;background:var(--j-surface);border:1px solid var(--j-line);border-left:3px solid var(--j-accent);border-radius:var(--j-r-hero)}.jarvis-welcome{text-align:left!important;padding:0!important}.jarvis-welcome h1{margin:0 0 6px!important;font-size:clamp(1.9rem,3.4vw,2.6rem)!important;font-weight:600!important}.jarvis-welcome p{color:var(--j-text-2)!important;line-height:1.5!important}.jarvis-prompts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 28px}.jarvis-prompt{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:0 14px;border:1px solid var(--j-line-strong);border-radius:var(--j-r-ctl);background:var(--j-surface);color:var(--j-text-2)}.jarvis-prompt:hover{border-color:var(--j-accent);background:var(--j-surface-2)}.jarvis-prompt-icon{color:var(--j-accent)}
 .jarvis-home-section-title{color:var(--j-text);font-size:1.08rem;font-weight:600}.jarvis-home-section-note,.jarvis-home-panel-note,.jarvis-module-description{color:var(--j-muted);font-size:.84rem;line-height:1.55}.jarvis-home-panel-title,.jarvis-module-title{color:var(--j-text);font-weight:600}.jarvis-home-stage,.jarvis-saas-option,.jarvis-evidence-card{padding:14px 16px;margin:8px 0;background:var(--j-surface);border:1px solid var(--j-line);border-radius:var(--j-r-panel)}.jarvis-home-stage-index,.jarvis-module-icon{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:var(--j-r-ctl);color:var(--j-accent);background:var(--j-accent-soft)}.jarvis-home-stage-label,.jarvis-evidence-text{color:var(--j-text)}.jarvis-home-stage-detail,.jarvis-home-activity-meta,.jarvis-saas-option-meta{color:var(--j-muted);font-size:.8rem}.jarvis-home-stage-value{color:var(--j-text);font-variant-numeric:tabular-nums}.jarvis-home-activity{display:flex;gap:12px;padding:11px 2px;border-bottom:1px solid var(--j-line)}.jarvis-home-activity-title{color:var(--j-text);font-weight:500}.jarvis-module-card{min-height:120px;padding:14px;display:flex;flex-direction:column;gap:7px}.jarvis-evidence-card{border-left:3px solid var(--j-fact)}.jarvis-evidence-card[data-evidence-kind="fact"]{border-left-color:var(--j-fact);background:color-mix(in srgb,var(--j-fact) 6%,var(--j-surface))}.jarvis-evidence-card[data-evidence-kind="hypothesis"]{border-left:3px dashed var(--j-hypothesis);background:color-mix(in srgb,var(--j-hypothesis) 7%,var(--j-surface))}.jarvis-evidence-card[data-evidence-kind="ai"]{border-left-color:var(--j-ai);background:color-mix(in srgb,var(--j-ai) 8%,var(--j-surface))}.jarvis-evidence-kind{display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;font-size:.72rem;font-weight:650;letter-spacing:.045em;text-transform:uppercase}.jarvis-evidence-kind.fact{color:var(--j-fact)}.jarvis-evidence-kind.hypothesis{color:var(--j-hypothesis)}.jarvis-evidence-kind.ai{color:var(--j-ai)}.jarvis-empty-state,.jarvis-empty{padding:26px 20px;text-align:center;color:var(--j-text-2);border:1px dashed var(--j-line-strong);border-radius:var(--j-r-panel);background:var(--j-surface)}.jarvis-empty-state strong{display:block;color:var(--j-text)}
-.jarvis-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:.76rem;border:1px solid var(--j-line-strong);color:var(--j-text-2)}.jarvis-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.jarvis-pill.ok{color:var(--j-ok)}.jarvis-pill.warn{color:var(--j-warn)}.jarvis-pill.danger{color:var(--j-danger)}.jarvis-pill.info{color:var(--j-accent)}
+
+/* Consistent status chips and KPI surfaces across both color themes. */
+.jarvis-pill{
+  display:inline-flex;align-items:center;gap:7px;min-height:25px;
+  padding:3px 10px;border-radius:999px;
+  border:1px solid var(--j-line-strong);
+  background:var(--j-surface-2);
+  color:var(--j-text-2);font-size:.76rem;font-weight:600;
+  line-height:1.25;white-space:normal;overflow-wrap:anywhere;
+}
+.jarvis-pill::before{
+  content:"";flex:0 0 7px;width:7px;height:7px;
+  border-radius:50%;background:currentColor;
+}
+.jarvis-pill.ok{
+  color:var(--j-ok);
+  border-color:color-mix(in srgb,var(--j-ok) 34%,var(--j-line));
+  background:color-mix(in srgb,var(--j-ok) 10%,var(--j-surface));
+}
+.jarvis-pill.warn{
+  color:var(--j-warn);
+  border-color:color-mix(in srgb,var(--j-warn) 36%,var(--j-line));
+  background:color-mix(in srgb,var(--j-warn) 11%,var(--j-surface));
+}
+.jarvis-pill.danger{
+  color:var(--j-danger);
+  border-color:color-mix(in srgb,var(--j-danger) 36%,var(--j-line));
+  background:color-mix(in srgb,var(--j-danger) 10%,var(--j-surface));
+}
+.jarvis-pill.info{
+  color:var(--j-accent);
+  border-color:color-mix(in srgb,var(--j-accent) 34%,var(--j-line));
+  background:color-mix(in srgb,var(--j-accent) 10%,var(--j-surface));
+}
+.jarvis-summary-metric{
+  position:relative;overflow:hidden;
+  transition:border-color .15s ease,background .15s ease;
+}
+.jarvis-summary-label{font-weight:550;letter-spacing:.01em}
+.jarvis-summary-value{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+[data-testid="stProgressBar"]>div{
+  min-height:8px!important;
+  background:var(--j-surface-3)!important;
+  border:1px solid var(--j-line)!important;
+  border-radius:999px!important;
+}
+[data-testid="stProgressBar"]>div>div{
+  min-height:8px!important;
+  background:var(--j-accent)!important;
+  border-radius:999px!important;
+}
+@media(max-width:760px){
+  .jarvis-pill{min-height:27px;padding:4px 9px;font-size:.75rem}
+  .jarvis-summary-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+}
+
 .jarvis-analytics-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:4px 0 18px;border-bottom:1px solid var(--j-line);margin-bottom:22px}.jarvis-analytics-title{display:flex;align-items:center;gap:15px}.jarvis-analytics-title .glyph{font-size:2rem;color:var(--j-accent)}.jarvis-analytics-title h1{font-size:1.9rem;line-height:1.1;margin:0;color:var(--j-text)}.jarvis-analytics-title p,.jarvis-analytics-status{color:var(--j-muted)}.jarvis-kpi{height:142px;position:relative;padding:17px;border-radius:var(--j-r-panel);border:1px solid var(--j-line);background:var(--j-surface)}.jarvis-kpi-value{color:var(--j-text);font-size:2rem;font-variant-numeric:tabular-nums}.jarvis-kpi-label{color:var(--j-text-2)}.jarvis-kpi-detail,.jarvis-panel-subtitle,.jarvis-recent-time{color:var(--j-muted)}.jarvis-empty{min-height:135px}.jarvis-recent{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--j-line)}.jarvis-recent-dot{width:9px;height:9px;border-radius:50%;background:var(--j-accent)}.jarvis-recent-dot.error{background:var(--j-danger)}.jarvis-recent-label{color:var(--j-text-2)}.jarvis-data-note{padding:12px 15px;border:1px solid var(--j-line);border-radius:var(--j-r-panel);background:var(--j-surface-2);color:var(--j-text-2)}
 @media(max-width:1100px){.block-container{padding-left:18px!important;padding-right:18px!important}[data-testid="stHorizontalBlock"]{gap:.75rem}}@media(max-width:760px){[data-testid="stToolbar"]{visibility:visible!important;height:auto!important;display:flex!important;}.block-container{padding:104px 14px 6rem!important}[data-testid="stSidebar"]>div:first-child{position:relative}.jarvis-sidebar-status{position:absolute;left:14px;bottom:14px;width:220px}[data-testid="stMain"]{margin-left:0!important;width:100%!important}.jarvis-topbar{position:fixed;top:60px;left:14px;right:14px;width:auto;z-index:1000;min-height:44px;padding:7px 12px;gap:10px;border:1px solid var(--j-line);border-radius:0 0 var(--j-r-panel) var(--j-r-panel);background:rgba(9,14,23,.96);backdrop-filter:blur(10px)}[data-testid="stMetric"]{min-height:92px;padding:12px!important}[data-testid="stTabs"] [role="tablist"]{overflow-x:auto;flex-wrap:nowrap}.jarvis-home-hero{padding:18px 16px}.jarvis-welcome h1{font-size:1.85rem!important}.jarvis-analytics-head{align-items:flex-start;flex-direction:column}.jarvis-analytics-status{align-self:flex-end}[data-testid="stBottom"]{padding:.7rem 12px 1rem!important}}@media(max-width:360px){.block-container{padding-top:112px!important}.jarvis-topbar{margin-bottom:40px!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
