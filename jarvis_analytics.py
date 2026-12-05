@@ -873,10 +873,6 @@ def render_analytics(db: Any) -> None:
     if len(records) >= 5000:
         st.warning("Az elérhető naplóbejegyzések elérték az 5000-es lekérdezési korlátot; az összesítés nem biztos, hogy teljes.")
     st.markdown(
-        '<div class="jarvis-data-note"><strong>Adatminőség és adatvédelem:</strong> '
-        'A grafikonok a Supabase <code>public.logs</code> táblájának tényleges eseményeiből készülnek. '
-        'A chatkérések és a sikeres AI-válaszok csak eseménytípusként kerülnek naplózásra; '
-        'a felhasználói üzenetek és az AI-válaszok tartalma nem. A válaszpontosságot, az elégedettséget '
-        'és a munkamenet időtartamát a rendszer jelenleg nem méri, ezért ezekhez nem jelenítünk meg kitalált értékeket.</div>',
+        '<div class="jarvis-data-note">Az analitika tényleges naplóadatokra épül. A chatüzenetek és AI-válaszok tartalma nem kerül a naplóba; nem mért mutatókhoz nem jelenítünk meg becslést.</div>',
         unsafe_allow_html=True,
     )
