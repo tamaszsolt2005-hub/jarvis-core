@@ -406,9 +406,17 @@ def _read_analytics_rows(db: Any, table: str, columns: str, *,
     try:
         query = db.table(table).select(columns)
         if start_utc is not None:
-            query = query.gte(date_column, start_utc.isoformat())
+            start_value = (
+                start_utc.astimezone(_ANALYTICS_TZ).date().isoformat()
+                if date_column == "local_day" else start_utc.isoformat()
+            )
+            query = query.gte(date_column, start_value)
         if end_utc is not None:
-            query = query.lte(date_column, end_utc.isoformat())
+            end_value = (
+                end_utc.astimezone(_ANALYTICS_TZ).date().isoformat()
+                if date_column == "local_day" else end_utc.isoformat()
+            )
+            query = query.lte(date_column, end_value)
         rows = getattr(query.limit(limit).execute(), "data", None)
         return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else None
     except Exception:
@@ -424,6 +432,10 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
         "sender_account_id,local_day,sent_count,reserved_count",
         start_utc=current_start_utc, end_utc=now_utc,
         date_column="local_day", limit=5000)
+    today_stats = _read_analytics_rows(db, "email_sender_daily_stats",
+        "sender_account_id,local_day,sent_count,reserved_count",
+        start_utc=now_utc, end_utc=now_utc,
+        date_column="local_day", limit=500)
     leads = _read_analytics_rows(db, "leads", "id,status,created_at",
         start_utc=current_start_utc, end_utc=now_utc)
     tasks = _read_analytics_rows(db, "tasks", "id,status,priority,due_at,created_at,completed_at",
@@ -470,7 +482,7 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
     with left:
         with st.container(border=True):
             st.markdown("### Feladói fiókok – napi teljesítmény")
-            if accounts is None or sender_stats is None:
+            if accounts is None or sender_stats is None or today_stats is None:
                 _empty_chart("A feladói statisztika ebben a környezetben nem érhető el.")
             elif not accounts:
                 _empty_chart("Még nincs konfigurált feladói fiók.")
@@ -480,14 +492,21 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
                     item = totals.setdefault(str(row.get("sender_account_id")), {"sent": 0, "reserved": 0})
                     item["sent"] += int(row.get("sent_count") or 0)
                     item["reserved"] += int(row.get("reserved_count") or 0)
-                html = ["<table class='jarvis-analytics-table'><thead><tr><th>Feladó</th><th>Szolgáltató</th><th>Kiküldve</th><th>Függő</th><th>Napi limit</th><th>Állapot</th></tr></thead><tbody>"]
+                today_by_sender: dict[str, dict[str, int]] = {}
+                for row in today_stats:
+                    item = today_by_sender.setdefault(str(row.get("sender_account_id")), {"sent": 0, "reserved": 0})
+                    item["sent"] += int(row.get("sent_count") or 0)
+                    item["reserved"] += int(row.get("reserved_count") or 0)
+                html = ["<table class='jarvis-analytics-table'><thead><tr><th>Feladó</th><th>Szolgáltató</th><th>Ma kiküldve</th><th>Ma függő</th><th>Napi limit</th><th>Időszaki küldés</th><th>Állapot</th></tr></thead><tbody>"]
                 for account in accounts:
-                    item = totals.get(str(account.get("id")), {"sent": 0, "reserved": 0})
+                    item = today_by_sender.get(str(account.get("id")), {"sent": 0, "reserved": 0})
+                    period_item = totals.get(str(account.get("id")), {"sent": 0, "reserved": 0})
                     html.append(
                         f"<tr><td>{escape(str(account.get('sender_email') or '—'))}</td>"
                         f"<td>{escape(str(account.get('provider') or '—').upper())}</td>"
                         f"<td>{item['sent']}</td><td>{item['reserved']}</td>"
                         f"<td>{int(account.get('daily_limit') or 0)}</td>"
+                        f"<td>{period_item['sent']}</td>"
                         f"<td>{'Aktív' if account.get('enabled') else 'Kikapcsolva'}</td></tr>"
                     )
                 html.append("</tbody></table>")
