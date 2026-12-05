@@ -1,4 +1,4 @@
-"""Human-reviewed, lead-linked email drafting workspace. Never sends outbound email."""
+"""Human-reviewed, lead-linked email drafting workspace with gated sender delivery."""
 from __future__ import annotations
 
 import ipaddress
@@ -12,6 +12,7 @@ import streamlit as st
 
 from jarvis_visual_system import render_page_header, render_summary_metrics
 from jarvis_common import get_secret
+from email_sender_accounts import send_approved_lead_email
 
 
 _FEEDBACK_LABELS = {
@@ -538,7 +539,25 @@ def render_email_center(
                                     st.error("Előbb mentsd el a forrásolt, ellenőrzött címzett e-mail-címét.")
                                 else:
                                     _rpc_event(db, draft_id, "approved")
-                                    st.success("Az e-mail a jóváhagyott listába került. Küldés nem indult.")
+                                    try:
+                                        sender_email, provider_message_id = send_approved_lead_email(draft_id)
+                                        st.success(
+                                            f"Jóváhagyva és elküldve a(z) {sender_email} feladóról. "
+                                            f"Üzenetazonosító: {provider_message_id or 'nem érkezett azonosító'}."
+                                        )
+                                    except RuntimeError as delivery_error:
+                                        # Approval is persisted independently. The final service-side
+                                        # gate blocks missing consent/suppression; the provider kill
+                                        # switch currently blocks all live delivery.
+                                        message = str(delivery_error)
+                                        if "kódszinten letiltva" in message:
+                                            st.success("A piszkozat jóváhagyva.")
+                                            st.info("A küldés jelenleg globálisan le van tiltva; a levél nem ment ki.")
+                                        else:
+                                            st.warning(
+                                                "A piszkozat jóváhagyva, de a végső küldési ellenőrzés blokkolta. "
+                                                f"Ok: {message[:240]}"
+                                            )
                                     st.rerun()
                             except Exception as exc:
                                 st.error(f"Jóváhagyás nem sikerült ({type(exc).__name__}). Mentsd el előbb a szerkesztést.")
