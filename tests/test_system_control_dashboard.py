@@ -184,3 +184,7 @@ def test_system_control_page_worker_state_error_disables_worker_controls(monkeyp
     monkeypatch.setattr(page, "set_worker_paused", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("must not write")))
     page.render_system_control_page(object(), auth_enabled=True)
     assert any(item[0] == "error" and "worker állapota nem olvasható" in item[1] for item in fake_st.messages)
+
+
+def test_system_control_exposes_market_intelligence_switch():
+    assert "market_intelligence_watch" in page.__dict__["render_system_control_page"].__code__.co_consts
