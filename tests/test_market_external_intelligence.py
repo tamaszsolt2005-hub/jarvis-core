@@ -245,3 +245,38 @@ def test_cycle_fetches_all_enabled_feeds_and_deduplicates_article_url():
     assert len(db.tables["market_intelligence_runs"]) == 1
     assert db.tables["market_intelligence_runs"][0]["status"] == "succeeded"
     assert all(row["last_status"] == "ok" for row in db.tables["market_intelligence_sources"])
+
+
+
+def test_external_signals_match_existing_company_dossier_facts_without_pain_record():
+    signals = [{
+        "id": "signal-dossier",
+        "title": "AI automation improves production scheduling",
+        "summary": "Manufacturing teams adopt new software for production planning.",
+        "source_url": "https://publisher.example/production",
+        "source_kind": "technology",
+        "topic_tags": ["ai_technology", "manufacturing"],
+    }]
+    company_contexts = [{
+        "company_id": "company-42",
+        "company_name": "Acme Manufacturing",
+        "dossier": {
+            "summary": "Manufacturing company with complex production scheduling workflows.",
+            "facts": [{
+                "claim": "Production scheduling is coordinated manually across teams.",
+                "supporting_sources": [{
+                    "snippet": "Production scheduling is coordinated manually.",
+                }],
+            }],
+        },
+    }]
+
+    matches = match_external_signals_to_pains(
+        signals, [], company_contexts=company_contexts
+    )
+
+    assert len(matches) == 1
+    assert matches[0]["related_pains"] == []
+    assert matches[0]["related_companies"][0]["company_id"] == "company-42"
+    assert "production" in matches[0]["related_companies"][0]["shared_terms"]
+    assert matches[0]["causality_established"] is False
