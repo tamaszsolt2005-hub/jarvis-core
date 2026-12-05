@@ -71,7 +71,7 @@ DEFAULT_FEEDS: dict[str, dict[str, str]] = {
     },
     "regulation_hungary": {
         "display_name": "Hungarian regulation and NAIH",
-        "feed_url": "https://news.google.com/rss/search?q=%28Hungary+OR+Hungarian%29+%28NAIH+OR+data+protection+OR+AI+regulation+OR+cybersecurity+law%29&hl=en&gl=HU&ceid=HU:en",
+        "feed_url": "https://news.google.com/rss/search?q=%28Hungary+OR+Hungarian+OR+adatv%C3%A9delem+OR+NAIH%29+%28NAIH+OR+data+protection+OR+AI+regulation+OR+cybersecurity+law+OR+adatv%C3%A9delmi+hat%C3%B3s%C3%A1g%29&hl=hu&gl=HU&ceid=HU:hu",
         "source_kind": "regulation",
     },
     "regulation_eu_ai": {
