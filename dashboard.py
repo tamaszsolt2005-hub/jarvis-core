@@ -1320,6 +1320,13 @@ def render_settings_page() -> None:
         ("Chat e-mail funkciókapcsoló", env_bool("CHAT_EMAIL_ENABLED", False), "Piszkozat/jóváhagyási út; önmagában nem enged küldést"),
         ("E-mail-küldési kódzár", EMAIL_DELIVERY_ENABLED is False, "Az e-mail-küldés kódszinten tiltott"),
     ]
+    configured_count = sum(1 for _, configured, _ in configuration_rows if configured)
+    status_cols = st.columns(3, gap="medium")
+    status_cols[0].metric("Ellenőrzött beállítás", f"{configured_count}/{len(configuration_rows)}")
+    status_cols[1].metric("Hiányzó / tiltott", len(configuration_rows) - configured_count)
+    status_cols[2].metric("E-mail-küldés", "Tiltva" if EMAIL_DELIVERY_ENABLED is False else "Ellenőrizendő")
+    st.caption("A státuszok konfigurációs jelenlétet jeleznek, nem garantálják a külső szolgáltatások elérhetőségét.")
+
     for label, configured, description in configuration_rows:
         left, middle, right = st.columns([1.25, 1, 2])
         left.write(label)
