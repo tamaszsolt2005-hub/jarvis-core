@@ -21,8 +21,16 @@ class Query:
     def limit(self, _limit):
         return self
 
+    def neq(self, key, value):
+        self.exclude = (key, value)
+        return self
+
     def execute(self):
-        return Result(self.db.rows.get(self.table, []))
+        rows = self.db.rows.get(self.table, [])
+        if hasattr(self, "exclude"):
+            key, value = self.exclude
+            rows = [row for row in rows if row.get(key) != value]
+        return Result(rows)
 
 
 class FakeDB:
@@ -511,3 +519,40 @@ def test_daily_briefing_integrates_human_decision_benchmark_without_score_snapsh
     assert "## CRM outcome visszacsatolás" in report
     assert "## Evidence Quality & Confidence Calibration" in report
     assert "## Opportunity Evidence Audit – teljes bizonyítéklánc" in report
+
+
+def test_daily_briefing_includes_external_market_signal_and_internal_pain_match():
+    db = FakeDB()
+    db.rows["business_pain_hypotheses"] = [{
+        "id": "pain-1",
+        "lead_id": "company-1",
+        "category": "finance",
+        "statement": "Manual invoice processing creates delays for finance teams",
+        "status": "hypothesis",
+        "created_at": "2026-12-01T10:00:00Z",
+        "evidence": [{
+            "source_url": "https://publisher.example/source",
+            "excerpt": "Evidence about manual invoice processing.",
+            "evidence_type": "supporting",
+        }],
+    }]
+    db.rows["market_intelligence_signals"] = [{
+        "id": "signal-1",
+        "source_name": "Publisher Daily",
+        "source_kind": "technology",
+        "title": "AI automation improves invoice processing workflow",
+        "summary": "Finance teams use software to reduce manual invoice work.",
+        "source_url": "https://publisher.example/market-story",
+        "topic_tags": ["ai_technology", "finance"],
+        "published_at": "2026-12-04T10:00:00Z",
+        "captured_at": "2026-12-04T10:05:00Z",
+        "status": "new",
+    }]
+
+    report = build_daily_briefing(db, today=date(2026, 12, 5))
+
+    assert "Külső piaci, technológiai és szabályozási figyelés" in report
+    assert "AI automation improves invoice processing workflow" in report
+    assert "Publisher Daily" in report
+    assert "kulcsszó-egyezésen alapuló kutatási támpont" in report
+    assert "https://publisher.example/market-story" in report
