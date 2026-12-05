@@ -16,8 +16,8 @@ SELECT ok(NOT has_table_privilege('anon','public.leads','SELECT'),
   'anonymous callers cannot read workspace data');
 SELECT ok(has_table_privilege('authenticated','public.leads','SELECT'),
   'authenticated users receive workspace SELECT grants');
-SELECT ok(has_table_privilege('authenticated','public.leads','INSERT'),
-  'authenticated users receive workspace INSERT grants filtered by RLS');
+SELECT ok(NOT has_table_privilege('authenticated','public.leads','INSERT'),
+  'lead creation remains restricted to the atomic company RPC');
 SELECT ok(NOT has_table_privilege('authenticated','public.tasks','INSERT'),
   'task writes remain restricted to the atomic approval RPC');
 SELECT ok(NOT has_table_privilege('authenticated','public.jarvis_proactive_state','SELECT'),
@@ -62,9 +62,10 @@ SELECT is(
   1::bigint,
   'a confirmed Auth user without app_metadata can read shared leads'
 );
-SELECT lives_ok(
-  $$INSERT INTO public.leads (company_name,status) VALUES ('Roleless insert','new')$$,
-  'the same authenticated user can create a lead without an application role'
+SELECT throws_ok(
+  'INSERT INTO public.leads (company_name,status) VALUES (''Roleless insert'',''new'')',
+  '42501', NULL,
+  'roleless authentication does not bypass atomic lead creation'
 );
 SELECT is(
   (SELECT count(*) FROM public.settings WHERE key='roleless_workspace_fixture'),

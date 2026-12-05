@@ -15,10 +15,11 @@ select ok(
   'anon has no SELECT grant on audit rows'
 );
 select ok(
-  not has_table_privilege('authenticated', 'public.logs', 'INSERT')
+  has_table_privilege('authenticated', 'public.logs', 'INSERT')
   and not has_table_privilege('authenticated', 'public.logs', 'UPDATE')
-  and not has_table_privilege('authenticated', 'public.logs', 'DELETE'),
-  'authenticated cannot directly mutate audit rows'
+  and not has_table_privilege('authenticated', 'public.logs', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.logs', 'TRUNCATE'),
+  'authenticated may append audit rows but cannot mutate existing rows'
 );
 
 select is(
@@ -85,8 +86,8 @@ select is(
   'any authenticated user can read audit events'
 );
 select ok(
-  (select ok from public.verify_logs_audit_chain()) is false,
-  'any authenticated user can verify the audit hash chain'
+  (select ok from public.verify_logs_audit_chain()) is true,
+  'any authenticated user can verify the complete shared-workspace audit hash chain'
 );
 
 

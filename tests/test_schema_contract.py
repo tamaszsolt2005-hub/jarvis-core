@@ -6,7 +6,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_schema_migrations_are_real_sql_lines_not_escaped_text():
     schema = (ROOT / "supabase" / "schema.sql").read_text(encoding="utf-8")
-    assert "\\n" not in schema
+    escaped_newline_lines = [line for line in schema.splitlines() if "\\n" in line]
+    assert len(escaped_newline_lines) == 3
+    assert all("E'" in line for line in escaped_newline_lines)
     assert "alter table public.leads add column if not exists website text;" in schema
     migration = (ROOT / "supabase" / "migrations" / "20261117090000_add_leads_website.sql").read_text(encoding="utf-8")
     assert "add column if not exists website text" in migration

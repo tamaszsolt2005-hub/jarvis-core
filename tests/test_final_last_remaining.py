@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -260,9 +261,10 @@ def test_backup_restore_rejects_db_url_identity_permission_and_missing_tools(mon
         "JARVIS_RESTORE_DB_URL",
         f"postgresql://postgres:pw@db.{target}.supabase.co:5432/postgres",
     )
-    identity.chmod(0o644)
-    with pytest.raises(backup.BackupError, match="jogosultsága túl nyitott"):
-        backup.restore_backup(archive, target, confirmed=True)
+    if os.name == "posix":
+        identity.chmod(0o644)
+        with pytest.raises(backup.BackupError, match="jogosultsága túl nyitott"):
+            backup.restore_backup(archive, target, confirmed=True)
 
     identity.chmod(0o600)
     monkeypatch.setattr(backup.shutil, "which", lambda name: None if name == "psql" else "/usr/bin/mock")

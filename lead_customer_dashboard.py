@@ -64,16 +64,6 @@ def _is_overdue(state: dict[str, Any], *, today: date | None = None) -> bool:
     return due < reference_day
 
 
-def _matches_owner_filter(state: dict[str, Any], selected_owner: str) -> bool:
-    """Match the CRM owner selector without treating missing state as an assigned owner."""
-    if selected_owner == "all":
-        return True
-    assigned_to = str((state or {}).get("assigned_to") or "")
-    if selected_owner == "unassigned":
-        return not assigned_to
-    return assigned_to == selected_owner
-
-
 def _build_crm_conversion_funnel(
     approved_lead_ids: set[str] | list[str],
     lifecycle_rows: list[dict[str, Any]],
@@ -161,11 +151,11 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
         review_states = _rows(db, "lead_review_states", "lead_id,review_status")
         lifecycle_rows = _rows(
             db, "lead_customer_lifecycle",
-            "lead_id,stage,next_action,next_action_due,last_interaction_at,updated_at,assigned_to",
+            "lead_id,stage,next_action,next_action_due,last_interaction_at,updated_at",
         )
         events = _rows(
             db, "lead_customer_lifecycle_events",
-            "id,lead_id,event_type,from_stage,to_stage,channel,summary,next_action,next_action_due,actor_id,assigned_to_user_id,created_at",
+            "id,lead_id,event_type,from_stage,to_stage,channel,summary,next_action,next_action_due,actor_id,created_at",
             3000,
         )
     except Exception as exc:
@@ -194,23 +184,7 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
     if not approved_leads:
         st.info("Még nincs jóváhagyott lead az ügyfélkapcsolati folyamatban.")
         return
-
-    assignable_users: list[dict[str, Any]] = []
-    if can_manage:
-        try:
-            response = db.rpc("list_crm_assignable_users", {}).execute()
-            assignable_users = getattr(response, "data", None)
-            if not isinstance(assignable_users, list):
-                raise RuntimeError("Unexpected CRM user directory response.")
-        except Exception as exc:
-            st.warning("A felelőslista nem érhető el; a CRM többi funkciója tovább használható.")
-            st.caption("Hibatípus: " + type(exc).__name__)
-
-    assignable_user_by_id = {
-        str(user.get("user_id")): user
-        for user in assignable_users
-        if user.get("user_id")
-    }
+ 
     counts = {stage: 0 for stage in _STAGES}
     for lead in approved_leads:
         state = state_by_lead.get(str(lead["id"]), {})
@@ -253,23 +227,6 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
         ),
         key="lead_customer_stage_filter",
     )
-    owner_filter = "all"
-    if can_manage and assignable_users:
-        owner_options = ["all", "unassigned", *assignable_user_by_id]
-        owner_filter = st.selectbox(
-            "Felelős szűrése",
-            options=owner_options,
-            format_func=lambda value: (
-                "Minden felelős" if value == "all"
-                else "Nincs felelős" if value == "unassigned"
-                else str(
-                    assignable_user_by_id[value].get("display_name")
-                    or assignable_user_by_id[value].get("email")
-                    or "Ismeretlen felhasználó"
-                ),
-            ),
-            key="lead_customer_owner_filter",
-        )
     ordered = sorted(
         approved_leads,
         key=lambda lead: (
@@ -286,7 +243,6 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
                 or (stage_filter == "overdue" and str(lead["id"]) in overdue_ids)
                 or str(state_by_lead.get(str(lead["id"]), {}).get("stage") or "approved_lead") == stage_filter
             )
-            and _matches_owner_filter(state_by_lead.get(str(lead["id"]), {}), owner_filter)
         )
     ]
     if not visible:
@@ -304,17 +260,6 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
         )
         with st.expander(f"{name} · {_STAGES.get(stage, stage)}", expanded=False):
             st.caption(str(lead.get("website") or "Nincs weboldal"))
-            assigned_to = str(state.get("assigned_to") or "")
-            assigned_user = next(
-                (user for user in assignable_users if str(user.get("user_id")) == assigned_to),
-                None,
-            )
-            if assigned_user:
-                st.write("**Felelős:** " + str(assigned_user.get("display_name") or assigned_user.get("email")))
-            elif assigned_to:
-                st.write("**Felelős:** Inaktív vagy már nem hozzárendelhető felhasználó")
-            else:
-                st.write("**Felelős:** Nincs hozzárendelve")
             st.write(f"**Következő teendő:** {state.get('next_action') or 'Nincs megadva'}")
             if lead_id in overdue_ids:
                 st.warning("A következő teendő határideje lejárt.")
@@ -329,27 +274,12 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
                         "stage_changed": "Státuszváltozás",
                         "interaction_logged": f"Interakció ({_CHANNELS.get(str(event.get('channel') or ''), 'Egyéb')})",
                         "next_action_set": "Következő teendő",
-                        "owner_assigned": "Felelős-hozzárendelés",
                         "inbound_reply_recorded": "Beérkező e-mail-válasz",
                     }.get(str(event.get("event_type") or ""), "Esemény")
                     stage_label = _STAGES.get(str(event.get("to_stage") or ""), "")
                     st.write(f"**{label} · {event.get('created_at') or '—'}**")
                     if stage_label:
                         st.caption(f"Új státusz: {stage_label}")
-                    if str(event.get("event_type") or "") == "owner_assigned":
-                        historical_assignee_id = str(event.get("assigned_to_user_id") or "")
-                        historical_assignee = assignable_user_by_id.get(historical_assignee_id)
-                        if historical_assignee:
-                            assignee_name = str(
-                                historical_assignee.get("display_name")
-                                or historical_assignee.get("email")
-                                or "Ismeretlen felhasználó"
-                            )
-                            st.caption(f"Felelős az esemény után: {assignee_name}")
-                        elif historical_assignee_id:
-                            st.caption("A történeti felelős már nem aktív vagy nem hozzárendelhető.")
-                        else:
-                            st.caption("A felelősség visszavonásra került.")
                     st.write(str(event.get("summary") or ""))
                     if event.get("next_action"):
                         st.caption(f"Teendő: {event['next_action']} · {event.get('next_action_due') or 'határidő nélkül'}")
@@ -357,48 +287,6 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
                 continue
 
             st.divider()
-            if assignable_users:
-                user_options = [""] + [str(user["user_id"]) for user in assignable_users]
-                current_assignment = assigned_to if assigned_to in user_options else ""
-                with st.form(f"crm_owner_form_{lead_id}"):
-                    st.markdown("**Felelős hozzárendelése**")
-                    selected_owner = st.selectbox(
-                        "Felelős",
-                        options=user_options,
-                        index=user_options.index(current_assignment),
-                        format_func=lambda value: (
-                            "Nincs felelős" if not value else next(
-                                (
-                                    str(user.get("display_name") or user.get("email"))
-                                    for user in assignable_users
-                                    if str(user.get("user_id")) == value
-                                ),
-                                "Ismeretlen felhasználó",
-                            )
-                        ),
-                        key=f"crm_owner_{lead_id}",
-                    )
-                    owner_note = st.text_input(
-                        "Hozzárendelés indoka (kötelező)",
-                        max_chars=500,
-                        key=f"crm_owner_note_{lead_id}",
-                    )
-                    owner_submit = st.form_submit_button("Felelős mentése")
-                if owner_submit:
-                    if len(owner_note.strip()) < 5:
-                        st.warning("Legalább 5 karakteres indoklás szükséges.")
-                    else:
-                        try:
-                            db.rpc("assign_lead_customer_owner", {
-                                "p_lead_id": lead_id,
-                                "p_assignee_id": selected_owner or None,
-                                "p_note": owner_note.strip(),
-                            }).execute()
-                            st.success("A felelős-hozzárendelés elmentve.")
-                            st.rerun()
-                        except Exception as exc:
-                            st.error("A felelős nem rendelhető hozzá. Ellenőrizd a jogosultságot és a célfelhasználót.")
-                            st.caption("Hibatípus: " + type(exc).__name__)
 
             with st.form(f"crm_stage_form_{lead_id}"):
                 st.markdown("**Életciklus-státusz módosítása**")

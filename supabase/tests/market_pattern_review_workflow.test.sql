@@ -46,6 +46,9 @@ INSERT INTO public.market_pattern_pains (market_pattern_id,company_pain_id)
 VALUES (:'review_pattern_id',:'pattern_pain_one_id'), (:'review_pattern_id',:'pattern_pain_two_id');
 
 SET LOCAL ROLE authenticated;
+-- This suite validates the legacy role-gated RPC before the final roleless migration.
+SELECT set_config('request.jwt.claims',
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"admin"}}',true);
 SELECT lives_ok(
   'SELECT public.review_market_pattern(' || quote_literal(:'review_pattern_id') ||
   '::uuid,''validated'',''Két külön cég forrásolt problémája ellenőrizve.'')',

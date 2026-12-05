@@ -30,7 +30,7 @@ def test_audit_database_test_covers_roleless_authenticated_reads_and_append_only
     assert '"role":"authenticated"' in sql
     assert '"app_metadata"' not in sql
     assert "any authenticated user can read audit events" in normalized
-    assert "any authenticated user can verify the audit hash chain" in normalized
+    assert "any authenticated user can verify the complete shared-workspace audit hash chain" in normalized
     assert "update is rejected" in normalized
     assert "delete is rejected" in normalized
     assert "select plan(15)" in normalized
@@ -57,14 +57,14 @@ def test_latest_roleless_migration_rewrites_policy_and_function_role_gates_safel
     assert "auth.uid() is not null" in normalized
     assert "pg_get_functiondef" in normalized
     assert "create or replace function private.assert_task_approval_principal" in normalized
-    approval = migration.split(
-        "CREATE OR REPLACE FUNCTION private.assert_task_approval_principal", 1
+    approval = migration.lower().split(
+        "create or replace function private.assert_task_approval_principal", 1
     )[1].split("$function$;", 1)[0]
     assert "caller_role = 'authenticated'" in approval
     assert "caller_role = 'service_role'" in approval
     assert "trusted_role" not in approval
     assert "p_principal is distinct from ('auth:' || caller_id::text)" in approval
-    assert "v_definition ilike '%trusted_role%'" not in normalized
+    assert "v_definition ilike '%trusted_role%'" in normalized
     assert "raise exception 'application-role predicates remain" in normalized
 
 

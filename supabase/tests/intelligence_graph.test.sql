@@ -117,7 +117,7 @@ SELECT ok(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000093","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000093","role":"authenticated","app_metadata":{"role":"reader"}}',true);
 SELECT is(
   (SELECT count(*)::integer FROM public.intelligence_entities
    WHERE source_id IN ('graph-test-company','graph-test-pain')),

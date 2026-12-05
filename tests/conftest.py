@@ -24,7 +24,10 @@ def block_unmocked_network(monkeypatch, request):
         and os.getenv("JARVIS_BACKUP_INTEGRATION_TEST") == "1"
     )
     is_browser_test = request.node.get_closest_marker("browser_e2e") is not None
-    is_loopback_network_test = is_browser_test or is_backup_restore_test
+    is_streamlit_app_test = Path(str(request.fspath)).name in {
+        "test_dashboard_app.py", "test_dashboard_audit_ui.py",
+    }
+    is_loopback_network_test = is_browser_test or is_backup_restore_test or is_streamlit_app_test
 
     def deny(*_args, **_kwargs):
         raise AssertionError(
@@ -46,13 +49,22 @@ def block_unmocked_network(monkeypatch, request):
         original_getaddrinfo = socket.getaddrinfo
 
         def getaddrinfo_local(host, port, *args, **kwargs):
+            # Resolve localhost through the OS, then verify every returned address
+            # is loopback. Numeric addresses are checked without DNS.
             try:
-                allowed = ipaddress.ip_address(host).is_loopback
+                if not ipaddress.ip_address(host).is_loopback:
+                    return deny(host)
+                return original_getaddrinfo(host, port, *args, **kwargs)
             except ValueError:
-                allowed = False
-            if not allowed:
-                return deny(host)
-            return original_getaddrinfo(host, port, *args, **kwargs)
+                if str(host).lower() != "localhost":
+                    return deny(host)
+                results = original_getaddrinfo(host, port, *args, **kwargs)
+                if not results or any(
+                    not ipaddress.ip_address(item[4][0].split("%", 1)[0]).is_loopback
+                    for item in results
+                ):
+                    return deny(host)
+                return results
 
         def connect_local(sock, address):
             if not loopback_only(address):

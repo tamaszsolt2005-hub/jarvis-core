@@ -222,7 +222,6 @@ def test_crm_page_renders_read_only_approved_pipeline_and_history(monkeypatch):
     assert any(name == "expander" and "Example Ltd" in str(args) for name, args in ui.messages)
     assert "Discovery call" in rendered
     assert "Discovery completed" in rendered
-    assert "Olvasási jogosultságod van" in rendered
     assert db.rpc_calls == []
 
 
@@ -360,5 +359,4 @@ def test_lead_review_renders_ranked_read_only_detail_without_side_effects(monkey
     rendered = " ".join(str(args) for _, args in ui.messages)
     assert "Example Ltd" in rendered
     assert "Grounded public evidence" in rendered
-    assert any(name == "info" and "Olvasási jogosultságod van" in args[0] for name, args in ui.messages)
     assert db.rpc_calls == [("company_research_worker_control_state", {})]

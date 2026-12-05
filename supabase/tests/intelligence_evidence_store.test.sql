@@ -89,7 +89,7 @@ SELECT is(
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
-  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}',true);
+  '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","app_metadata":{"role":"reader"}}',true);
 SELECT is(
   (SELECT count(*) FROM public.intelligence_evidence),
   3::bigint, 'authenticated user can view the shared evidence overview'

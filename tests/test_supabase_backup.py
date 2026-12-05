@@ -467,6 +467,7 @@ def test_restore_rejects_legacy_public_only_backup_before_database_access(monkey
         connect.assert_not_called()
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions are not supported on Windows")
 def test_restore_rejects_overly_permissive_age_identity_file(monkeypatch, tmp_path):
     target_ref = "abcdefghijklmnopqrst"
     monkeypatch.setenv(
