@@ -161,3 +161,10 @@ def test_cli_prints_enabled_state_without_github_output(monkeypatch, capsys):
     )
     assert control.main(["daily_briefing"]) == 0
     assert "enabled=true" in capsys.readouterr().out
+
+
+def test_market_intelligence_watch_is_an_allowlisted_automation():
+    assert "market_intelligence_watch" in control.AUTOMATION_KEYS
+    db = FakeTableDB([{"enabled": True}])
+    assert control.is_automation_enabled(db, "market_intelligence_watch") is True
+    assert db.query.filters == [("automation_key", "market_intelligence_watch")]
