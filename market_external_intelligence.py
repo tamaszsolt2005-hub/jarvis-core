@@ -496,20 +496,20 @@ def match_external_signals_to_pains(
         ]
         facts = dossier.get("facts")
         if isinstance(facts, list):
-            for fact in facts[:100]:
+            for fact in facts[:30]:
                 if not isinstance(fact, dict):
                     continue
                 for field in ("claim", "statement", "fact", "text", "title", "value"):
                     value = fact.get(field)
                     if isinstance(value, str):
                         text_parts.append(value)
-                for source in fact.get("supporting_sources", [])[:5] if isinstance(fact.get("supporting_sources"), list) else []:
+                for source in fact.get("supporting_sources", [])[:2] if isinstance(fact.get("supporting_sources"), list) else []:
                     if isinstance(source, dict) and isinstance(source.get("snippet"), str):
                         text_parts.append(source["snippet"])
         company_rows.append({
             "company_id": company_id,
             "company_name": str(company.get("company_name") or company_id),
-            "tokens": _tokens(" ".join(text_parts)),
+            "tokens": _tokens(" ".join(text_parts)[:12000]),
         })
 
     matches = []
