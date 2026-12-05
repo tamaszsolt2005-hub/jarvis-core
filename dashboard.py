@@ -82,6 +82,7 @@ from company_research_store import get_company_research_history
 from company_research_execution import GeminiUrlContextCompanyResearchProvider
 from opportunity_evaluator import evaluate_opportunity_candidate
 from intelligence_graph import build_graph_snapshot, to_graphviz_dot
+from market_trend_intelligence import build_market_trend_report
 from lead_review_dashboard import render_lead_review_page
 from lead_customer_dashboard import render_lead_customer_page
 from lead_email_dashboard import render_email_center
@@ -432,7 +433,7 @@ def render_opportunity_center_page(db: Any) -> None:
     )
     pains = _safe_rows(
         db, "business_pain_hypotheses",
-        "id,lead_id,statement,confidence,status,evidence,created_at", 500, status=pains_status,
+        "id,lead_id,statement,category,confidence,status,evidence,created_at", 500, status=pains_status,
     )
     lead_name_status: dict[str, Any] = {}
     lead_name_rows = _safe_rows(db, "leads", "id,company_name", 500, status=lead_name_status)
@@ -520,8 +521,8 @@ def render_opportunity_center_page(db: Any) -> None:
             + ". Ez nem üres eredményt jelent; a tárolási séma és jogosultságok külön fejlesztési lépés."
         )
 
-    intelligence_tab, graph_tab, pain_tab, pattern_tab, idea_tab, evaluation_tab, history_tab, dossier_tab, validation_tab = st.tabs(
-        ["Intelligence áttekintő", "Intelligence Graph", "Cégproblémák", "Ismétlődő mintázatok", "SaaS-ötletek", "Értékelési előnézet", "Döntési előzmények", "Cégdossziék", "Ügyfélvalidáció"]
+    intelligence_tab, graph_tab, pain_tab, pattern_tab, trend_tab, idea_tab, evaluation_tab, history_tab, dossier_tab, validation_tab = st.tabs(
+        ["Intelligence áttekintő", "Intelligence Graph", "Cégproblémák", "Ismétlődő mintázatok", "Piaci trendek", "SaaS-ötletek", "Értékelési előnézet", "Döntési előzmények", "Cégdossziék", "Ügyfélvalidáció"]
     )
     with validation_tab:
         st.subheader("Ügyfélvalidáció · interjúk, WTP és pilot")
@@ -747,6 +748,65 @@ def render_opportunity_center_page(db: Any) -> None:
                             )
                     else:
                         st.warning("Ehhez a hipotézishez nincs megjeleníthető bizonyíték.")
+
+    with trend_tab:
+        st.subheader("Piaci trendek · időbeli változás")
+        st.caption(
+            "A JARVIS az újonnan rögzített, forrásolt cégprobléma-jelzéseket hasonlítja össze "
+            "két azonos hosszúságú időablakban. Ez megfigyelt kutatási aktivitás, nem a teljes piac reprezentatív mérése."
+        )
+        trend_window = st.selectbox(
+            "Összehasonlítási időszak",
+            options=[30, 60, 90],
+            format_func=lambda value: f"{value} nap vs. az azt megelőző {value} nap",
+            index=0,
+            key="jarvis_market_trend_window",
+        )
+        if pains_status.get("error"):
+            st.info("A piaci trendekhez szükséges cégprobléma-adatok jelenleg nem olvashatók.")
+        else:
+            trend_report = build_market_trend_report(
+                pains, now=datetime.now(timezone.utc), window_days=trend_window,
+                min_signals=3, min_companies=2,
+            )
+            trend_rows = []
+            trend_labels = {
+                "rising": "Erősödő jelzés",
+                "new_signal": "Új jelzés",
+                "stable": "Stabil",
+                "declining": "Gyengülő jelzés",
+                "insufficient_data": "Kevés adat",
+            }
+            for item in trend_report["trends"]:
+                trend_rows.append({
+                    "Problématerület": item["category"].replace("_", " ").title(),
+                    "Trend": trend_labels[item["direction"]],
+                    f"Most · {trend_window} nap": item["current_signal_count"],
+                    f"Előző · {trend_window} nap": item["previous_signal_count"],
+                    "Most érintett cégek": item["current_company_count"],
+                    "Változás": (
+                        f"{item['change_percent']:+.1f}%"
+                        if item["change_percent"] is not None else "Nincs előzmény"
+                    ),
+                })
+            render_summary_metrics(
+                [
+                    ("Forrásolt jelzések", trend_report["eligible_pain_hypotheses"]),
+                    ("Vizsgált területek", trend_report["trend_count"]),
+                    ("Dátum nélküli rekord", trend_report["undated_hypotheses"]),
+                ],
+                streamlit_api=st,
+                min_card_width=165,
+            )
+            if trend_rows:
+                st.dataframe(pd.DataFrame(trend_rows), width="stretch", hide_index=True)
+            else:
+                st.info("Még nincs elegendő időbélyegzett, forrásolt cégprobléma a trendfigyeléshez.")
+            st.caption(
+                "Erősödő/új trendhez legalább 3 jelzés és 2 különböző cég szükséges. "
+                "A hiányzó dátum, az elutasított hipotézis és a forrás nélküli rekord nem számít bele. "
+                "A trendjelzés nem validál automatikusan piaci mintázatot és nem pontoz át lehetőséget."
+            )
 
     with pattern_tab:
         if patterns_status.get("error"):
