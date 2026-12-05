@@ -1,6 +1,6 @@
 # JARVIS Market Intelligence – időbeli piaci jelzések és lehetőségfeltárás
 
-**Állapot:** a forrásolt, több vállalatra kiterjedő problémafeltárás és SaaS-jelölt képzés korábban elkészült; az időablakos trendfigyelés most bekerült az Opportunity Centerbe és a napi briefingbe.  
+**Állapot:** a forrásolt, több vállalatra kiterjedő problémafeltárás, az időablakos trendfigyelés és a külső RSS-alapú piaci figyelés kódja bekerült az Opportunity Centerbe, az Analitikába és a napi briefingbe. Az ütemezett gyűjtés adatbázis-migráció és külön engedélyezés után aktiválható.  
 **Fejlesztési ág:** `feat/multi-sender-email-accounts`
 
 ## Meglévő képességek
@@ -30,8 +30,10 @@ A folyamatos RSS-alapú piaci, technológiai és szabályozási adatgyűjtés k�
 
 ## Korlátok és következő működési kapu
 
-- Ez az implementáció lekérdezéskor/napi briefing készítésekor számol trendet a meglévő rekordokból; önmagában nem indít külső webes hírszkennelést, nem ütemez új kutatási jobot, és nem garantál folyamatos háttérfigyelést.
-- Külső piaci hírek, szabályozások, versenytárs-bejelentések és technológiai változások folyamatos monitorozásához külön forráslista, ütemezett ingest, deduplikáció, forrásfrissesség és költségkeret kell.
+- A belső trendmotor a már rögzített cégprobléma-jelzéseket hasonlítja össze; a külön külső gyűjtő 11 nyilvános RSS-forrást ellenőriz hatóránként, ha a migrációk telepítve vannak, a workflow az alapértelmezett ágra került és az adatbázis-kapcsoló engedélyezett.
+- A külső gyűjtő nem teljes webes feltérképezés és nem valós idejű hírszkennelés. Feed-összefoglalókat és eredeti hivatkozásokat rögzít; a források frissessége és elérhetősége a külső szolgáltatótól függ.
+- A jelzéseket kulcsszó-alapú egyezéssel veti össze a cégdossziékkal és problémahipotézisekkel, majd a kapcsolt piaci mintázatokra és SaaS-ötletekre mutat. Ez kutatási támpont, nem szemantikus AI-bizonyítás.
+- A versenytárskutatás nem elsődleges cél; nincs célzott versenytárs-figyelés.
 - A trend nem változtatja meg a market pattern státuszát vagy az opportunity score-t.
 - A fizetési hajlandóságot továbbra is első kézből származó interjú, költségkeret-jelzés vagy pilot igazolhatja; desk research nem helyettesíti.
 - Nincs automatikus modelltréning, scoring-kalibráció vagy outreach.
