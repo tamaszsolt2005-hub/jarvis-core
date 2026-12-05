@@ -39,9 +39,19 @@ DEFAULT_FEEDS: dict[str, dict[str, str]] = {
         "feed_url": "https://news.google.com/rss/search?q=%28Europe+OR+European+Union%29+%28business+OR+digital+market+OR+automation%29&hl=en&gl=US&ceid=US:en",
         "source_kind": "market_news",
     },
+    "market_news_industries": {
+        "display_name": "Cross-industry software and SaaS demand",
+        "feed_url": "https://news.google.com/rss/search?q=%28healthcare+OR+finance+OR+manufacturing+OR+logistics+OR+construction+OR+education+OR+retail+OR+hospitality+OR+real+estate+OR+legal+OR+agriculture+OR+energy%29+%28software+OR+automation+OR+digital+transformation+OR+AI%29&hl=en-US&gl=US&ceid=US:en",
+        "source_kind": "market_news",
+    },
     "technology_ai": {
         "display_name": "AI and applied research",
         "feed_url": "https://export.arxiv.org/rss/cs.AI",
+        "source_kind": "technology",
+    },
+    "technology_ai_products": {
+        "display_name": "Emerging AI tools and automation products",
+        "feed_url": "https://news.google.com/rss/search?q=%28AI+agent+OR+agentic+AI+OR+open+source+AI+OR+AI+automation+OR+new+AI+tool%29&hl=en-US&gl=US&ceid=US:en",
         "source_kind": "technology",
     },
     "technology_software": {
@@ -67,6 +77,11 @@ DEFAULT_FEEDS: dict[str, dict[str, str]] = {
     "regulation_eu_ai": {
         "display_name": "EU AI Act implementation and guidance",
         "feed_url": "https://news.google.com/rss/search?q=%28EU+AI+Act+OR+European+AI+Office+OR+AI+Act+compliance%29&hl=en&gl=US&ceid=US:en",
+        "source_kind": "regulation",
+    },
+    "regulation_sectoral": {
+        "display_name": "Cross-industry EU and Hungarian regulation",
+        "feed_url": "https://news.google.com/rss/search?q=%28EU+OR+Hungary+OR+European+Union%29+%28financial+regulation+OR+healthcare+regulation+OR+cybersecurity+OR+environmental+law+OR+digital+markets%29&hl=en&gl=US&ceid=US:en",
         "source_kind": "regulation",
     },
 }
