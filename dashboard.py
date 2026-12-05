@@ -1810,9 +1810,12 @@ def render_audit_page() -> None:
         st.error("Az auditnézethez tartozó munkamenet érvénytelen vagy lejárt. Jelentkezz be újra.")
         return
 
-    st.caption(f"Hitelesített felhasználó: {refreshed_session.get('email') or 'Supabase Auth'}")
-    module_filter = st.text_input("Modul szűrő (üres = minden modul)", key="jarvis_audit_module_filter").strip() or None
-    status_filter = st.selectbox("Művelet státusza", ["Összes státusz", "pending", "success", "failed", "blocked", "unknown"], key="jarvis_audit_status_filter")
+    st.caption(f"Hitelesített munkamenet: {refreshed_session.get('email') or 'Supabase Auth'}")
+    filter_col, status_col = st.columns([1.3, 1], gap="medium")
+    with filter_col:
+        module_filter = st.text_input("Modul szűrő (üres = minden modul)", key="jarvis_audit_module_filter").strip() or None
+    with status_col:
+        status_filter = st.selectbox("Művelet státusza", ["Összes státusz", "pending", "success", "failed", "blocked", "unknown"], key="jarvis_audit_status_filter")
     operation_filter = st.text_input("Operation ID (opcionális)", key="jarvis_audit_operation_filter").strip() or None
     filter_state = (module_filter, status_filter, operation_filter)
     if st.session_state.get("_jarvis_audit_filter_state") != filter_state:
@@ -1826,6 +1829,19 @@ def render_audit_page() -> None:
         report_error(exc, module="dashboard", operation="audit_user_read", severity="error")
         st.error("Az auditnapló nem olvasható. Ellenőrizd az adatbázis-migrációkat.")
         return
+    search_query = st.text_input(
+        "Keresés a betöltött auditbejegyzésekben",
+        placeholder="Művelet, modul, azonosító vagy részlet…",
+        key="jarvis_audit_search",
+    ).strip().casefold()
+    visible_rows = [
+        row for row in rows
+        if not search_query or search_query in " ".join(
+            str(value) for value in row.values()
+        ).casefold()
+    ]
+    st.caption(f"{len(visible_rows)} találat a betöltött {len(rows)} bejegyzésből. A keresés az aktuális auditoldalon belül működik.")
+
     nav_prev, nav_status, nav_next = st.columns([1, 2, 1])
     with nav_prev:
         if st.button("← Előző", disabled=len(cursor_stack) <= 1, key="jarvis_audit_prev"):
@@ -1847,16 +1863,16 @@ def render_audit_page() -> None:
         except Exception as exc:
             report_error(exc, module="dashboard", operation="audit_integrity_check", severity="critical")
             st.error("Az audit integritásának ellenőrzése nem futtatható le.")
-    if rows:
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+    if visible_rows:
+        st.dataframe(visible_rows, use_container_width=True, hide_index=True)
         pending_key = "_jarvis_audit_export_pending"
         if pending_key not in st.session_state:
             if st.button("CSV export előkészítése", key="jarvis_audit_export_prepare"):
                 operation_id = str(uuid4())
                 actor_id = refreshed_session.get("user_id")
-                recorded = audit_event(audit_client, module="audit", action="export_csv", status="pending", operation_id=operation_id, result={"row_count": len(rows)}, approved=True, actor_user_id=actor_id)
+                recorded = audit_event(audit_client, module="audit", action="export_csv", status="pending", operation_id=operation_id, result={"row_count": len(visible_rows)}, approved=True, actor_user_id=actor_id)
                 if recorded:
-                    st.session_state[pending_key] = {"operation_id": operation_id, "rows": rows, "actor_user_id": actor_id, "created_at": time.time(), "page": len(cursor_stack)}
+                    st.session_state[pending_key] = {"operation_id": operation_id, "rows": visible_rows, "actor_user_id": actor_id, "created_at": time.time(), "page": len(cursor_stack)}
                     st.rerun()
                 else:
                     st.error("Az export nem indítható el, mert a pending auditbejegyzés nem menthető.")
@@ -1872,7 +1888,7 @@ def render_audit_page() -> None:
                 st.session_state.pop(pending_key, None)
                 st.rerun()
     else:
-        st.info("A szűrésnek megfelelő auditbejegyzés nem található.")
+        st.info("A szűrésnek vagy keresésnek megfelelő auditbejegyzés nem található.")
 
 
 
