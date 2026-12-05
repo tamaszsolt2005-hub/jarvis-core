@@ -12,6 +12,7 @@ from crm_outcome_learning import build_crm_outcome_learning_report
 from evidence_quality_calibration import build_evidence_quality_report
 from opportunity_evidence_audit import build_opportunity_evidence_audits
 from market_trend_intelligence import build_market_trend_report
+from market_external_intelligence import match_external_signals_to_pains
 from human_decision_benchmark import (
     attach_lead_review_predictions_to_outcomes,
     build_human_decision_benchmark,
@@ -211,6 +212,7 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
 
     market_trend_available = True
     market_trend_report: dict[str, Any] = {}
+    pain_rows: list[dict[str, Any]] = []
     try:
         pain_rows = db.table("business_pain_hypotheses").select(
             "id,lead_id,category,status,evidence,created_at"
@@ -222,6 +224,20 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
     except Exception as exc:
         market_trend_available = False
         report_error(exc, module="daily_briefing", operation="market_trend_intelligence")
+
+    external_market_available = True
+    external_market_signals: list[dict[str, Any]] = []
+    external_market_matches: list[dict[str, Any]] = []
+    try:
+        external_market_signals = db.table("market_intelligence_signals").select(
+            "id,source_name,source_kind,title,summary,source_url,topic_tags,published_at,captured_at,status"
+        ).neq("status", "ignored").order("captured_at", desc=True).limit(50).execute().data or []
+        external_market_matches = match_external_signals_to_pains(
+            external_market_signals, pain_rows, min_shared_terms=2
+        )
+    except Exception as exc:
+        external_market_available = False
+        report_error(exc, module="daily_briefing", operation="external_market_intelligence")
 
     research_leads = []
     for row in leads:
@@ -499,6 +515,31 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
             "- A trend a JARVIS-ba újonnan bekerült, forrásolt cégprobléma-jelzéseket méri; "
             "nem reprezentatív teljes piaci statisztika, és nem validál automatikusan üzleti lehetőséget."
         )
+
+    lines += ["", "## Külső piaci, technológiai és szabályozási figyelés"]
+    if not external_market_available:
+        lines.append("- A külső piaci jelzések most nem olvashatók; ez nem jelent nulla új fejleményt.")
+    elif not external_market_signals:
+        lines.append("- Még nincs begyűjtött külső piaci jelzés. Az RSS-figyelés adatbázis-kapcsolója és ütemezése külön engedélyezendő.")
+    else:
+        lines.append(f"- Az utolsó 50 releváns jelzésből {len(external_market_matches)} kapcsolódik kulcsszó alapján meglévő cégprobléma-hipotézishez.")
+        for signal in external_market_signals[:8]:
+            lines.append(
+                f"- [{signal.get('source_kind') or 'külső jelzés'}] "
+                f"{str(signal.get('title') or 'Névtelen jelzés')[:180]} "
+                f"({signal.get('source_name') or 'forrás ismeretlen'}; "
+                f"közzétéve: {signal.get('published_at') or 'ismeretlen'}). "
+                f"Forrás: {signal.get('source_url') or 'nincs URL'}"
+            )
+        if external_market_matches:
+            lines.append(
+                "- A kapcsolatok kulcsszó-egyezésen alapuló kutatási támpontok; "
+                "nem bizonyítanak ok-okozati kapcsolatot vagy fizetési hajlandóságot."
+            )
+    lines.append(
+        "- A figyelés nyilvános RSS-híreket és kutatási feedeket használ; "
+        "nem végez célzott versenytárskutatást, automatikus megkeresést vagy opportunity-átpontozást."
+    )
 
     lines += ["", "## Kiemelt nyitott feladatok"]
     lines += [f"- {x.get('title') or 'Névtelen feladat'} (prioritás: {x.get('priority')})" for x in priority_tasks[:10]]
