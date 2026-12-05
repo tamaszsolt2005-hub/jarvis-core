@@ -13,6 +13,11 @@ import streamlit as st
 
 from jarvis_errors import report_error
 from jarvis_visual_system import render_page_header
+from crm_outcome_learning import build_crm_outcome_learning_report
+from human_decision_benchmark import (
+    attach_lead_review_predictions_to_outcomes,
+    build_human_decision_benchmark,
+)
 
 
 _ANALYTICS_TZ = ZoneInfo("Europe/Budapest")
@@ -551,6 +556,182 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
             verified = sum(row.get("pricing_signal") in {"budget_confirmed", "price_accepted", "paid_pilot", "paid_customer"} for row in reviews)
             st.metric("Dokumentált erős árazási jelzés", verified)
             st.caption("Ez ember által rögzített jelzés, nem automatikusan igazolt bevétel vagy fizető ügyfélszám.")
+
+    _render_decision_learning(db)
+
+
+def _read_decision_learning_rows(db: Any, table: str, order_column: str,
+                                 limit: int) -> list[dict[str, Any]] | None:
+    """Bounded read-only history read for the decision-learning panel."""
+    try:
+        result = (
+            db.table(table).select("*").order(order_column, desc=True)
+            .limit(limit).execute()
+        )
+        rows = getattr(result, "data", None)
+        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else None
+    except Exception:
+        return None
+
+
+def build_decision_learning_report(db: Any, *, min_cohort_size: int = 3,
+                                   min_benchmark_sample_size: int = 10) -> dict[str, Any]:
+    """Build read-only CRM outcome and point-in-time decision benchmark data."""
+    leads = _read_analytics_rows(db, "leads", "id,company_name,notes", limit=1500)
+    tasks = _read_analytics_rows(
+        db, "tasks", "id,lead_id,status,notes,completed_at,created_at", limit=3000
+    )
+    lifecycle_states = _read_analytics_rows(
+        db, "lead_customer_lifecycle", "lead_id,stage,updated_at", limit=1500
+    )
+    lifecycle_events = _read_analytics_rows(
+        db, "lead_customer_lifecycle_events",
+        "id,lead_id,event_type,to_stage,summary,created_at", limit=3000
+    )
+    crm_available = all(
+        value is not None
+        for value in (leads, tasks, lifecycle_states, lifecycle_events)
+    )
+    crm_report: dict[str, Any] | None = None
+    if crm_available:
+        crm_report = build_crm_outcome_learning_report(
+            leads or [], tasks or [], lifecycle_states or [], lifecycle_events or [],
+            min_cohort_size=min_cohort_size,
+        )
+
+    review_events: list[dict[str, Any]] = []
+    review_sources = (
+        ("lead_review_events", "lead_review", "created_at"),
+        ("market_pattern_review_events", "market_pattern_review", "reviewed_at"),
+        ("saas_opportunity_review_events", "opportunity_review", "reviewed_at"),
+    )
+    available_sources: list[str] = []
+    unavailable_sources: list[str] = []
+    for table, source, timestamp_column in review_sources:
+        rows = _read_decision_learning_rows(db, table, timestamp_column, 3000)
+        if rows is None:
+            unavailable_sources.append(source)
+            continue
+        available_sources.append(source)
+        for event in rows:
+            review_events.append({
+                **event,
+                "source": source,
+                "entity_id": event.get("id"),
+                "reviewed_at": event.get(timestamp_column),
+            })
+
+    benchmark_report: dict[str, Any] | None = None
+    if available_sources:
+        outcome_rows = crm_report.get("leads", []) if crm_report else []
+        enriched_outcomes = attach_lead_review_predictions_to_outcomes(
+            outcome_rows, review_events
+        )
+        benchmark_report = build_human_decision_benchmark(
+            review_events, enriched_outcomes,
+            min_sample_size=min_benchmark_sample_size,
+        )
+
+    return {
+        "crm_available": crm_available,
+        "crm": crm_report,
+        "benchmark_available": bool(available_sources),
+        "benchmark": benchmark_report,
+        "available_review_sources": available_sources,
+        "unavailable_review_sources": unavailable_sources,
+        "read_only": True,
+        "automatic_score_updates": False,
+        "automatic_model_training": False,
+        "outreach_triggered": False,
+    }
+
+
+def _render_decision_learning(db: Any) -> None:
+    st.markdown("## Döntési tanulás")
+    report = build_decision_learning_report(db)
+    if not report["crm_available"]:
+        st.info("A CRM outcome-adatok egy része nem érhető el; a hiányzó adatot nem tekintjük nulla eredménynek.")
+    elif report["crm"] is not None:
+        crm = report["crm"]
+        counts = crm["counts"]
+        metric_values = [
+            ("Pozitív eredmény", counts["positive"]),
+            ("Negatív eredmény", counts["negative"]),
+            ("Válasz nélkül", counts["no_response"]),
+            ("Ellentmondás", counts["conflict"]),
+            ("Értékelhető csoport", sum(item["eligible_for_learning"] for item in crm["segments"])),
+        ]
+        cols = st.columns(5, gap="medium")
+        for col, (label, value) in zip(cols, metric_values):
+            with col:
+                st.metric(label, value)
+
+        eligible = [item for item in crm["segments"] if item["eligible_for_learning"]]
+        if eligible:
+            cohort_rows = [{
+                "Csoport": f"{item['dimension']} · {item['value']}",
+                "Döntési minta": item["decision_sample_count"],
+                "Pozitív": item["positive_count"],
+                "Negatív": item["negative_count"],
+                "Pozitív arány": f"{item['positive_rate']:.0%}",
+            } for item in sorted(
+                eligible,
+                key=lambda row: (
+                    row["positive_rate"] if row["positive_rate"] is not None else -1,
+                    row["decision_sample_count"],
+                ),
+                reverse=True,
+            )]
+            st.markdown("### Összehasonlítható CRM-csoportok")
+            st.dataframe(cohort_rows, width="stretch", hide_index=True)
+        else:
+            st.info("Még nincs legalább 3 pozitív/negatív döntést tartalmazó összehasonlítható csoport.")
+
+        st.caption(
+            f"Leadek: {crm['total_leads']} · besorolt: {crm['classified_leads']} · "
+            f"semleges válaszhiány: {counts['no_response']} · kizárt ellentmondás: {counts['conflict']}."
+        )
+
+    if not report["benchmark_available"]:
+        st.info("Az emberi döntési benchmark egyik review-adatforrása sem érhető el.")
+    elif report["benchmark"] is not None:
+        benchmark = report["benchmark"]
+        st.markdown("### Pontozás és későbbi üzleti eredmények")
+        st.caption(
+            f"Review esemény: {benchmark['review_event_count']} · "
+            f"előzetes score-ral értékelhető: {benchmark['scorable_review_count']} · "
+            f"későbbi CRM eredményjelölt: {benchmark['outcome_candidate_count']} · "
+            f"összekapcsolható: {benchmark['scorable_outcome_count']}."
+        )
+        benchmark_rows = []
+        for source, metrics in benchmark["human_decision_by_source"].items():
+            benchmark_rows.append({
+                "Forrás": source,
+                "Minta": metrics["sample_count"],
+                "ROC AUC": metrics["roc_auc"] if metrics["roc_auc"] is not None else "—",
+                "Average precision": metrics["average_precision"] if metrics["average_precision"] is not None else "—",
+                "Értelmezhető": "Igen" if metrics["ranking_eligible_for_interpretation"] else "Még nem",
+            })
+        if benchmark_rows:
+            st.dataframe(benchmark_rows, width="stretch", hide_index=True)
+        else:
+            st.info("Még nincs időben rögzített, emberi döntés előtti pontszám-pillanatkép.")
+        outcome = benchmark["later_business_outcome"]
+        if outcome["sample_count"]:
+            st.caption(
+                f"Későbbi CRM-kimenet: n={outcome['sample_count']} · "
+                f"ROC AUC={outcome['roc_auc'] if outcome['roc_auc'] is not None else '—'} · "
+                f"átlagos pozitív score={outcome['mean_positive_score']} · "
+                f"átlagos negatív score={outcome['mean_negative_score']}."
+            )
+        else:
+            st.caption("A későbbi üzleti eredményekhez még nincs elegendő, időben korábbi score-pillanatkép.")
+
+    st.caption(
+        "Csak olvasási elemzés. Nem tanít modellt, nem módosít pontszámot, "
+        "nem indít megkeresést. Kis mintából nem készül automatikus következtetés."
+    )
+
 
 def render_analytics(db: Any) -> None:
     """Render truthful system and business analytics from read-only Supabase sources."""
