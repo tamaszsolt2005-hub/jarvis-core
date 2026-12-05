@@ -157,3 +157,134 @@ A teljes Supabase stacket nem indítottuk el. Production Supabase-hez nem csatla
 - A PR #64 nyitva marad; ez a dokumentáció önmagában nem merge-eli.
 - A tesztjelentés nem ad engedélyt production módosításra, külső provider-hívásra, e-mailküldésre vagy deployra.
 - Újabb tesztfutásnál mindig rögzíteni kell a pontos commit SHA-t, a parancsot, a környezetet, az eredményt és a kihagyott teszteket.
+
+
+---
+
+## 10. Kiegészített helyi PostgreSQL / Supabase SQL tesztbizonyítékok – 2026-12-05
+
+**Környezet:** izolált Docker PostgreSQL 17.12, konténer: jarvis-pg17-test, loopback: 127.0.0.1:55432, adatbázis: audit_test, pgTAP 1.3.4. Ez nem teljes Supabase local stack és nem production.
+
+**Értelmezés:** az alábbiak a felhasználó által ténylegesen lefuttatott és visszajelzett tesztek. A helyi adatbázis migrációs története részben kézi sorrendű, ezért ez nem tiszta adatbázisról végrehajtott teljes, automatizált migration replay bizonyítéka. A tiszta, izolált CI migration replay külön bizonyíték.
+
+### 10.1 Migrációk és idempotencia
+
+Sikeresen lefutott helyben:
+- a CI migration chain első nyolc migrációja, beleértve a runtime schema, RLS, anon/authenticated/public grant revocation, default privileges és audit mezők bővítését;
+- audit-field és hash-chain migrációk replay-je;
+- shared-workspace access és task creation idempotency migrációk kétszeri futtatása;
+- atomic task approvals/operations migráció kétszeri futtatása;
+- lead email uniqueness, atomic company/lead identity és contact priority migrációk;
+- atomic company/lead write enforcement;
+- SaaS recommendation/review, email draft link és company research snapshot migrációk;
+- opportunity engine/scoring/evidence/approval, cross-company pattern és review workflow migrációk;
+- CRM lead review/email/lifecycle/inbound reply, történeti CRM owner-assignment és későbbi single-workspace eltávolító migrációk;
+- Intelligence evidence store és Intelligence graph;
+- company research worker, budget, worker ops, FK/index és RLS optimalizálási migrációk;
+- versioned JARVIS memory, roleless Auth és single-workspace CRM végső migrációk.
+
+A külön lead_email_preflight_test adatbázisban két normalizáltan duplikált emaillel a unique-email migráció szándékosan fail-closed módon megszakadt. Ellenőrzés: mindkét rekord megmaradt (2), unique index nem jött létre (0). Ez elvárt védelmi működés.
+
+### 10.2 Helyi SQL / pgTAP tesztek
+
+A felhasználó által visszajelzett sikeres futások:
+
+| Teszt / terület | Eredmény |
+|---|---:|
+| task_creation_idempotency | sikeres |
+| task_approval_service_role | sikeres |
+| task_approval_audit_fail_closed | sikeres |
+| task_approval_replay_revoke | sikeres |
+| task_approval_lead_linkage | sikeres |
+| lead_email_uniqueness | sikeres |
+| lead_company_identity_priority | sikeres |
+| opportunity_engine_core | 18/18 |
+| cross_company_pattern_discovery | 3/3 |
+| market_pattern_review_workflow | 7/7 |
+| lead_customer_lifecycle | 8/8 |
+| crm_inbound_reply_events | 15/15 |
+| opportunity_scoring | 9/9 |
+| opportunity_assessment_approvals | 12/12 |
+| saas_opportunity_review | 8/8 |
+| human_decision_prediction_snapshots | 10/10 |
+| opportunity_discovery_e2e | 16/16 |
+| intelligence_evidence_store | 12/12 |
+| intelligence_graph | 24/24 |
+| company_research_worker_ops | 16/16 |
+| jarvis_memory_versioning | 10/10 |
+| lead_email_authz | 18/18 |
+| shared_workspace_role_access | 14/14 |
+| audit_access_and_integrity | 15/15 |
+| crm_owner_assignment | 12/12; single-workspace szerződést is ellenőrzi |
+| security_definer_authz | 20/20 |
+| service_role_lead_privileges | 10/10 |
+| jarvis_automation_controls | 24/24 |
+| company_saas_recommendations | 10/10 |
+| company_saas_recommendation_reviews | 10/10, kétszer |
+| email_saas_recommendation_link | 3/3, kétszer |
+| catalog_postconditions | sikeres DO blokk; ownership, RLS, task policy, API grant, audit trigger és private RPC ACL |
+| company_research_snapshots | hiba nélküli SQL ellenőrzés |
+| lead_task_crm_outcome_e2e | hiba nélküli SQL ellenőrzés |
+
+Ahol nincs assertion-szám, ott csak a hiba nélküli futást rögzítjük, nem állítunk ismeretlen tesztszámot.
+
+### 10.3 Két-session konkurenciatesztek
+
+**Lead/company identity:** két külön PowerShell/PostgreSQL session 500 ms eltéréssel futott. Az első created, a második existing eredményt adott, ugyanazzal a lead ID-val; a verify script sikeres volt.
+
+**Task approval:** a korábbi fix tokenes próba már elfogyasztotta a jóváhagyást és létrehozott egy taskot, ezért a fixture újrafuttatása helyesen elutasította a felhasznált/lejárt approvalt. Ezt követően egyedi tesztazonosítókkal két session futott. Mindkét SQL-hívás ugyanazt a task ID-t adta vissza: 8252774d-6c33-4c42-aaa8-cdd77bbd7ee5. A verify DO blokk hiba nélkül lefutott; ellenőrzött invariánsok: pontosan 1 task, 2 audit sor, 1 lezárt operation rekord, felhasznált approval. A PowerShell folyamat ExitCode mezői üresek voltak, ezért a shell exit code nem bizonyított; a két SQL-kimenet és a DB verify sikeres. A takarítási DROP IF EXISTS NOTICE üzenetei nem hibák.
+
+### 10.4 Python és GitHub CI
+
+- Helyi teljes Python suite: 1558 passed, 4 skipped, 84,05% coverage; 82%-os küszöb teljesült a 65274ff worktree-n.
+- A 8e2ee7e PR HEAD-en ellenőrzött JARVIS CI run 47382144163, CodeQL 47382144170, dependency audit 47382144218; mind sikeres.
+- A CI PostgreSQL 17 migration replay és integrációs tesztek izolált runner adatbázison futnak.
+
+### 10.5 Továbbra sem tesztelt
+
+- Valódi Supabase GoTrue Auth user/session/token kibocsátás HTTP-n.
+- Valódi Auth-issued JWT-vel PostgREST HTTP SELECT/INSERT/UPDATE/RPC és RLS pozitív/negatív teszt.
+- Teljes Supabase local stack; a repositoryban nincs supabase/config.toml.
+- Teljesen tiszta, helyi adatbázisra automatizált teljes migration replay.
+- Teljes staging vertical slice kutatás → dossier/evidence → pain → cross-company pattern → SaaS draft → human assessment.
+- Újabb Gemini élő smoke; a korábbi dokumentált URL Context kérés HTTP 503-mal végződött.
+- Több ciklusos scheduler/worker staging üzem.
+- Manuális dashboard/UI elfogadás és production release.
+
+Production adatbázist ezekben a tesztekben nem módosítottunk; production worker/scheduler, deploy és e-mailküldés nem történt.
+
+## 11. MVP összefoglaló és elfogadási kapuk
+
+### MVP cél és termékmodell
+
+Az első MVP egyetlen közös JARVIS munkaterületet biztosító, magyar nyelvű, ember által felügyelt üzleti kutató- és leadkezelő asszisztens. Nem több-bérlős, nincs JARVIS-on belüli user directory, admin/operator/reader üzleti szerepkör vagy CRM owner assignment. A Supabase Auth technikai hitelesítési rétegként maradhat; a service_role kizárólag szerveroldali, anon nem kaphat üzleti adat-hozzáférést.
+
+### Már implementált és tesztbizonyítékkal rendelkező képességek
+
+- magyar Streamlit chat/dashboard, leadkutatás, scoring és lead review;
+- grounded dossier/snapshot és research job/worker lifecycle alapok;
+- jóváhagyásos, idempotens task műveletek és audit;
+- CRM lifecycle, inbound reply feldolgozás és e-mail draft/consent kontrollok;
+- cross-company pattern discovery, SaaS recommendation és opportunity assessment;
+- Intelligence evidence store és graph;
+- verziózott JARVIS memory és automation controls;
+- PostgreSQL migrációk, RLS, SECURITY DEFINER és service-role ACL tesztek;
+- backup/restore integráció, CI security és dependency ellenőrzések.
+
+### MVP előtt még szükséges – P0
+
+1. **Auth/JWT/PostgREST HTTP integráció:** dedikált, nem production Supabase tesztkörnyezetben valós Auth-issued token és REST/RPC kérések; anon tiltás, actor/principal binding, RLS és service-role elkülönítés ellenőrzése. A single-workspace termékmodell maradjon, ne vezessünk vissza többfelhasználós üzleti szerepköröket.
+2. **Teljes üzleti vertical slice:** szintetikus/engedélyezett cégadatokon kutatástól a dossier/evidence, pain, cross-company pattern, draft SaaS candidate és emberi assessment végéig. Idempotencia, grounding, provenance, provider-hiba és fail-closed viselkedés igazolása.
+3. **Provider staging smoke és költségkapu:** Gemini korábbi HTTP 503 problémájának újraellenőrzése kizárólag külön jóváhagyott, limitált, nem production staging hívással; usage, grounding és költségelszámolás ellenőrzése. Újabb fizetős hívás nem automatikusan engedélyezett.
+4. **Operátori UI elfogadás:** fő felhasználói útvonalak és hibaállapotok kézi ellenőrzése, mobil nézetekkel. Ezt a többi Supabase teszt lezárása után végezzük.
+5. **Release/üzemeltetési döntés:** hosting, környezeti konfiguráció, backup/restore és rollback próba, migrációs drift felülvizsgálat, monitorozás és fokozatos rollout. Production deploy/migráció csak külön engedéllyel.
+
+### P1 – az első MVP után
+
+- folyamatos scheduleres kutatás és többnapos worker üzem;
+- idősoros költség/queue/dead-letter monitorozás és riasztás;
+- valós ügyfélinterjúk, fizetési hajlandóság és SaaS pattern minőség validálása;
+- CRM outcome alapú scoring kalibráció;
+- automatizált outreach. Az outbound e-mail maradjon kikapcsolva, amíg külön termék- és biztonsági döntés nem születik.
+
+**MVP státusz:** kód és automatizált tesztelés: erős, CI-ben igazolt alap. MVP release: még nem igazolt. Fő blokkolók: valós Supabase Auth/JWT/PostgREST HTTP útvonal, teljes staging vertical slice, korlátozott provider smoke és manuális UI elfogadás. A teljes autonóm SaaS-ügynök nem része az első MVP-nek.
