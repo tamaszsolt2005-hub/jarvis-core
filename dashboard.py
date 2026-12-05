@@ -440,7 +440,7 @@ def render_opportunity_center_page(db: Any) -> None:
     external_signals = _safe_rows(
         db, "market_intelligence_signals",
         "id,source_key,source_name,source_kind,title,summary,source_url,source_domain,topic_tags,published_at,captured_at,status",
-        300, status=external_signals_status,
+        300, status=external_signals_status, order_by="captured_at",
     )
     external_sources_status: dict[str, Any] = {}
     external_sources = _safe_rows(
@@ -452,7 +452,7 @@ def render_opportunity_center_page(db: Any) -> None:
     external_runs = _safe_rows(
         db, "market_intelligence_runs",
         "id,started_at,completed_at,status,sources_checked,items_seen,items_inserted,errors",
-        20, status=external_runs_status,
+        20, status=external_runs_status, order_by="started_at",
     )
     lead_name_status: dict[str, Any] = {}
     lead_name_rows = _safe_rows(db, "leads", "id,company_name", 500, status=lead_name_status)
@@ -2408,6 +2408,7 @@ def authenticated() -> bool:
 def _safe_rows(
     db: Any, table: str, columns: str, limit: int = 500,
     status: dict[str, Any] | None = None,
+    order_by: str | None = None,
 ) -> list[dict]:
     """Read bounded rows and report availability separately from an empty table.
 
@@ -2420,7 +2421,10 @@ def _safe_rows(
         status["error"] = False
         status["error_type"] = None
     try:
-        result = db.table(table).select(columns).limit(limit).execute()
+        query = db.table(table).select(columns)
+        if order_by:
+            query = query.order(order_by, desc=True)
+        result = query.limit(limit).execute()
         rows = result.data or []
         if not isinstance(rows, list):
             raise TypeError(f"Unexpected row collection for table {table!r}.")
