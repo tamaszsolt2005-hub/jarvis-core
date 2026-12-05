@@ -2975,15 +2975,15 @@ def retrieve_context(db: Any, question: str) -> tuple[str, list[str]]:
                 safe_market_rows = [{
                     "type": row.get("source_kind"),
                     "title": str(row.get("title") or "")[:300],
-                    "summary": str(row.get("summary") or "")[:1200],
+                    "summary": str(row.get("summary") or "")[:800],
                     "source": row.get("source_name"),
                     "published_at": row.get("published_at"),
                     "captured_at": row.get("captured_at"),
                     "source_url": row.get("source_url"),
                     "topics": row.get("topic_tags") if isinstance(row.get("topic_tags"), list) else [],
-                } for row in market_rows[:50]]
+                } for row in market_rows[:30]]
                 match_rows = []
-                for item in matches[:30]:
+                for item in matches[:20]:
                     related_company_names = [
                         row.get("company_name") for row in item.get("related_companies", [])
                     ]
@@ -3007,7 +3007,7 @@ def retrieve_context(db: Any, question: str) -> tuple[str, list[str]]:
                     })
                 sections.append(
                     "KÜLSŐ PIACI, TECHNOLÓGIAI ÉS SZABÁLYOZÁSI JELZÉSEK "
-                    "(nyilvános RSS-források, legfeljebb 50 legfrissebb rekord):\n"
+                    "(nyilvános RSS-források, legfeljebb 30 legfrissebb rekord):\n"
                     + json.dumps({
                         "signals": safe_market_rows,
                         "possible_internal_matches": match_rows,
