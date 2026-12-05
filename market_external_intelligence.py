@@ -265,6 +265,7 @@ def _fetch_feed(
         headers=headers,
         timeout=REQUEST_TIMEOUT,
         allow_redirects=False,
+        stream=True,
     )
     status = int(getattr(response, "status_code", 0))
     if status == 304:
@@ -274,8 +275,23 @@ def _fetch_feed(
         }
     if status != 200:
         raise RuntimeError(f"feed_http_{status}")
-    payload = getattr(response, "content", b"")
-    if not isinstance(payload, bytes) or not payload or len(payload) > MAX_FEED_BYTES:
+    chunks: list[bytes] = []
+    total_bytes = 0
+    iterator = getattr(response, "iter_content", None)
+    if callable(iterator):
+        for chunk in iterator(chunk_size=65536):
+            if not chunk:
+                continue
+            total_bytes += len(chunk)
+            if total_bytes > MAX_FEED_BYTES:
+                raise ValueError("feed_payload_invalid_or_too_large")
+            chunks.append(chunk)
+        payload = b"".join(chunks)
+    else:
+        payload = getattr(response, "content", b"")
+        if not isinstance(payload, bytes) or len(payload) > MAX_FEED_BYTES:
+            raise ValueError("feed_payload_invalid_or_too_large")
+    if not payload:
         raise ValueError("feed_payload_invalid_or_too_large")
     signals = _parse_feed(payload, source)
     return 200, signals, {
