@@ -79,3 +79,35 @@ def send_with_rotating_sender(
         "p_error_code": None,
     }).execute()
     return str(account["sender_email"]), str(message_id or "")
+
+
+def send_approved_lead_email(
+    draft_id: str,
+    *,
+    auth_session: dict[str, str] | None = None,
+) -> tuple[str, str]:
+    """Revalidate a lead draft server-side, then send through the rotating pool.
+
+    The final gate is service-role-only and rechecks approval, approved lead,
+    exact recipient authorization/expiry, public source and global suppression.
+    The hard provider kill switch in send_with_rotating_sender remains decisive.
+    """
+    if not isinstance(draft_id, str) or not draft_id.strip():
+        raise ValueError("Érvényes e-mail-piszkozat azonosító szükséges.")
+    db = get_service_supabase()
+    result = db.rpc("get_approved_lead_email_for_delivery", {
+        "p_draft_id": draft_id.strip(),
+    }).execute()
+    rows = result.data or []
+    if len(rows) != 1:
+        raise RuntimeError("A jóváhagyott e-mail nem ment át a végső jogosultsági ellenőrzésen.")
+    draft = rows[0]
+    operation_id = f"lead-email:{draft['draft_id']}"
+    return send_with_rotating_sender(
+        str(draft["recipient_email"]),
+        str(draft["subject"]),
+        str(draft["body"]),
+        operation_id,
+        auth_session=auth_session,
+        approved=True,
+    )
