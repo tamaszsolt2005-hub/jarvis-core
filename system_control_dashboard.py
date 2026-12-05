@@ -71,6 +71,26 @@ def render_system_control_page(
         st.caption(type(exc).__name__)
         return
 
+    enabled_count = sum(
+        1 for key, _, _ in automation_specs
+        if isinstance(automation_state.get(key), dict)
+        and automation_state[key].get("enabled") is True
+    )
+    recent_events_count = len(
+        automation_state.get("recent_events")
+        if isinstance(automation_state.get("recent_events"), list)
+        else []
+    )
+    render_summary_metrics(
+        [
+            ("Aktív automatizmus", f"{enabled_count} / {len(automation_specs)}"),
+            ("Kikapcsolt automatizmus", str(len(automation_specs) - enabled_count)),
+            ("Legutóbbi módosítások", str(recent_events_count)),
+        ],
+        streamlit_api=st,
+        min_card_width=165,
+    )
+
     with st.form("jarvis_automation_controls_form"):
         selected_controls: dict[str, bool] = {}
         control_columns = st.columns(2)
