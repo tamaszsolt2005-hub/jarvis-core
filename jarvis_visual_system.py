@@ -195,6 +195,57 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .jarvis-empty-state,.jarvis-empty{line-height:1.6}
 [data-testid="stDataFrame"],[data-testid="stTable"]{max-width:100%;background:var(--j-surface)}
 [data-testid="stPlotlyChart"]{background:var(--j-surface)}
+
+/* Chart containers: consistent framing, responsive sizing and readable labels. */
+[data-testid="stPlotlyChart"],
+[data-testid="stVegaLiteChart"],
+[data-testid="stArrowVegaLiteChart"],
+[data-testid="stPyplot"],
+[data-testid="stAltairChart"]{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  background:var(--j-surface)!important;
+  border:1px solid var(--j-line)!important;
+  border-radius:var(--j-r-panel)!important;
+  overflow:hidden!important;
+  padding:6px!important;
+  box-sizing:border-box!important;
+}
+[data-testid="stPlotlyChart"] iframe,
+[data-testid="stVegaLiteChart"] iframe,
+[data-testid="stArrowVegaLiteChart"] iframe{
+  max-width:100%!important;
+}
+[data-testid="stPlotlyChart"] .modebar{
+  opacity:.72;transition:opacity .15s ease;
+}
+[data-testid="stPlotlyChart"]:hover .modebar{opacity:1}
+[data-testid="stPlotlyChart"] .modebar-btn path{fill:var(--j-muted)!important}
+[data-testid="stPlotlyChart"] .modebar-btn:hover path{fill:var(--j-accent)!important}
+[data-testid="stPlotlyChart"] .main-svg,
+[data-testid="stPlotlyChart"] .svg-container{
+  max-width:100%!important;
+}
+[data-testid="stPlotlyChart"] .gtitle,
+[data-testid="stPlotlyChart"] .xtitle,
+[data-testid="stPlotlyChart"] .ytitle{
+  font-weight:600!important;
+}
+[data-testid="stPlotlyChart"]+[data-testid="stCaptionContainer"],
+[data-testid="stVegaLiteChart"]+[data-testid="stCaptionContainer"],
+[data-testid="stPyplot"]+[data-testid="stCaptionContainer"]{
+  margin-top:7px!important;color:var(--j-muted)!important;
+}
+@media(max-width:760px){
+  [data-testid="stPlotlyChart"],
+  [data-testid="stVegaLiteChart"],
+  [data-testid="stArrowVegaLiteChart"],
+  [data-testid="stPyplot"],
+  [data-testid="stAltairChart"]{
+    padding:2px!important;border-radius:10px!important;
+  }
+  [data-testid="stPlotlyChart"] .modebar{opacity:1}
+}
+
 [data-testid="stFileUploader"] section{border:1px dashed var(--j-line-strong)!important;border-radius:var(--j-r-panel)!important;background:var(--j-surface-2)!important}
 [data-testid="stProgressBar"]>div>div{background:var(--j-accent)!important}
 [data-testid="stCheckbox"] label,[data-testid="stRadio"] label,[data-testid="stToggle"] label{color:var(--j-text-2)!important}
