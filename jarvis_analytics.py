@@ -553,14 +553,14 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
             st.caption("Ez ember által rögzített jelzés, nem automatikusan igazolt bevétel vagy fizető ügyfélszám.")
 
 def render_analytics(db: Any) -> None:
-    """Render a truthful analytics page from the private public.logs table."""
+    """Render truthful system and business analytics from read-only Supabase sources."""
     
 
     now_local = datetime.now(_ANALYTICS_TZ)
     header_time = now_local.strftime("%H:%M")
     render_page_header(
         "Analitika",
-        "Részletes betekintés a JARVIS működésébe és naplózott aktivitásába.",
+        "Egységes áttekintés az e-mail, lead, CRM, kutatás, feladat és rendszer teljesítményéről.",
         "ÜZLETI INTELLIGENCIA / ANALITIKA",
         streamlit_api=st,
     )
