@@ -675,6 +675,73 @@ div[data-testid="stFormSubmitButton"]>button:disabled,
 }
 
 
+/* Final responsive pass: consistent content width and safe mobile overflow. */
+[data-testid="stMainBlockContainer"]{
+  width:100%;
+  max-width:1600px;
+  min-width:0;
+  margin-inline:auto;
+  box-sizing:border-box;
+}
+[data-testid="stVerticalBlock"],[data-testid="stHorizontalBlock"],
+[data-testid="column"],[data-testid="stElementContainer"]{
+  min-width:0;
+}
+[data-testid="stMarkdownContainer"],
+[data-testid="stCaptionContainer"]{
+  overflow-wrap:anywhere;
+}
+img,svg,canvas,iframe{
+  max-width:100%;
+}
+@media(min-width:761px){
+  [data-testid="stMainBlockContainer"]{
+    padding-left:clamp(22px,3vw,48px)!important;
+    padding-right:clamp(22px,3vw,48px)!important;
+  }
+}
+@media(max-width:760px){
+  [data-testid="stMainBlockContainer"]{
+    padding-left:14px!important;
+    padding-right:14px!important;
+  }
+  [data-testid="stHorizontalBlock"]{
+    flex-wrap:wrap!important;
+    gap:12px!important;
+  }
+  [data-testid="stHorizontalBlock"]>[data-testid="column"]{
+    min-width:min(100%,260px)!important;
+    flex:1 1 100%!important;
+    width:100%!important;
+  }
+  [data-testid="stPlotlyChart"],[data-testid="stVegaLiteChart"],
+  [data-testid="stDeckGlChart"]{
+    width:100%!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+  }
+  [data-testid="stMarkdownContainer"] pre{
+    max-width:100%;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+}
+@media(max-width:380px){
+  [data-testid="stMainBlockContainer"]{
+    padding-left:10px!important;
+    padding-right:10px!important;
+  }
+  [data-testid="stSidebar"] [data-testid="stButton"]>button{
+    padding-left:10px!important;
+    padding-right:10px!important;
+    font-size:.86rem!important;
+  }
+  [data-testid="stMetricValue"]{
+    font-size:clamp(1.15rem,7vw,1.65rem)!important;
+  }
+}
+
+
 
 """
 
