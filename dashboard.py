@@ -26,7 +26,8 @@ from jarvis_auth import sign_in_user, sign_out_user
 import jarvis_errors
 from jarvis_errors import sanitize_log_text, user_facing_error
 import audit_access
-from email_utils import EMAIL_DELIVERY_ENABLED, send_email
+from email_utils import EMAIL_DELIVERY_ENABLED
+from email_sender_accounts import send_with_rotating_sender
 from chat_email import is_chat_email_request, extract_explicit_recipient, build_chat_email_draft
 from jarvis_analytics import (build_chat_analytics_context, build_executive_analytics_report, is_analytics_question, is_executive_analytics_report_request, render_analytics)
 
@@ -3119,8 +3120,9 @@ def main() -> None:
                             if not audit_event(db, status="pending", **audit_fields):
                                 raise RuntimeError("Az e-mailt nem küldtem el: az auditnapló nem írható.")
                             try:
-                                message_id = send_email(
+                                sender_email, message_id = send_with_rotating_sender(
                                     chat_email["recipient"], chat_email["subject"], chat_email["body"],
+                                    email_operation_id,
                                     **_auth_session_kwargs(),
                                     approved=True,
                                 )
@@ -3140,13 +3142,13 @@ def main() -> None:
                                 raise
                             audit_saved = audit_event(
                                 db, status="success",
-                                result={"smtp_accepted": True},
+                                result={"smtp_accepted": True, "sender_email": sender_email},
                                 delivery_id=message_id or None,
                                 **audit_fields,
                             )
                             if audit_saved:
                                 log_event(db, "chat_email", "Jóváhagyott chatből indított e-mail elküldve.")
-                                approval_notice = f"A jóváhagyott e-mailt az SMTP-szerver átvette. Üzenetazonosító: {message_id or 'nem érkezett azonosító'}."
+                                approval_notice = f"A jóváhagyott e-mailt a(z) {sender_email} feladóról az SMTP-szerver átvette. Üzenetazonosító: {message_id or 'nem érkezett azonosító'}."
                             else:
                                 # SMTP accepted the message; record uncertainty if the success
                                 # audit write failed. Never invite an automatic resend.
