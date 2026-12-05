@@ -22,6 +22,11 @@ def test_external_market_intelligence_migration_is_shared_read_only_and_service_
     assert "v_control_count > 6" in rpc_sql
     assert "auth.uid() IS NULL" in rpc_sql
 
+    feed_sql = (ROOT / "supabase/migrations/20261206120000_expand_external_market_intelligence_sources.sql").read_text(encoding="utf-8")
+    assert "market_news_industries" in feed_sql
+    assert "technology_ai_products" in feed_sql
+    assert "regulation_sectoral" in feed_sql
+
 
 def test_external_market_worker_is_scheduled_but_fail_closed():
     workflow = (ROOT / ".github/workflows/external-market-intelligence.yml").read_text(encoding="utf-8")
