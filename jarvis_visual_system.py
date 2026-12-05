@@ -605,6 +605,76 @@ div[data-testid="stFormSubmitButton"]>button:disabled,
   }
 }
 
+/* Shared panel, card and empty-state treatment. */
+.jarvis-home-stage,.jarvis-saas-option,.jarvis-evidence-card,
+.jarvis-kpi,.jarvis-summary-metric,.jarvis-data-note,
+.jarvis-empty-state,.jarvis-empty{
+  box-sizing:border-box;
+  min-width:0;
+  border-radius:var(--j-r-panel);
+}
+.jarvis-home-stage,.jarvis-saas-option{
+  background:var(--j-surface);
+  border:1px solid var(--j-line);
+  transition:border-color .15s ease,background .15s ease;
+}
+.jarvis-home-stage:hover,.jarvis-saas-option:hover{
+  border-color:var(--j-line-strong);
+  background:var(--j-surface-2);
+}
+.jarvis-evidence-card{
+  padding:15px 17px;
+  margin:9px 0;
+  overflow-wrap:anywhere;
+}
+.jarvis-empty-state,.jarvis-empty{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:112px;
+  padding:22px 18px;
+  line-height:1.55;
+  text-align:center;
+}
+.jarvis-empty-state strong{
+  font-size:.98rem;
+  font-weight:650;
+  line-height:1.35;
+}
+.jarvis-empty-state:not(:has(strong)){
+  color:var(--j-muted);
+}
+.jarvis-data-note{
+  padding:12px 15px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+[data-testid="stVerticalBlockBorderWrapper"]{
+  padding:clamp(12px,1.8vw,20px)!important;
+}
+[data-testid="stExpander"]{
+  overflow:hidden;
+}
+[data-testid="stExpander"] [data-testid="stVerticalBlock"]{
+  gap:.75rem;
+}
+@media(max-width:760px){
+  .jarvis-home-stage,.jarvis-saas-option,.jarvis-evidence-card{
+    padding:13px!important;
+    margin:7px 0!important;
+  }
+  .jarvis-empty-state,.jarvis-empty{
+    min-height:96px;
+    padding:18px 13px;
+  }
+  [data-testid="stVerticalBlockBorderWrapper"]{
+    padding:12px!important;
+  }
+}
+
+
 
 """
 
