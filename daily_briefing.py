@@ -546,7 +546,7 @@ def build_daily_briefing(db: Any, today: date | None = None) -> str:
     elif not external_market_signals:
         lines.append("- Még nincs begyűjtött külső piaci jelzés. Az RSS-figyelés adatbázis-kapcsolója és ütemezése külön engedélyezendő.")
     else:
-        lines.append(f"- Az utolsó 50 releváns jelzésből {len(external_market_matches)} kapcsolódik kulcsszó alapján meglévő cégprobléma-hipotézishez.")
+        lines.append(f"- Az utolsó 50 releváns jelzésből {len(external_market_matches)} kapcsolódik kulcsszó alapján meglévő cégdossziéhoz vagy cégprobléma-hipotézishez.")
         for signal in external_market_signals[:8]:
             lines.append(
                 f"- [{signal.get('source_kind') or 'külső jelzés'}] "
