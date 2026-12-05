@@ -12,16 +12,19 @@ A figyelés minden SaaS-tématerületet nyitva hagy; nem korlátozódik egyetlen
 
 ## Források
 
-A kezdeti, kulcs nélküli és fizetős API-t nem igénylő RSS-készlet:
+A kezdeti, 11 forrásból álló, kulcs nélküli és fizetős API-t nem igénylő RSS-készlet:
 
 - Globális üzleti és szoftverpiaci hírek – kisvállalati, vállalati, automatizálási és szoftveres témák.
 - Európai üzleti és digitális piaci hírek.
+- Több iparágat lefedő vertikális SaaS-igények: egészségügy, pénzügy, gyártás, logisztika, építőipar, oktatás, kiskereskedelem, vendéglátás, ingatlan, jogi szolgáltatások, mezőgazdaság és energia.
+- Új AI-eszközök, agentikus megoldások és automatizálási termékek.
 - arXiv cs.AI – mesterséges intelligencia és alkalmazott kutatás.
 - arXiv cs.SE – szoftverfejlesztés és szoftvermérnökség.
 - Hacker News – technológiai fejlemények.
 - EU digitális, AI- és adatvédelmi szabályozás – Európai Bizottság, EUR-Lex és EDPB domainekre szűkített hírcsatorna.
 - Magyar szabályozás és adatvédelem – magyar, NAIH és kapcsolódó témák.
 - EU AI Act végrehajtás és útmutatók.
+- Ágazati szabályozás: pénzügy, egészségügy, kiberbiztonság, környezetvédelem és digitális piacok.
 
 A Google News RSS lekérdezések aggregált hírforrások; nem helyettesítik az adott jogszabály, hatósági közlemény vagy eredeti kutatási dokumentum ellenőrzését. A jelzés eredeti cikklinkjét a felület megmutatja, amikor a feed ezt szolgáltatja.
 
