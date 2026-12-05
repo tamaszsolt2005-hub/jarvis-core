@@ -128,7 +128,23 @@ def render_system_control_page(
     recent_events = automation_state.get("recent_events")
     st.markdown("#### Kapcsolómódosítások naplója")
     if isinstance(recent_events, list) and recent_events:
-        st.dataframe(recent_events, width="stretch", hide_index=True)
+        event_search = st.text_input(
+            "Keresés a módosítási naplóban",
+            placeholder="Automatizmus, indoklás vagy módosító…",
+            key="system_control_event_search",
+        ).strip().casefold()
+        visible_events = [
+            row for row in recent_events if isinstance(row, dict)
+            and (
+                not event_search
+                or event_search in " ".join(str(value) for value in row.values()).casefold()
+            )
+        ]
+        st.caption(f"{len(visible_events)} / {len(recent_events)} naplóbejegyzés")
+        if visible_events:
+            st.dataframe(visible_events, width="stretch", hide_index=True)
+        else:
+            st.info("Nincs a keresésnek megfelelő módosítás.")
     else:
         st.caption("Még nincs rögzített automatizmus-kapcsoló módosítás.")
 
@@ -192,6 +208,11 @@ def render_system_control_page(
         streamlit_api=st,
         min_card_width=165,
     )
+
+    if limit > 0:
+        st.progress(min(1.0, committed / limit), text=f"Napi keret felhasználása: {committed / limit:.0%}")
+    else:
+        st.caption("A kutatási napi költségkeret nincs beállítva; a kvótakapu adatbázis-állapotát ellenőrizd.")
 
     with st.form("jarvis_system_worker_control"):
         note = st.text_input(
