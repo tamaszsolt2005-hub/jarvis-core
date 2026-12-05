@@ -939,7 +939,7 @@ def render_opportunity_center_page(db: Any) -> None:
                 ]
                 st.caption(
                     f"{len(visible_signals)} / {len(external_signals)} jelzés · "
-                    f"{len(matches)} jelzésnél találtunk lehetséges kapcsolatot a meglévő cégproblémákkal"
+                    f"{len(matches)} jelzésnél találtunk lehetséges kapcsolatot a meglévő cég- vagy problémaadatokkal"
                 )
                 for signal in visible_signals:
                     signal_id = str(signal.get("id") or "")
@@ -962,7 +962,7 @@ def render_opportunity_center_page(db: Any) -> None:
                         if source_url:
                             st.markdown(f"[Eredeti forrás megnyitása]({source_url})")
                         if match:
-                            st.markdown("**Lehetséges kapcsolódás a JARVIS meglévő cégproblémáihoz**")
+                            st.markdown("**Lehetséges kapcsolódás a JARVIS meglévő cég- és problémaadataihoz**")
                             for related in match["related_pains"]:
                                 company = lead_names.get(related["company_id"], related["company_id"] or "—")
                                 st.write(
@@ -988,7 +988,7 @@ def render_opportunity_center_page(db: Any) -> None:
                                 "nem igazol piaci keresletet vagy ok-okozati kapcsolatot."
                             )
                         else:
-                            st.caption("A jelenlegi cégproblémák között nem találtunk elég erős kulcsszó-egyezést.")
+                            st.caption("A jelenlegi cégdossziékban és problémahipotézisekben nem találtunk elég erős kulcsszó-egyezést.")
             if not external_runs_status.get("error") and external_runs:
                 with st.expander("Legutóbbi gyűjtési futások", expanded=False):
                     st.dataframe(pd.DataFrame(external_runs), width="stretch", hide_index=True)
