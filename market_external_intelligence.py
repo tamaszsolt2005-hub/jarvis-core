@@ -197,7 +197,8 @@ def _canonical_url(raw: str) -> str | None:
             if not key.casefold().startswith("utm_")
             and key.casefold() not in {"gclid", "fbclid", "mc_cid", "mc_eid", "ref", "ref_src"}
         ]
-        return urlunsplit(("https", host, parts.path or "/", urlencode(query, doseq=True), ""))
+        normalized = urlunsplit(("https", host, parts.path or "/", urlencode(query, doseq=True), ""))
+        return normalized if len(normalized) <= 2048 else None
     except (TypeError, ValueError):
         return None
 
