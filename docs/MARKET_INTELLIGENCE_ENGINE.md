@@ -24,6 +24,10 @@ A `market_trend_intelligence.py` az időbélyegzett, forrásolt `business_pain_h
 
 Az Opportunity Center új **Piaci trendek** füle a kategóriákat és az összehasonlított időszakokat mutatja. A napi vezetői briefing ugyanennek a read-only riportnak az értelmezhető eredményeit is összefoglalja.
 
+## Külső piacfigyelés
+
+A folyamatos RSS-alapú piaci, technológiai és szabályozási adatgyűjtés külön adatfolyama, ütemezése, forrásai és biztonsági kapui: [Külső piaci intelligencia](EXTERNAL_MARKET_INTELLIGENCE.md). A versenytárskutatás nem elsődleges fókusz.
+
 ## Korlátok és következő működési kapu
 
 - Ez az implementáció lekérdezéskor/napi briefing készítésekor számol trendet a meglévő rekordokból; önmagában nem indít külső webes hírszkennelést, nem ütemez új kutatási jobot, és nem garantál folyamatos háttérfigyelést.
