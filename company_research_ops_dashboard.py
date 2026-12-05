@@ -173,6 +173,10 @@ def render_company_research_ops_page(db: Any, *, auth_enabled: bool) -> None:
         )
     elif daily_limit > 0:
         st.caption(f"Napi költségkeret: ${daily_limit:,.4f}")
+        budget_ratio = min(1.0, committed / daily_limit) if daily_limit else 0.0
+        st.progress(budget_ratio, text=f"Napi keret felhasználása: {budget_ratio:.0%}")
+        if budget_ratio >= 0.8:
+            st.warning("A napi kutatási keret legalább 80%-a már lekötött.")
 
     st.markdown("#### Operátori riasztások")
     alerts = _build_ops_alerts(state)
