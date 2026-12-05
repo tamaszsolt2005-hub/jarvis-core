@@ -1390,9 +1390,29 @@ def render_company_research_page(db: Any) -> None:
         st.caption("Legfeljebb 500 lead kerül ellenőrzésre.")
         return
 
+    search_col, count_col = st.columns([2, 1], gap="medium")
+    with search_col:
+        company_query = st.text_input(
+            "Kutatott vállalat keresése",
+            placeholder="Cégnév vagy weboldal…",
+            key="jarvis_company_research_search",
+        ).strip().casefold()
+    visible_researched = [
+        lead for lead in researched
+        if not company_query or company_query in (
+            str(lead.get("company_name") or "") + " "
+            + str(lead.get("website") or "")
+        ).casefold()
+    ]
+    with count_col:
+        st.metric("Találatok", len(visible_researched), help=f"Összes forrásolt cég: {len(researched)}")
+    if not visible_researched:
+        st.info("Nincs a keresésnek megfelelő kutatott vállalat.")
+        return
+
     labels = {
         str(lead["id"]): str(lead.get("company_name") or "Névtelen cég")
-        for lead in researched
+        for lead in visible_researched
     }
     selected_lead_id = st.selectbox(
         "Vizsgált vállalat",
