@@ -147,7 +147,7 @@ VALUES
   ('regulation_eu_ai',
    'EU AI Act implementation and guidance',
    'https://news.google.com/rss/search?q=%28EU+AI+Act+OR+European+AI+Office+OR+AI+Act+compliance%29&hl=en&gl=US&ceid=US:en',
-   'regulation', ARRAY['regulation','ai_technology','legal_compliance']),
+   'regulation', ARRAY['regulation','ai_technology','legal_compliance'])
 ON CONFLICT (source_key) DO UPDATE SET
   display_name = EXCLUDED.display_name,
   feed_url = EXCLUDED.feed_url,
