@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import streamlit as st
 
-from jarvis_visual_system import render_summary_metrics
+from jarvis_visual_system import render_summary_metrics, render_workspace_eyebrow
 
 
 _CACHE_KEY = "_jarvis_dashboard_overview_cache"
@@ -190,6 +190,7 @@ def render_dashboard_home(
     cache_scope: str,
 ) -> None:
     """Render a read-only, data-backed intelligence overview and module launcher."""
+    render_workspace_eyebrow("MUNKATERÜLET / ÁTTEKINTÉS", streamlit_api=st)
     st.markdown(
         '<section class="jarvis-home-hero jarvis-welcome">'
         '<div class="jarvis-home-kicker">PRIVATE BUSINESS INTELLIGENCE</div>'
