@@ -24,7 +24,54 @@ h1,[data-testid="stHeading"] h1,[data-testid="stMarkdownContainer"] h1{color:var
 .jarvis-sidebar-status{position:fixed;left:14px;bottom:18px;width:240px;padding:11px 13px;border:1px solid var(--j-line);border-radius:var(--j-r-panel);background:var(--j-surface-2);color:var(--j-text-2);font-size:.84rem}.jarvis-status-dot{display:inline-block;width:8px;height:8px;margin-right:9px;border-radius:50%;background:var(--j-ok)}.jarvis-sidebar-status strong{color:var(--j-ok)}.jarvis-sidebar-version{margin:3px 0 0 17px;color:var(--j-muted);font-size:.75rem}
 .jarvis-topbar{display:flex;justify-content:flex-end;align-items:center;gap:14px;width:100%;padding:2px 0 10px;color:var(--j-text-2);font-size:.88rem}.jarvis-live{color:var(--j-text)!important;font-size:.78rem!important;font-weight:600!important;letter-spacing:.14em!important}.jarvis-top-divider{height:18px;width:1px;background:var(--j-line-strong)}.jarvis-clock{color:var(--j-text-2);font-variant-numeric:tabular-nums}.jarvis-profile{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#d8ecff;background:var(--j-accent-soft);border:1px solid rgba(77,166,255,.4)}
 [data-testid="stMetric"]{min-height:104px;padding:15px 17px!important;background:var(--j-surface)!important;border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;box-shadow:none!important}[data-testid="stMetricLabel"] p{color:var(--j-muted)!important;font-size:.82rem!important}[data-testid="stMetricValue"]{color:var(--j-text)!important;font-size:clamp(1.5rem,2.1vw,1.95rem)!important;font-weight:600!important;letter-spacing:-.03em!important;font-variant-numeric:tabular-nums}
-[data-testid="stVerticalBlockBorderWrapper"],[data-testid="stExpander"],[data-testid="stForm"]{background:var(--j-surface)!important;border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;box-shadow:none!important}[data-testid="stExpander"] summary{padding:.8rem 1rem!important;color:var(--j-text)!important}[data-testid="stExpander"] summary:hover{background:var(--j-surface-2)!important}[data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stPlotlyChart"]{border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;overflow:hidden!important}[data-testid="stAlert"]{border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;background:var(--j-surface-2)!important}
+[data-testid="stVerticalBlockBorderWrapper"],[data-testid="stExpander"],[data-testid="stForm"]{background:var(--j-surface)!important;border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;box-shadow:none!important}[data-testid="stExpander"] summary{padding:.8rem 1rem!important;color:var(--j-text)!important}[data-testid="stExpander"] summary:hover{background:var(--j-surface-2)!important}[data-testid="stDataFrame"],[data-testid="stTable"],[data-testid="stPlotlyChart"]{border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;overflow:hidden!important}
+
+/* Consistent data tables: quiet headers, readable rows and safe narrow-screen layout. */
+[data-testid="stDataFrame"],[data-testid="stDataEditor"],[data-testid="stTable"]{
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  border:1px solid var(--j-line)!important;
+  border-radius:var(--j-r-panel)!important;
+  background:var(--j-surface)!important;
+  overflow:hidden!important;
+}
+[data-testid="stDataFrame"] [role="columnheader"],
+[data-testid="stDataEditor"] [role="columnheader"]{
+  background:var(--j-surface-2)!important;
+  color:var(--j-text-2)!important;
+  font-weight:650!important;
+  border-bottom:1px solid var(--j-line-strong)!important;
+}
+[data-testid="stDataFrame"] [role="gridcell"],
+[data-testid="stDataEditor"] [role="gridcell"]{
+  color:var(--j-text-2)!important;
+  border-bottom:1px solid var(--j-line)!important;
+}
+[data-testid="stDataFrame"] [role="row"]:hover [role="gridcell"],
+[data-testid="stDataEditor"] [role="row"]:hover [role="gridcell"]{
+  background:var(--j-surface-2)!important;
+}
+[data-testid="stTable"] table{
+  width:100%!important;border-collapse:separate!important;border-spacing:0!important;
+  color:var(--j-text-2)!important;
+}
+[data-testid="stTable"] thead th{
+  color:var(--j-text)!important;background:var(--j-surface-2)!important;
+  font-weight:650!important;border-bottom:1px solid var(--j-line-strong)!important;
+}
+[data-testid="stTable"] tbody td{
+  border-bottom:1px solid var(--j-line)!important;
+  vertical-align:top!important;
+}
+[data-testid="stTable"] tbody tr:last-child td{border-bottom:0!important}
+[data-testid="stTable"] tbody tr:hover td{background:var(--j-surface-2)!important}
+@media(max-width:760px){
+  [data-testid="stDataFrame"],[data-testid="stDataEditor"]{
+    border-radius:10px!important;
+  }
+  [data-testid="stTable"]{overflow-x:auto!important}
+  [data-testid="stTable"] table{min-width:520px}
+}
+[data-testid="stAlert"]{border:1px solid var(--j-line)!important;border-radius:var(--j-r-panel)!important;background:var(--j-surface-2)!important}
 [data-testid="stTabs"] [role="tablist"]{gap:4px;border-bottom:1px solid var(--j-line)!important}[data-testid="stTabs"] button[role="tab"]{min-height:42px;padding:.5rem .9rem!important;border-radius:var(--j-r-ctl) var(--j-r-ctl) 0 0!important;color:var(--j-muted)!important;font-weight:500!important;white-space:nowrap}[data-testid="stTabs"] button[role="tab"][aria-selected="true"]{color:var(--j-text)!important;border-bottom:2px solid var(--j-accent)!important}
 [data-testid="stTextInput"] input,[data-testid="stTextArea"] textarea,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTimeInput"] input,[data-testid="stSelectbox"] [data-baseweb="select"]>div,[data-testid="stMultiSelect"] [data-baseweb="select"]>div{background:var(--j-bg)!important;border:1px solid var(--j-line-strong)!important;border-radius:var(--j-r-ctl)!important;color:var(--j-text)!important;min-height:40px}[data-testid="stTextInput"] input:focus,[data-testid="stTextArea"] textarea:focus{border-color:var(--j-accent)!important;box-shadow:0 0 0 3px var(--j-accent-soft)!important}
 div.stButton>button,div[data-testid="stFormSubmitButton"]>button,[data-testid="stDownloadButton"] button{min-height:40px!important;padding:.5rem 1rem!important;border-radius:var(--j-r-ctl)!important;color:var(--j-text)!important;background:var(--j-surface-2)!important;border:1px solid var(--j-line-strong)!important;font-weight:500!important;box-shadow:none!important;transition:background .15s ease,border-color .15s ease!important}div.stButton>button:hover,div[data-testid="stFormSubmitButton"]>button:hover{background:var(--j-surface-3)!important;border-color:var(--j-accent)!important}div.stButton>button[kind="primary"],div[data-testid="stFormSubmitButton"]>button[kind="primary"]{color:#fff!important;background:var(--j-accent-strong)!important;border-color:var(--j-accent-strong)!important}
