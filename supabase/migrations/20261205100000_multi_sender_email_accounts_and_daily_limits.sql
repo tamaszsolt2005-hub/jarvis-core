@@ -99,11 +99,11 @@ DECLARE
   v_stats public.email_sender_daily_stats%ROWTYPE;
   v_reservation uuid;
 BEGIN
-  IF auth.role() <> 'service_role' THEN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'email_sender_reservation_requires_service_role';
   END IF;
   IF p_local_day IS NULL OR p_operation_id IS NULL OR length(btrim(p_operation_id)) NOT BETWEEN 1 AND 256
-     OR p_recipient_email !~ '^[^[:space:]@,;<>]+@[^[:space:]@,;<>]+[.][^[:space:]@,;<>]+$' THEN
+     OR COALESCE(p_recipient_email,'') !~ '^[^[:space:]@,;<>]+@[^[:space:]@,;<>]+[.][^[:space:]@,;<>]+$' THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'email_sender_reservation_input_invalid';
   END IF;
   IF EXISTS (SELECT 1 FROM public.email_sender_delivery_events e WHERE e.operation_id = p_operation_id) THEN
@@ -156,10 +156,10 @@ AS $function$
 DECLARE
   v_event public.email_sender_delivery_events%ROWTYPE;
 BEGIN
-  IF auth.role() <> 'service_role' THEN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'email_sender_completion_requires_service_role';
   END IF;
-  IF p_status NOT IN ('sent','failed','unknown') THEN
+  IF p_status IS NULL OR p_status NOT IN ('sent','failed','unknown') THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'email_sender_completion_status_invalid';
   END IF;
   SELECT * INTO v_event FROM public.email_sender_delivery_events
