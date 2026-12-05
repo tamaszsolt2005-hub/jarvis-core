@@ -45,6 +45,7 @@ A gyűjtő nem hív Gemini-t, nem használ fizetős kereső API-t, és nem küld
 A külső jelzések az Opportunity Center **Külső figyelés** fülén jelennek meg. A JARVIS kulcsszó-alapú, magyarázható egyezést keres a meglévő \`business_pain_hypotheses\` rekordokkal:
 
 - megmutatja a kapcsolódó cégprobléma-hipotéziseket és cégeket;
+- a cégdossziék összefoglalóit, iparági adatait és strukturált kutatási tényeit is összeveti az új jelzésekkel;
 - megmutatja az egyező kifejezéseket;
 - külön kezeli a piaci hírt, technológiai és szabályozási jelzést;
 - nem állít ok-okozati kapcsolatot, keresletet vagy fizetési hajlandóságot.
