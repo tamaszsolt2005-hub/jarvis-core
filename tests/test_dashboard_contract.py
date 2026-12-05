@@ -111,6 +111,8 @@ def test_opportunity_center_integrates_external_market_intelligence_read_only():
     assert "market_intelligence_signals" in page_source
     assert "market_intelligence_sources" in page_source
     assert "market_intelligence_runs" in page_source
+    assert "company_research_snapshots" in page_source
+    assert "company_contexts=company_contexts" in page_source
     assert "match_external_signals_to_pains" in page_source
     assert "Külső figyelés" in page_source
     assert "kulcsszó-egyezésen alapuló kutatási támpont" in page_source
