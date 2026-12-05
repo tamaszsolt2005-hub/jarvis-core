@@ -460,6 +460,25 @@ def render_opportunity_center_page(db: Any) -> None:
         str(lead.get("id")): str(lead.get("company_name") or "Névtelen cég")
         for lead in lead_name_rows if lead.get("id")
     }
+    company_snapshots_status: dict[str, Any] = {}
+    company_snapshots = _safe_rows(
+        db, "company_research_snapshots",
+        "lead_id,dossier,researched_at", 500, status=company_snapshots_status,
+        order_by="researched_at",
+    )
+    company_contexts: list[dict[str, Any]] = []
+    seen_company_contexts: set[str] = set()
+    for snapshot in company_snapshots:
+        company_id = str(snapshot.get("lead_id") or "")
+        dossier = snapshot.get("dossier") if isinstance(snapshot.get("dossier"), dict) else {}
+        if not company_id or company_id in seen_company_contexts or not dossier:
+            continue
+        seen_company_contexts.add(company_id)
+        company_contexts.append({
+            "company_id": company_id,
+            "company_name": lead_names.get(company_id, company_id),
+            "dossier": dossier,
+        })
     patterns = _safe_rows(
         db, "market_problem_patterns",
         "id,title,description,confidence,status,created_at", 300, status=patterns_status,
@@ -876,7 +895,9 @@ def render_opportunity_center_page(db: Any) -> None:
                     "a Supabase GitHub Actions secret-ek beállítása és az automatizmus engedélyezése után indul."
                 )
             else:
-                matches = match_external_signals_to_pains(external_signals, pains)
+                matches = match_external_signals_to_pains(
+                    external_signals, pains, company_contexts=company_contexts
+                )
                 match_by_id = {item["signal_id"]: item for item in matches}
                 kind_labels = {
                     "market_news": "Piaci hír",
@@ -934,6 +955,11 @@ def render_opportunity_center_page(db: Any) -> None:
                                 st.write(
                                     f"- {company}: {related['pain_category']} · "
                                     f"közös kifejezések: {', '.join(related['shared_terms'])}"
+                                )
+                            for related_company in match.get("related_companies", []):
+                                st.write(
+                                    f"- Cégdosszié-egyezés · {related_company['company_name']}: "
+                                    f"{', '.join(related_company['shared_terms'])}"
                                 )
                             st.caption(
                                 "Kulcsszó-egyezésen alapuló kutatási támpont; "
