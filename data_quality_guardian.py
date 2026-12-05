@@ -485,7 +485,7 @@ def render_data_quality_guardian_page(db: Any) -> None:
     if report["findings"]:
         st.warning(f"{len(report['findings'])} adatminőségi jelzés található.")
         findings = report["findings"]
-        filter_col, search_col = st.columns([1, 1.7], gap="medium")
+        filter_col, category_col, search_col = st.columns([1, 1.1, 1.7], gap="medium")
         with filter_col:
             severities = sorted({
                 str(item.get("severity") or "")
@@ -496,15 +496,26 @@ def render_data_quality_guardian_page(db: Any) -> None:
                 ["Összes", *severities],
                 key="data_quality_severity_filter",
             )
+        with category_col:
+            categories = sorted({
+                str(item.get("category") or "")
+                for item in findings if item.get("category")
+            })
+            selected_category = st.selectbox(
+                "Terület",
+                ["Összes", *categories],
+                key="data_quality_category_filter",
+            )
         with search_col:
             finding_search = st.text_input(
                 "Jelzések keresése",
-                placeholder="Cím, kategória, rekordazonosító vagy részlet…",
+                placeholder="Cím, rekordazonosító vagy részlet…",
                 key="data_quality_finding_search",
             ).strip().casefold()
         visible_findings = [
             item for item in findings
             if (selected_severity == "Összes" or item.get("severity") == selected_severity)
+            and (selected_category == "Összes" or item.get("category") == selected_category)
             and (
                 not finding_search
                 or finding_search in " ".join(str(value) for value in item.values()).casefold()
