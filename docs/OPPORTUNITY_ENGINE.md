@@ -2,6 +2,8 @@
 
 # JARVIS Opportunity Engine – működés és biztonsági modell
 
+> **Piaci trendfigyelés:** az időablakos, forrásolt cégprobléma-jelzések összehasonlítása és korlátai: [JARVIS Market Intelligence](MARKET_INTELLIGENCE_ENGINE.md).
+
 ## Cél
 
 Az Opportunity Engine a céges kutatás során feltárt, forrásokkal alátámasztott problémákból ismétlődő piaci mintázatokat, majd újraértékesíthető SaaS-termékjelölteket keres. Nem tekinti a modell által megfogalmazott hipotézist bizonyított ténynek. Az értékelés döntéstámogatás; a végső döntést ember hozza meg.
