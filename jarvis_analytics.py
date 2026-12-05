@@ -826,6 +826,50 @@ def render_analytics(db: Any) -> None:
                     )
                 st.markdown("".join(recent_html), unsafe_allow_html=True)
 
+    with st.expander("Naplóesemények keresése és szűrése", expanded=False):
+        st.caption("A szűrők csak az alábbi részletes listát érintik; a fenti mutatók a teljes kiválasztott időszakot összesítik.")
+        search_col, level_col = st.columns([2, 1], gap="medium")
+        with search_col:
+            event_query = st.text_input(
+                "Keresés a naplóban",
+                placeholder="Modul, esemény vagy részletszöveg…",
+                key="jarvis_analytics_event_search",
+            ).strip().casefold()
+        with level_col:
+            level_options = ["Összes szint", "info", "warning", "error", "critical", "fatal"]
+            selected_level = st.selectbox(
+                "Naplószint",
+                options=level_options,
+                key="jarvis_analytics_event_level",
+            )
+        filtered_events = current.copy()
+        if selected_level != "Összes szint":
+            if selected_level == "warning":
+                filtered_events = filtered_events[filtered_events["level"].isin(["warn", "warning"])]
+            else:
+                filtered_events = filtered_events[filtered_events["level"] == selected_level]
+        if event_query:
+            searchable = (
+                filtered_events["module"].str.casefold()
+                + " " + filtered_events["level"].str.casefold()
+                + " " + filtered_events["message"].str.casefold()
+            )
+            filtered_events = filtered_events[searchable.str.contains(event_query, regex=False, na=False)]
+        st.caption(f"{len(filtered_events)} találat · legfeljebb 100 esemény jelenik meg")
+        if filtered_events.empty:
+            st.info("Nincs a szűrésnek megfelelő naplóesemény.")
+        else:
+            detail = filtered_events.sort_values("created_at_utc", ascending=False).head(100).copy()
+            detail["Időpont"] = detail["local_ts"].dt.strftime("%Y-%m-%d %H:%M:%S")
+            detail["Modul"] = detail["module_label"]
+            detail["Szint"] = detail["level"]
+            detail["Esemény"] = detail["message"].str.slice(0, 500)
+            st.dataframe(
+                detail[["Időpont", "Modul", "Szint", "Esemény"]],
+                use_container_width=True,
+                hide_index=True,
+            )
+
     if len(records) >= 5000:
         st.warning("Az elérhető naplóbejegyzések elérték az 5000-es lekérdezési korlátot; az összesítés nem biztos, hogy teljes.")
     st.markdown(
