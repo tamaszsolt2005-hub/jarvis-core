@@ -899,6 +899,19 @@ def render_opportunity_center_page(db: Any) -> None:
                     external_signals, pains, company_contexts=company_contexts
                 )
                 match_by_id = {item["signal_id"]: item for item in matches}
+                pattern_titles_by_id = {
+                    str(row.get("id")): str(row.get("title") or "Névtelen mintázat")
+                    for row in patterns if row.get("id")
+                }
+                patterns_by_pain_id: dict[str, list[str]] = {}
+                for pattern_id, pain_ids in links_by_pattern.items():
+                    for pain_id in pain_ids:
+                        patterns_by_pain_id.setdefault(pain_id, []).append(pattern_id)
+                opportunities_by_pattern: dict[str, list[dict[str, Any]]] = {}
+                for idea in ideas:
+                    pattern_id = str(idea.get("market_pattern_id") or "")
+                    if pattern_id:
+                        opportunities_by_pattern.setdefault(pattern_id, []).append(idea)
                 kind_labels = {
                     "market_news": "Piaci hír",
                     "technology": "Technológia",
@@ -956,6 +969,15 @@ def render_opportunity_center_page(db: Any) -> None:
                                     f"- {company}: {related['pain_category']} · "
                                     f"közös kifejezések: {', '.join(related['shared_terms'])}"
                                 )
+                                for pattern_id in patterns_by_pain_id.get(related["pain_id"], []):
+                                    pattern_title = pattern_titles_by_id.get(pattern_id)
+                                    if pattern_title:
+                                        st.caption(f"Kapcsolt piaci mintázat: {pattern_title}")
+                                    for idea in opportunities_by_pattern.get(pattern_id, []):
+                                        st.caption(
+                                            f"Kapcsolt SaaS-ötlet: {idea.get('name') or 'Névtelen ötlet'} "
+                                            f"({idea.get('status') or 'státusz nélkül'})"
+                                        )
                             for related_company in match.get("related_companies", []):
                                 st.write(
                                     f"- Cégdosszié-egyezés · {related_company['company_name']}: "
