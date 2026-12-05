@@ -27,6 +27,9 @@ def test_external_market_intelligence_migration_is_shared_read_only_and_service_
     assert "technology_ai_products" in feed_sql
     assert "regulation_sectoral" in feed_sql
 
+    hu_sql = (ROOT / "supabase/migrations/20261206130000_localize_hungarian_regulation_feed.sql").read_text(encoding="utf-8")
+    assert "ceid=HU:hu" in hu_sql
+
 
 def test_external_market_worker_is_scheduled_but_fail_closed():
     workflow = (ROOT / ".github/workflows/external-market-intelligence.yml").read_text(encoding="utf-8")
