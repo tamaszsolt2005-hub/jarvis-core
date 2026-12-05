@@ -718,7 +718,23 @@ def render_opportunity_center_page(db: Any) -> None:
         elif not pains:
             st.info("Még nincs rögzített problémahipotézis. A JARVIS nem jelenít meg kitalált problémákat.")
         else:
-            for item in pains:
+            pain_query = st.text_input(
+                "Cégprobléma keresése",
+                placeholder="Probléma, cég vagy státusz…",
+                key="jarvis_opportunity_pain_search",
+            ).strip().casefold()
+            visible_pains = [
+                item for item in pains
+                if pain_query in " ".join((
+                    str(item.get("statement") or ""),
+                    str(lead_names.get(str(item.get("lead_id") or ""), "")),
+                    str(item.get("status") or ""),
+                )).casefold()
+            ]
+            st.caption(f"{len(visible_pains)} / {len(pains)} cégprobléma")
+            if not visible_pains:
+                st.info("Nincs a keresésnek megfelelő cégprobléma.")
+            for item in visible_pains:
                 with st.expander(
                     f"{str(item.get('statement') or 'Névtelen probléma')[:140]} · "
                     f"{str(item.get('status') or 'ismeretlen státusz')}",
@@ -754,7 +770,23 @@ def render_opportunity_center_page(db: Any) -> None:
         elif not patterns:
             st.info("Még nincs több cégen át igazolt vagy vizsgálat alatt álló mintázat.")
         else:
-            for item in patterns:
+            pattern_query = st.text_input(
+                "Piaci mintázat keresése",
+                placeholder="Mintázat neve, leírása vagy státusza…",
+                key="jarvis_opportunity_pattern_search",
+            ).strip().casefold()
+            visible_patterns = [
+                item for item in patterns
+                if pattern_query in " ".join((
+                    str(item.get("title") or ""),
+                    str(item.get("description") or ""),
+                    str(item.get("status") or ""),
+                )).casefold()
+            ]
+            st.caption(f"{len(visible_patterns)} / {len(patterns)} piaci mintázat")
+            if not visible_patterns:
+                st.info("Nincs a keresésnek megfelelő piaci mintázat.")
+            for item in visible_patterns:
                 with st.expander(str(item.get("title") or "Névtelen mintázat"), expanded=False):
                     st.write(str(item.get("description") or ""))
                     linked = links_by_pattern.get(str(item.get("id") or ""), [])
@@ -832,7 +864,23 @@ def render_opportunity_center_page(db: Any) -> None:
         elif not ideas:
             st.info("Még nincs rögzített SaaS-lehetőség. A rendszer nem minősít hipotézist kész terméknek.")
         else:
-            for item in ideas:
+            idea_query = st.text_input(
+                "SaaS-lehetőség keresése",
+                placeholder="Ötlet neve, összefoglaló vagy státusz…",
+                key="jarvis_opportunity_idea_search",
+            ).strip().casefold()
+            visible_ideas = [
+                item for item in ideas
+                if idea_query in " ".join((
+                    str(item.get("name") or ""),
+                    str(item.get("summary") or ""),
+                    str(item.get("status") or ""),
+                )).casefold()
+            ]
+            st.caption(f"{len(visible_ideas)} / {len(ideas)} SaaS-lehetőség")
+            if not visible_ideas:
+                st.info("Nincs a keresésnek megfelelő SaaS-lehetőség.")
+            for item in visible_ideas:
                 with st.expander(str(item.get("name") or "Névtelen SaaS-ötlet"), expanded=False):
                     st.write(str(item.get("summary") or ""))
                     st.caption(
