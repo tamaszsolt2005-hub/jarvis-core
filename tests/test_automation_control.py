@@ -125,7 +125,7 @@ def test_set_controls_rejects_missing_client_empty_and_oversized_payloads():
     db = FakeRPC({"automations": {}})
     with pytest.raises(ValueError, match="At least one"):
         control.set_automation_controls(db, {}, note="valid reason")
-    too_many = {f"unknown_{index}": True for index in range(6)}
+    too_many = {f"unknown_{index}": True for index in range(7)}
     with pytest.raises(ValueError, match="Too many"):
         control.set_automation_controls(db, too_many, note="valid reason")
     assert db.calls == []
