@@ -108,6 +108,7 @@ def _send_via_resend(
 def send_email(
     recipient: str, subject: str, body: str, idempotency_key: str | None = None, *,
     auth_session: dict[str, str] | None = None, approved: bool = False,
+    sender_account: dict | None = None,
 ) -> str:
     # Fail before auth/database/secret access: no runtime flag or approval can enable delivery.
     if not EMAIL_DELIVERY_ENABLED:
@@ -133,26 +134,53 @@ def send_email(
     if not isinstance(body, str) or len(body) > 50000:
         raise ValueError("Érvénytelen e-mail törzs.")
 
-    provider = (get_secret("EMAIL_PROVIDER", "smtp") or "smtp").strip().lower()
+    secret_prefix = str((sender_account or {}).get("secret_prefix") or "").strip()
+    if sender_account is not None and not re.fullmatch(r"[A-Z][A-Z0-9_]{2,63}", secret_prefix):
+        raise ValueError("Érvénytelen feladói titokazonosító.")
+    provider = (
+        str(sender_account.get("provider") or "").strip().lower()
+        if sender_account is not None
+        else (get_secret("EMAIL_PROVIDER", "smtp") or "smtp").strip().lower()
+    )
+    sender = (
+        str(sender_account.get("sender_email") or "").strip()
+        if sender_account is not None
+        else required_secret("EMAIL_USER")
+    )
+    from_name = (
+        str(sender_account.get("from_name") or "JARVIS")
+        if sender_account is not None
+        else (get_secret("EMAIL_FROM_NAME", "JARVIS") or "JARVIS")
+    )
+    if not _EMAIL_ADDRESS_RE.fullmatch(sender):
+        raise ValueError("A kiválasztott feladó e-mail-címe érvénytelen.")
     if provider == "resend":
-        sender = required_secret("EMAIL_USER")
-        from_name = get_secret("EMAIL_FROM_NAME", "JARVIS") or "JARVIS"
+        api_key = required_secret(f"{secret_prefix}_API_KEY") if sender_account is not None else required_secret("RESEND_API_KEY")
         return _send_via_resend(
             recipient, subject, body, sender=sender, from_name=from_name,
             idempotency_key=idempotency_key or "",
+            api_key=api_key,
         )
     if provider != "smtp":
         raise ValueError("EMAIL_PROVIDER csak 'smtp' vagy 'resend' lehet.")
 
-    sender = required_secret("EMAIL_USER")
-    password = required_secret("EMAIL_PASSWORD")
-    if not _EMAIL_ADDRESS_RE.fullmatch(sender):
-        raise ValueError("Az EMAIL_USER nem érvényes e-mail-cím.")
-    from_name = get_secret("EMAIL_FROM_NAME", "JARVIS") or "JARVIS"
+    password = (
+        required_secret(f"{secret_prefix}_PASSWORD")
+        if sender_account is not None
+        else required_secret("EMAIL_PASSWORD")
+    )
     if "\r" in from_name or "\n" in from_name:
         raise ValueError("Érvénytelen feladó név.")
-    host = get_secret("SMTP_HOST", "smtp.gmail.com") or "smtp.gmail.com"
-    port = int(get_secret("SMTP_PORT", "587") or "587")
+    host = (
+        str(sender_account.get("smtp_host") or "").strip()
+        if sender_account is not None
+        else (get_secret("SMTP_HOST", "smtp.gmail.com") or "smtp.gmail.com")
+    )
+    port = int(
+        sender_account.get("smtp_port", 587)
+        if sender_account is not None
+        else (get_secret("SMTP_PORT", "587") or "587")
+    )
     if not 1 <= port <= 65535:
         raise ValueError("SMTP_PORT must be between 1 and 65535.")
 
