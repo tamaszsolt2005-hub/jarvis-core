@@ -201,6 +201,8 @@ def _classify(text: str, defaults: list[str]) -> list[str]:
 
 
 def _parse_feed(payload: bytes, source: dict[str, Any]) -> list[dict[str, Any]]:
+    if b"<!DOCTYPE" in payload.upper() or b"<!ENTITY" in payload.upper():
+        raise ValueError("feed_xml_entities_not_allowed")
     root = ET.fromstring(payload)
     entries = [node for node in root.iter() if _local_name(node.tag) in {"item", "entry"}]
     parsed: list[dict[str, Any]] = []
@@ -299,7 +301,7 @@ def run_market_intelligence_cycle(
 
     run_response = db.table("market_intelligence_runs").insert({
         "started_at": started_at, "status": "running", "trigger": "scheduled",
-    }).execute()
+    }).select("id").execute()
     run_rows = getattr(run_response, "data", None)
     run_id = run_rows[0].get("id") if isinstance(run_rows, list) and run_rows else None
     if not run_id:
@@ -365,7 +367,7 @@ def run_market_intelligence_cycle(
         batch = new_rows[start:start + 50]
         if not batch:
             continue
-        response = db.table("market_intelligence_signals").insert(batch).execute()
+        response = db.table("market_intelligence_signals").insert(batch).select("id").execute()
         rows = getattr(response, "data", None)
         inserted += len(rows) if isinstance(rows, list) else len(batch)
 
