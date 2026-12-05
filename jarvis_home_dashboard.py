@@ -203,7 +203,7 @@ def render_dashboard_home(
     with refresh_col:
         refresh = st.button("↻  Adatok frissítése", key="jarvis_home_refresh", width="stretch")
     with freshness_col:
-        st.caption("Élő Supabase-olvasás · legfeljebb 60 másodperces gyorsítótárral · kizárólag megjelenítési célra")
+        st.caption("Vállalati áttekintés")
 
     data = _load_overview(
         db,
@@ -239,10 +239,7 @@ def render_dashboard_home(
         streamlit_api=st,
         min_card_width=165,
     )
-    st.caption(
-        "A „—” jel adatforrás-hozzáférési vagy telepítési korlátot jelent, nem nulla rekordot. "
-        "A számlálók legfeljebb 1000 legutóbb elérhető rekordból készülnek."
-    )
+    st.caption("A „—” azt jelzi, hogy az adatforrás nem elérhető.")
 
     st.markdown('<div class="jarvis-home-section-title">Cégintelligencia-folyamat</div>', unsafe_allow_html=True)
     st.markdown(
@@ -317,7 +314,7 @@ def render_dashboard_home(
     with right:
         with st.container(border=True):
             st.markdown('<div class="jarvis-home-panel-title">Következő fókusz</div>', unsafe_allow_html=True)
-            st.markdown('<div class="jarvis-home-panel-note">Olyan következő lépések, amelyek nem indítanak automatikus műveletet.</div>', unsafe_allow_html=True)
+
             if leads is None:
                 st.warning("A céglista nem olvasható. A fókuszlista emiatt nem számítható ki.")
             elif snapshots is None:
