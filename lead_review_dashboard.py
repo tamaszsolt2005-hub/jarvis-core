@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import streamlit as st
 
-from jarvis_visual_system import render_page_header, render_summary_metrics, render_summary_metrics
+from jarvis_visual_system import render_page_header, render_summary_metrics
 
 from company_saas_recommendation import (
     build_company_saas_recommendation_prompt,
@@ -360,16 +360,19 @@ def render_lead_review_page(
         approved = [row for row in approved if matches_search(row)]
         rejected = [row for row in rejected if matches_search(row)]
 
-    status_filter = st.selectbox(
-        "Státusz szűrése",
-        options=["Összes", "Jóváhagyásra vár", "Jóváhagyott", "Elutasított"],
-        key="lead_review_status_filter",
-    )
-    sort_order = st.selectbox(
-        "Rendezés",
-        options=["Kutatási prioritás szerint", "Cégnév szerint"],
-        key="lead_review_sort_order",
-    )
+    filter_col, sort_col = st.columns([1.15, 1], gap="medium")
+    with filter_col:
+        status_filter = st.selectbox(
+            "Státusz szűrése",
+            options=["Összes", "Jóváhagyásra vár", "Jóváhagyott", "Elutasított"],
+            key="lead_review_status_filter",
+        )
+    with sort_col:
+        sort_order = st.selectbox(
+            "Rendezés",
+            options=["Kutatási prioritás szerint", "Cégnév szerint"],
+            key="lead_review_sort_order",
+        )
     filtered_rows = [
         row for row in ranked
         if (
@@ -384,6 +387,10 @@ def render_lead_review_page(
     ]
     if sort_order == "Cégnév szerint":
         filtered_rows.sort(key=lambda row: str(row.get("company_name") or "").casefold())
+    st.caption(
+        f"{len(filtered_rows)} lead látható · "
+        f"{sum(1 for row in filtered_rows if row['_score'].get('priority_score') is not None)} pontozott"
+    )
     if not filtered_rows:
         st.info("A keresési és státuszfeltételeknek megfelelő lead nem található.")
         return
