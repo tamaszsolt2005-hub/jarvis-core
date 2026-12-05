@@ -153,6 +153,84 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 }
 
 
+/* Consistent tables, forms and action states across every workspace. */
+[data-testid="stDataFrame"] [role="columnheader"],
+[data-testid="stDataEditor"] [role="columnheader"]{
+  background:var(--j-surface-2)!important;
+  color:var(--j-text)!important;
+  font-weight:600!important;
+}
+[data-testid="stDataFrame"] [role="gridcell"],
+[data-testid="stDataEditor"] [role="gridcell"]{
+  color:var(--j-text-2)!important;
+  font-size:.88rem!important;
+}
+[data-testid="stDataFrame"] [role="row"]:hover [role="gridcell"],
+[data-testid="stDataEditor"] [role="row"]:hover [role="gridcell"]{
+  background:var(--j-surface-2)!important;
+}
+[data-testid="stDataFrame"] canvas,
+[data-testid="stDataEditor"] canvas{max-width:100%}
+[data-testid="stDataFrame"] button,
+[data-testid="stDataEditor"] button{min-height:30px!important}
+[data-testid="stForm"]{padding:clamp(12px,2vw,20px)!important}
+[data-testid="stForm"] [data-testid="stVerticalBlock"]{gap:.7rem}
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] label,
+[data-testid="stFileUploader"] label{
+  color:var(--j-text-2)!important;
+  font-size:.86rem!important;
+  font-weight:500!important;
+}
+[data-testid="stSelectbox"] [role="option"],
+[data-testid="stMultiSelect"] [role="option"]{
+  color:var(--j-text)!important;
+  background:var(--j-surface-2)!important;
+}
+[data-testid="stSelectbox"] [role="option"]:hover,
+[data-testid="stMultiSelect"] [role="option"]:hover{
+  background:var(--j-surface-3)!important;
+}
+div.stButton>button:disabled,
+div[data-testid="stFormSubmitButton"]>button:disabled,
+[data-testid="stDownloadButton"] button:disabled{
+  opacity:.48!important;
+  cursor:not-allowed!important;
+  border-color:var(--j-line)!important;
+}
+[data-testid="stProgressBar"]{padding:.15rem 0}
+[data-testid="stProgressBar"]>div{
+  background:var(--j-surface-3)!important;
+  border-radius:999px!important;
+  overflow:hidden!important;
+}
+[data-testid="stProgressBar"]>div>div{border-radius:999px!important}
+[data-testid="stCode"]{
+  border:1px solid var(--j-line)!important;
+  border-radius:var(--j-r-panel)!important;
+  background:var(--j-surface-2)!important;
+}
+[data-testid="stNotification"],[data-testid="stAlert"]{
+  padding:12px 15px!important;
+}
+[data-testid="stDataFrame"],[data-testid="stDataEditor"]{
+  width:100%!important;
+  min-width:0!important;
+}
+@media(max-width:760px){
+  [data-testid="stForm"]{padding:12px!important}
+  [data-testid="stDataFrame"],[data-testid="stDataEditor"]{
+    max-width:calc(100vw - 28px)!important;
+  }
+  [data-testid="stWidgetLabel"] p{font-size:.84rem!important}
+  div.stButton>button,
+  div[data-testid="stFormSubmitButton"]>button,
+  [data-testid="stDownloadButton"] button{
+    min-height:44px!important;
+  }
+}
+
+
 """
 
 
