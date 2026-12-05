@@ -452,9 +452,14 @@ def match_external_signals_to_pains(
     signals: list[dict[str, Any]],
     pains: list[dict[str, Any]],
     *,
+    company_contexts: list[dict[str, Any]] | None = None,
     min_shared_terms: int = 2,
 ) -> list[dict[str, Any]]:
-    """Suggest explainable signal-to-pain links; never assert causality or mutate data."""
+    """Suggest explainable links to company dossiers and pain hypotheses.
+
+    Matches are keyword-overlap research candidates only. This function never
+    asserts causality, creates business records, or changes opportunity scores.
+    """
     if isinstance(min_shared_terms, bool) or not isinstance(min_shared_terms, int) or min_shared_terms < 1:
         raise ValueError("min_shared_terms must be a positive integer")
     pain_rows = []
@@ -470,6 +475,44 @@ def match_external_signals_to_pains(
             "category": category,
             "tokens": _tokens(text),
         })
+
+    company_rows = []
+    seen_company_ids: set[str] = set()
+    for company in company_contexts or []:
+        if not isinstance(company, dict):
+            continue
+        company_id = str(company.get("company_id") or company.get("lead_id") or "")
+        if not company_id or company_id in seen_company_ids:
+            continue
+        seen_company_ids.add(company_id)
+        dossier = company.get("dossier") if isinstance(company.get("dossier"), dict) else {}
+        text_parts = [
+            str(company.get("company_name") or ""),
+            str(company.get("industry") or ""),
+            str(dossier.get("summary") or ""),
+            str(dossier.get("industry") or ""),
+            str(dossier.get("business_model") or ""),
+            str(dossier.get("products_services") or ""),
+            str(dossier.get("description") or ""),
+        ]
+        facts = dossier.get("facts")
+        if isinstance(facts, list):
+            for fact in facts[:100]:
+                if not isinstance(fact, dict):
+                    continue
+                for field in ("claim", "statement", "fact", "text", "title", "value"):
+                    value = fact.get(field)
+                    if isinstance(value, str):
+                        text_parts.append(value)
+                for source in fact.get("supporting_sources", [])[:5] if isinstance(fact.get("supporting_sources"), list) else []:
+                    if isinstance(source, dict) and isinstance(source.get("snippet"), str):
+                        text_parts.append(source["snippet"])
+        company_rows.append({
+            "company_id": company_id,
+            "company_name": str(company.get("company_name") or company_id),
+            "tokens": _tokens(" ".join(text_parts)),
+        })
+
     matches = []
     for signal in signals:
         if not isinstance(signal, dict):
@@ -488,8 +531,20 @@ def match_external_signals_to_pains(
                 "shared_terms": sorted(common)[:8],
                 "shared_term_count": len(common),
             })
-        if candidates:
-            candidates.sort(key=lambda item: (-item["shared_term_count"], item["pain_category"], item["pain_id"]))
+        company_candidates = []
+        for company in company_rows:
+            common = signal_tokens & company["tokens"]
+            if len(common) < min_shared_terms:
+                continue
+            company_candidates.append({
+                "company_id": company["company_id"],
+                "company_name": company["company_name"],
+                "shared_terms": sorted(common)[:8],
+                "shared_term_count": len(common),
+            })
+        candidates.sort(key=lambda item: (-item["shared_term_count"], item["pain_category"], item["pain_id"]))
+        company_candidates.sort(key=lambda item: (-item["shared_term_count"], item["company_name"].casefold()))
+        if candidates or company_candidates:
             matches.append({
                 "signal_id": str(signal.get("id") or ""),
                 "title": str(signal.get("title") or ""),
@@ -497,6 +552,7 @@ def match_external_signals_to_pains(
                 "source_kind": str(signal.get("source_kind") or ""),
                 "topic_tags": sorted(signal_tags),
                 "related_pains": candidates[:5],
+                "related_companies": company_candidates[:5],
                 "match_type": "keyword_overlap_candidate",
                 "causality_established": False,
             })
