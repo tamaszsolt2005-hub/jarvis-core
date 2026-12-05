@@ -335,6 +335,7 @@ def run_market_intelligence_cycle(
         all_signals: list[dict[str, Any]] = []
         errors: list[dict[str, str]] = []
         checked = 0
+        succeeded_sources = 0
         for source in source_rows:
             checked += 1
             source_key = str(source.get("source_key") or "")
@@ -349,6 +350,7 @@ def run_market_intelligence_cycle(
                     "last_error_code": "",
                     "updated_at": started_at,
                 }).eq("source_key", source_key).execute()
+                succeeded_sources += 1
             except Exception as exc:
                 code = getattr(exc, "code", None)
                 if not isinstance(code, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", code):
@@ -389,7 +391,7 @@ def run_market_intelligence_cycle(
             inserted += len(rows) if isinstance(rows, list) else len(batch)
     
         finished_at = datetime.now(timezone.utc).isoformat()
-        result_status = "failed" if checked and errors and not all_signals else "partial" if errors else "succeeded"
+        result_status = "failed" if checked and errors and succeeded_sources == 0 else "partial" if errors else "succeeded"
         db.table("market_intelligence_runs").update({
             "completed_at": finished_at,
             "status": result_status,
