@@ -24,7 +24,7 @@ def test_worker_requires_service_role_key(monkeypatch):
         "jarvis_common.get_service_supabase",
         lambda: (_ for _ in ()).throw(AssertionError("database client must not be created")),
     )
-    with pytest.raises(RuntimeError, match="service_role_key"):
+    with pytest.raises(RuntimeError, match="SUPABASE_SERVICE_ROLE_KEY"):
         market_intelligence_worker.run_once()
 
 
