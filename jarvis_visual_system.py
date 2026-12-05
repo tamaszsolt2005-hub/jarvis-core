@@ -144,6 +144,15 @@ a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
 }
 }
 
+/* Phone-first layout: Streamlit columns become full-width rows on narrow screens. */
+@media(max-width:760px){
+[data-testid="stHorizontalBlock"]{display:flex!important;flex-wrap:wrap!important;gap:.7rem!important;align-items:stretch!important}
+[data-testid="stHorizontalBlock"]>[data-testid="column"]{flex:1 1 100%!important;width:100%!important;min-width:0!important;max-width:100%!important}
+[data-testid="stHorizontalBlock"]>[data-testid="column"]>div{width:100%!important;min-width:0!important}
+[data-testid="stTextInput"],[data-testid="stTextArea"],[data-testid="stSelectbox"],[data-testid="stMultiSelect"],[data-testid="stNumberInput"],[data-testid="stDateInput"],[data-testid="stTimeInput"]{width:100%!important}
+}
+
+
 """
 
 
