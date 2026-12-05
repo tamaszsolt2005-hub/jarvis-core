@@ -52,6 +52,10 @@ class FakeQuery:
         self.calls.append(("limit", count))
         return self
 
+    def order(self, column, desc=False):
+        self.calls.append(("order", column, desc))
+        return self
+
     def execute(self):
         self.calls.append(("execute",))
         if self.columns == "*":
