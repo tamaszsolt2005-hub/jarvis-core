@@ -29,3 +29,18 @@ A meglévő naplóelemzés 7 nap, 30 nap, 90 nap és 1 év időszakot támogat; 
 ## Biztonság és korlátok
 
 A feladói statisztika nem jelenít meg jelszót, API-kulcsot, secret prefixet, címzettet vagy levéltartalmat. Az Analitika fül nem kapcsolja be az e-mail-küldést. A `EMAIL_DELIVERY_ENABLED` globális kill switch külön, kikapcsolt állapotban marad. A production adatokhoz való hozzáférés továbbra is az alkalmazás meglévő Supabase jogosultságaitól függ.
+
+
+## Döntési tanulás
+
+Az Analitika oldal külön, csak olvasási panelen jeleníti meg a meglévő CRM Outcome Learning és Human Decision Benchmark eredményeit.
+
+- A CRM outcome a jóváhagyott leadek aktuális CRM-életciklusából és a lezárt, strukturált eredménymérési feladatokból készül.
+- Pozitív, negatív, engagement, no-response, unknown és conflicting kategóriákat különít el. A válaszhiány nem negatív eredmény; az ellentmondó CRM/task jelek kimaradnak a tanulási csoportokból.
+- A legalább 3 pozitív/negatív döntési mintát tartalmazó csoportok iparág, kutatási bizonyosság és korábbi belső ajánlási szakasz szerint jelennek meg.
+- Az emberi review benchmark a döntés előtt, adatbázis-trigger által rögzített prediction snapshotokat használja. A későbbi CRM-eredményhez csak az eredmény időpontjánál nem későbbi snapshot kapcsolható.
+- A különböző pontozási családok külön metrikát kapnak. ROC AUC és average precision a rangsorolásról szól; Brier/ECE csak explicit kalibrált probability mező esetén jelenhet meg.
+- Legalább 10 minta és mindkét osztály szükséges az értelmezhető benchmarkhoz. A kis minta leíró jellegű marad.
+- A hiányzó adatforrás külön jelzést kap; nem számoljuk nullának.
+
+**Korlátok:** ez jelenleg offline visszacsatolás és benchmark, nem online modelltréning. Nem írja át a lead score-t, nem változtatja meg a kutatási súlyokat, nem hoz automatikus üzleti döntést és nem indít outreach-et. A pontozási módosítás később is külön emberi döntést igényel.
