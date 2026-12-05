@@ -132,9 +132,25 @@ def _render_module_groups(show_research_ops: bool) -> None:
             ("⌘", "Rendszerbeállítások", "Integrációk, hozzáférések és biztonsági kapuk.", "settings"),
         ]),
     ]
+    query = st.text_input(
+        "Munkaterület keresése",
+        placeholder="Keresés: lead, e-mail, feladat, analitika…",
+        key="jarvis_home_module_search",
+        help="Kezdj el gépelni, és csak a megfelelő munkaterületek maradnak láthatók.",
+    ).strip().casefold()
+
+    visible_count = 0
     for group_title, modules in groups:
         if group_title == "Felügyelet és adminisztráció" and not show_research_ops:
             modules = [item for item in modules if item[3] != "research_ops"]
+        if query:
+            modules = [
+                item for item in modules
+                if query in " ".join((item[1], item[2], item[3])).casefold()
+            ]
+        if not modules:
+            continue
+        visible_count += len(modules)
         st.markdown(
             f'<div class="jarvis-home-section-title">{escape(group_title)}</div>',
             unsafe_allow_html=True,
@@ -162,6 +178,8 @@ def _render_module_groups(show_research_ops: bool) -> None:
                         ):
                             st.session_state["jarvis_page"] = page_key
                             st.rerun()
+    if query and visible_count == 0:
+        st.info("Nincs találat. Próbálj rövidebb keresőkifejezést, például: lead, e-mail vagy feladat.")
 
 
 def render_dashboard_home(
@@ -394,4 +412,9 @@ def render_dashboard_home(
             )
 
     st.markdown('<div class="jarvis-home-section-title">Munkaterületek</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="jarvis-home-section-note">Válaszd ki a következő munkafolyamatot, vagy keress rá név alapján. '
+        'A kereső a telefonos használatot is gyorsítja.</div>',
+        unsafe_allow_html=True,
+    )
     _render_module_groups(show_research_ops=show_research_ops)
