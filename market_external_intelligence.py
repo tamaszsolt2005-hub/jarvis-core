@@ -323,91 +323,103 @@ def run_market_intelligence_cycle(
     if not run_id:
         raise RuntimeError("market_intelligence_run_record_failed")
 
-    source_rows = _response_rows(
-        db.table("market_intelligence_sources")
-        .select("source_key,display_name,feed_url,source_kind,topic_tags,enabled,etag,last_modified")
-        .eq("enabled", True)
-        .order("source_key")
-        .execute(),
-        operation="loading market intelligence sources",
-    )
-    all_signals: list[dict[str, Any]] = []
-    errors: list[dict[str, str]] = []
-    checked = 0
-    for source in source_rows:
-        checked += 1
-        source_key = str(source.get("source_key") or "")
-        try:
-            status, signals, validators = _fetch_feed(source, http_get=fetch)
-            all_signals.extend(signals)
-            db.table("market_intelligence_sources").update({
-                "etag": validators.get("etag"),
-                "last_modified": validators.get("last_modified"),
-                "last_fetched_at": started_at,
-                "last_status": "not_modified" if status == 304 else "ok",
-                "last_error_code": "",
-                "updated_at": started_at,
-            }).eq("source_key", source_key).execute()
-        except Exception as exc:
-            code = getattr(exc, "code", None)
-            if not isinstance(code, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", code):
-                code = re.sub(r"[^a-z0-9_.-]", "_", type(exc).__name__.casefold())[:80] or "feed_error"
-            errors.append({"source_key": source_key, "error_code": code})
-            db.table("market_intelligence_sources").update({
-                "last_fetched_at": started_at,
-                "last_status": "error",
-                "last_error_code": code,
-                "updated_at": started_at,
-            }).eq("source_key", source_key).execute()
-
-    unique: dict[str, dict[str, Any]] = {}
-    for item in all_signals:
-        unique.setdefault(item["source_url"], item)
-    urls = list(unique)
-    existing_urls: set[str] = set()
-    for start in range(0, len(urls), 100):
-        chunk = urls[start:start + 100]
-        if not chunk:
-            continue
-        existing = _response_rows(
-            db.table("market_intelligence_signals")
-            .select("source_url")
-            .in_("source_url", chunk)
+    try:
+        source_rows = _response_rows(
+            db.table("market_intelligence_sources")
+            .select("source_key,display_name,feed_url,source_kind,topic_tags,enabled,etag,last_modified")
+            .eq("enabled", True)
+            .order("source_key")
             .execute(),
-            operation="checking existing market intelligence signals",
+            operation="loading market intelligence sources",
         )
-        existing_urls.update(str(row.get("source_url")) for row in existing)
-    new_rows = [item for url, item in unique.items() if url not in existing_urls]
-    inserted = 0
-    for start in range(0, len(new_rows), 50):
-        batch = new_rows[start:start + 50]
-        if not batch:
-            continue
-        response = db.table("market_intelligence_signals").insert(batch).select("id").execute()
-        rows = getattr(response, "data", None)
-        inserted += len(rows) if isinstance(rows, list) else len(batch)
+        all_signals: list[dict[str, Any]] = []
+        errors: list[dict[str, str]] = []
+        checked = 0
+        for source in source_rows:
+            checked += 1
+            source_key = str(source.get("source_key") or "")
+            try:
+                status, signals, validators = _fetch_feed(source, http_get=fetch)
+                all_signals.extend(signals)
+                db.table("market_intelligence_sources").update({
+                    "etag": validators.get("etag"),
+                    "last_modified": validators.get("last_modified"),
+                    "last_fetched_at": started_at,
+                    "last_status": "not_modified" if status == 304 else "ok",
+                    "last_error_code": "",
+                    "updated_at": started_at,
+                }).eq("source_key", source_key).execute()
+            except Exception as exc:
+                code = getattr(exc, "code", None)
+                if not isinstance(code, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", code):
+                    code = re.sub(r"[^a-z0-9_.-]", "_", type(exc).__name__.casefold())[:80] or "feed_error"
+                errors.append({"source_key": source_key, "error_code": code})
+                db.table("market_intelligence_sources").update({
+                    "last_fetched_at": started_at,
+                    "last_status": "error",
+                    "last_error_code": code,
+                    "updated_at": started_at,
+                }).eq("source_key", source_key).execute()
+    
+        unique: dict[str, dict[str, Any]] = {}
+        for item in all_signals:
+            unique.setdefault(item["source_url"], item)
+        urls = list(unique)
+        existing_urls: set[str] = set()
+        for start in range(0, len(urls), 100):
+            chunk = urls[start:start + 100]
+            if not chunk:
+                continue
+            existing = _response_rows(
+                db.table("market_intelligence_signals")
+                .select("source_url")
+                .in_("source_url", chunk)
+                .execute(),
+                operation="checking existing market intelligence signals",
+            )
+            existing_urls.update(str(row.get("source_url")) for row in existing)
+        new_rows = [item for url, item in unique.items() if url not in existing_urls]
+        inserted = 0
+        for start in range(0, len(new_rows), 50):
+            batch = new_rows[start:start + 50]
+            if not batch:
+                continue
+            response = db.table("market_intelligence_signals").insert(batch).select("id").execute()
+            rows = getattr(response, "data", None)
+            inserted += len(rows) if isinstance(rows, list) else len(batch)
+    
+        finished_at = datetime.now(timezone.utc).isoformat()
+        result_status = "failed" if checked and errors and not all_signals else "partial" if errors else "succeeded"
+        db.table("market_intelligence_runs").update({
+            "completed_at": finished_at,
+            "status": result_status,
+            "sources_checked": checked,
+            "items_seen": len(all_signals),
+            "items_inserted": inserted,
+            "errors": errors[:50],
+        }).eq("id", str(run_id)).execute()
+        return {
+            "status": result_status,
+            "run_id": str(run_id),
+            "sources_checked": checked,
+            "items_seen": len(all_signals),
+            "items_inserted": inserted,
+            "error_count": len(errors),
+            "errors": errors[:20],
+            "outreach": "disabled",
+            "automatic_opportunity_rescoring": False,
+        }
+    except Exception as exc:
+        code = getattr(exc, "code", None)
+        if not isinstance(code, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", code):
+            code = re.sub(r"[^a-z0-9_.-]", "_", type(exc).__name__.casefold())[:80] or "collector_error"
+        db.table("market_intelligence_runs").update({
+            "completed_at": datetime.now(timezone.utc).isoformat(),
+            "status": "failed",
+            "errors": [{"source_key": "collector", "error_code": code}],
+        }).eq("id", str(run_id)).execute()
+        raise
 
-    finished_at = datetime.now(timezone.utc).isoformat()
-    result_status = "failed" if checked and errors and not all_signals else "partial" if errors else "succeeded"
-    db.table("market_intelligence_runs").update({
-        "completed_at": finished_at,
-        "status": result_status,
-        "sources_checked": checked,
-        "items_seen": len(all_signals),
-        "items_inserted": inserted,
-        "errors": errors[:50],
-    }).eq("id", str(run_id)).execute()
-    return {
-        "status": result_status,
-        "run_id": str(run_id),
-        "sources_checked": checked,
-        "items_seen": len(all_signals),
-        "items_inserted": inserted,
-        "error_count": len(errors),
-        "errors": errors[:20],
-        "outreach": "disabled",
-        "automatic_opportunity_rescoring": False,
-    }
 
 
 def _tokens(value: str) -> set[str]:
