@@ -1,3 +1,5 @@
+> **Frissítés – 2026-12-05, PR #64 tesztkör:** a jelen dokumentum régebbi admin/operator/reader szerepkörmátrixra hivatkozó részei történeti állapotok, és nem írják le a végleges termékmodellt. A JARVIS egyetlen közös munkaterület; nincs többfelhasználós üzleti szerepkör, user directory vagy CRM owner assignment. A Supabase Auth technikai hitelesítési réteg, az anon üzleti hozzáférése tiltott, a service_role csak szerveroldali. A legutóbbi helyi PostgreSQL/SQL tesztek és a még hiányzó ellenőrzések: [tesztbizonyítékok](TESTING_EVIDENCE_2026-12-04.md#10-kiegészített-helyi-postgresql--supabase-sql-tesztbizonyítékok--2026-12-05). A task approval két-session tesztjében mindkét kérés ugyanazt a task ID-t adta, és a DB verify négy invariánsa hiba nélkül teljesült. PR #64 továbbra is nyitott, nem merge-elt; production nem módosult.
+
 # JARVIS MVP – készültség és hátralévő feladatok
 
 **Frissítve:** 2026-12-03  
