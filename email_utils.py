@@ -26,7 +26,7 @@ class EmailDeliveryOutcomeUnknown(RuntimeError):
 
 def _send_via_resend(
     recipient: str, subject: str, body: str, *,
-    sender: str, from_name: str, idempotency_key: str,
+    sender: str, from_name: str, idempotency_key: str, api_key: str | None = None,
 ) -> str:
     if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 256:
         raise ValueError("A Resend küldéshez érvényes idempotenciakulcs szükséges.")
@@ -35,7 +35,7 @@ def _send_via_resend(
     if "\r" in from_name or "\n" in from_name:
         raise ValueError("Érvénytelen feladó név.")
 
-    api_key = required_secret("RESEND_API_KEY")
+    api_key = api_key or required_secret("RESEND_API_KEY")
     payload = {
         "from": formataddr((from_name, sender)),
         "to": [recipient],
