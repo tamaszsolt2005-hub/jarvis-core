@@ -199,6 +199,84 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 [data-testid="stProgressBar"]>div>div{background:var(--j-accent)!important}
 [data-testid="stCheckbox"] label,[data-testid="stRadio"] label,[data-testid="stToggle"] label{color:var(--j-text-2)!important}
 [data-testid="stTextArea"] textarea{line-height:1.55!important}
+
+/* Unified form controls and action hierarchy. */
+[data-testid="stTextInput"] input,
+[data-testid="stTextArea"] textarea,
+[data-testid="stNumberInput"] input,
+[data-testid="stDateInput"] input,
+[data-testid="stTimeInput"] input,
+[data-testid="stSelectbox"] [data-baseweb="select"]>div,
+[data-testid="stMultiSelect"] [data-baseweb="select"]>div{
+  min-height:42px!important;
+  border:1px solid var(--j-line-strong)!important;
+  border-radius:9px!important;
+  background:var(--j-surface)!important;
+  color:var(--j-text)!important;
+  box-shadow:none!important;
+  transition:border-color .14s ease,box-shadow .14s ease!important;
+}
+[data-testid="stTextArea"] textarea{min-height:100px!important;line-height:1.5!important}
+[data-testid="stTextInput"] input:focus,
+[data-testid="stTextArea"] textarea:focus,
+[data-testid="stNumberInput"] input:focus,
+[data-testid="stDateInput"] input:focus,
+[data-testid="stTimeInput"] input:focus{
+  border-color:var(--j-accent)!important;
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--j-accent) 18%,transparent)!important;
+}
+[data-testid="stWidgetLabel"] p{
+  color:var(--j-text-2)!important;font-weight:550!important;
+}
+[data-testid="stForm"]{
+  border:1px solid var(--j-line)!important;
+  border-radius:var(--j-r-panel)!important;
+  background:var(--j-surface)!important;
+  padding:16px!important;
+}
+div.stButton>button,
+div[data-testid="stFormSubmitButton"]>button,
+[data-testid="stDownloadButton"] button{
+  min-height:40px!important;
+  padding:7px 15px!important;
+  border-radius:9px!important;
+  border:1px solid var(--j-line-strong)!important;
+  font-weight:600!important;
+  transition:background .14s ease,border-color .14s ease,transform .14s ease!important;
+}
+div.stButton>button[kind="primary"],
+div[data-testid="stFormSubmitButton"]>button[kind="primary"]{
+  background:var(--j-accent-strong)!important;
+  border-color:var(--j-accent-strong)!important;
+  color:#fff!important;
+}
+div.stButton>button:focus-visible,
+div[data-testid="stFormSubmitButton"]>button:focus-visible,
+[data-testid="stDownloadButton"] button:focus-visible{
+  outline:2px solid var(--j-accent)!important;outline-offset:2px!important;
+}
+div.stButton>button:disabled,
+div[data-testid="stFormSubmitButton"]>button:disabled{
+  opacity:.48!important;cursor:not-allowed!important;
+}
+@media(max-width:760px){
+  [data-testid="stTextInput"] input,
+  [data-testid="stTextArea"] textarea,
+  [data-testid="stNumberInput"] input,
+  [data-testid="stDateInput"] input,
+  [data-testid="stTimeInput"] input,
+  [data-testid="stSelectbox"] [data-baseweb="select"]>div,
+  [data-testid="stMultiSelect"] [data-baseweb="select"]>div{
+    min-height:46px!important;font-size:16px!important;
+  }
+  div.stButton>button,
+  div[data-testid="stFormSubmitButton"]>button,
+  [data-testid="stDownloadButton"] button{
+    width:100%!important;min-height:46px!important;
+  }
+  [data-testid="stForm"]{padding:12px!important}
+}
+
 [data-testid="stMarkdownContainer"] blockquote{border-left:3px solid var(--j-accent);color:var(--j-text-2);background:var(--j-surface-2);padding:.65rem 1rem;border-radius:0 var(--j-r-ctl) var(--j-r-ctl) 0}
 [data-testid="stAlert"] p{line-height:1.55}
 a,button,[role="button"]{-webkit-tap-highlight-color:transparent}
