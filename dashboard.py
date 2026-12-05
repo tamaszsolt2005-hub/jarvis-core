@@ -238,7 +238,7 @@ def render_tasks_page(db: Any) -> None:
         st.info("Még nincs feladat. A chatben például így hozhatsz létre egyet: Hozz létre feladat: Első feladat; prioritás=normal")
 
     if normalized:
-        filter_col, sort_col = st.columns([2, 2])
+        filter_col, sort_col = st.columns([1.2, 1.2], gap="medium")
         with filter_col:
             selected_status = st.selectbox(
                 "Feladatok szűrése",
@@ -251,6 +251,11 @@ def render_tasks_page(db: Any) -> None:
                 ["Határidő szerint", "Prioritás szerint", "Legújabb elöl"],
                 key="jarvis_task_sort",
             )
+        search_query = st.text_input(
+            "Keresés a feladatok között",
+            placeholder="Feladat címe, státusza vagy leadazonosító…",
+            key="jarvis_task_search",
+        ).strip().casefold()
 
         visible = normalized
         if selected_status == "Aktív és lejárt":
@@ -261,6 +266,15 @@ def render_tasks_page(db: Any) -> None:
             visible = overdue_tasks
         elif selected_status == "Sürgős":
             visible = urgent_tasks
+
+        if search_query:
+            visible = [
+                item for item in visible
+                if search_query in " ".join(
+                    str(item.get(field) or "")
+                    for field in ("title", "notes", "status", "priority", "lead_id", "id")
+                ).casefold()
+            ]
 
         if sort_order == "Határidő szerint":
             visible = sorted(visible, key=lambda item: (pd.isna(item["_due"]), item["_due"].timestamp() if pd.notna(item["_due"]) else float("inf")))
