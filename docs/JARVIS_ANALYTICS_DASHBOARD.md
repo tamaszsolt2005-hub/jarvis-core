@@ -33,6 +33,8 @@ A feladói statisztika nem jelenít meg jelszót, API-kulcsot, secret prefixet, 
 
 ## Döntési tanulás
 
+Részletes leírás: [CRM döntési tanulás és üzleti eredmény-visszacsatolás](CRM_DECISION_LEARNING.md).
+
 Az Analitika oldal külön, csak olvasási panelen jeleníti meg a meglévő CRM Outcome Learning és Human Decision Benchmark eredményeit.
 
 - A CRM outcome a jóváhagyott leadek aktuális CRM-életciklusából és a lezárt, strukturált eredménymérési feladatokból készül.
