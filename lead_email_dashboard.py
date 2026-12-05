@@ -356,6 +356,43 @@ def render_email_center(
     waiting = [row for row in drafts if row.get("status") == "draft"]
     approved_drafts = [row for row in drafts if row.get("status") == "approved"]
     rejected_drafts = [row for row in drafts if row.get("status") == "rejected"]
+
+    email_search = st.text_input(
+        "Keresés az e-mail munkaterületen",
+        placeholder="Cégnév, címzett, tárgy vagy levélszöveg…",
+        key="email_center_global_search",
+    ).strip().casefold()
+    if email_search:
+        def _matches_email_item(item: dict[str, Any]) -> bool:
+            lead = lead_by_id.get(str(item.get("lead_id") or ""), {})
+            haystack = " ".join((
+                str(lead.get("company_name") or ""),
+                str(item.get("recipient_email") or ""),
+                str(item.get("subject") or ""),
+                str(item.get("body") or ""),
+            )).casefold()
+            return email_search in haystack
+
+        waiting = [row for row in waiting if _matches_email_item(row)]
+        approved_drafts = [row for row in approved_drafts if _matches_email_item(row)]
+        rejected_drafts = [row for row in rejected_drafts if _matches_email_item(row)]
+        inbound_alerts = [
+            row for row in inbound_alerts
+            if email_search in str(row.get("message") or "").casefold()
+        ]
+        missing = [
+            lead_id for lead_id in missing
+            if email_search in str(lead_by_id.get(lead_id, {}).get("company_name") or "").casefold()
+        ]
+        needs_saas_recommendation = [
+            lead_id for lead_id in needs_saas_recommendation
+            if email_search in str(lead_by_id.get(lead_id, {}).get("company_name") or "").casefold()
+        ]
+
+    st.caption(
+        f"Találatok: {len(waiting)} piszkozat · {len(approved_drafts)} jóváhagyott · "
+        f"{len(rejected_drafts)} elutasított · {len(inbound_alerts)} válasz"
+    )
     revisions_by_draft: dict[str, list[dict[str, Any]]] = {}
     for revision in revisions:
         revisions_by_draft.setdefault(str(revision.get("draft_id") or ""), []).append(revision)
@@ -580,6 +617,7 @@ def render_email_center(
             lead = lead_by_id.get(str(draft.get("lead_id") or ""), {})
             with st.container(border=True):
                 st.markdown(f"**{lead.get('company_name') or 'Ismeretlen cég'}**")
+                st.markdown(f"**{draft.get('subject') or '(nincs tárgy)'}**")
                 st.caption(f"Címzett: {draft.get('recipient_email') or 'nincs megadva'} · Jóváhagyva: {draft.get('approved_at') or '—'}")
                 source_url = _safe_public_source(draft.get("recipient_source_url"))
                 if source_url:
