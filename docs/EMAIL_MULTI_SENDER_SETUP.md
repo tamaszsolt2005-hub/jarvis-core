@@ -63,3 +63,12 @@ The repository's global `EMAIL_DELIVERY_ENABLED` code-level kill switch remains
 `False`. This change does not enable live sending or run a provider smoke test.
 The new sender-management UI and routing code are groundwork only until a
 separate security review and explicit approval to enable a real provider.
+
+## Approval workflow scope
+
+The chat-initiated email approval path is wired to the rotating sender selector.
+The separate lead-linked Email Center approval button remains a draft-review
+decision only: it does not send. That workflow also requires its existing
+recipient permission, suppression and eligibility checks. Connecting that
+button to automatic delivery must be a separate change that preserves those
+checks; approval of a draft alone must never bypass them.
