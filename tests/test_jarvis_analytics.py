@@ -206,6 +206,9 @@ def _fake_streamlit():
         def warning(self, *_args, **_kwargs):
             pass
 
+        def metric(self, *_args, **_kwargs):
+            pass
+
     return FakeStreamlit()
 
 
@@ -350,3 +353,35 @@ def test_render_analytics_reports_database_read_failure(monkeypatch):
     assert errors == ["Az analitikai naplók most nem tölthetők be."]
     assert reports[0][1]["module"] == "jarvis_analytics"
     assert reports[0][1]["operation"] == "load_analytics_logs"
+
+
+def test_optional_analytics_reads_are_bounded_and_fail_independently():
+    import jarvis_analytics as analytics
+
+    class Result:
+        data = [{"id": "sender-1"}]
+
+    class Query:
+        def select(self, *_args):
+            return self
+
+        def limit(self, value):
+            assert value == 12
+            return self
+
+        def execute(self):
+            return Result()
+
+    class DB:
+        def table(self, name):
+            assert name == "email_sender_accounts"
+            return Query()
+
+    rows = analytics._read_analytics_rows(DB(), "email_sender_accounts", "id", limit=12)
+    assert rows == [{"id": "sender-1"}]
+
+    class BrokenDB:
+        def table(self, _name):
+            raise RuntimeError("optional table unavailable")
+
+    assert analytics._read_analytics_rows(BrokenDB(), "email_sender_accounts", "id") is None
