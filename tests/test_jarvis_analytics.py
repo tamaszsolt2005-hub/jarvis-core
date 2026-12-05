@@ -11,6 +11,7 @@ from jarvis_analytics import (
     is_analytics_question,
     is_executive_analytics_report_request,
     build_executive_analytics_report,
+    build_decision_learning_report,
 )
 
 
@@ -209,6 +210,12 @@ def _fake_streamlit():
         def metric(self, *_args, **_kwargs):
             pass
 
+        def info(self, *_args, **_kwargs):
+            pass
+
+        def dataframe(self, *_args, **_kwargs):
+            pass
+
     return FakeStreamlit()
 
 
@@ -385,3 +392,114 @@ def test_optional_analytics_reads_are_bounded_and_fail_independently():
             raise RuntimeError("optional table unavailable")
 
     assert analytics._read_analytics_rows(BrokenDB(), "email_sender_accounts", "id") is None
+
+
+def test_decision_learning_report_connects_human_review_to_later_crm_outcome():
+    research_note = (
+        "Leadkutatás; tényleges ország: Hungary; iparág: Manufacturing. "
+        "AI üzleti illeszkedési becslés: 80/100; bizonyosság: high; "
+        "alátámasztó jelek: termékoldal; esettanulmány; "
+        "javasolt kutatási lépés: validálás"
+    )
+    captured = "2026-11-01T10:00:00Z"
+    reviewed = "2026-11-02T10:00:00Z"
+
+    class Result:
+        def __init__(self, data):
+            self.data = data
+
+    class Query:
+        def __init__(self, data):
+            self.data = data
+
+        def select(self, *_args):
+            return self
+
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, *_args):
+            return self
+
+        def gte(self, *_args):
+            return self
+
+        def lte(self, *_args):
+            return self
+
+        def execute(self):
+            return Result(self.data)
+
+    tables = {
+        "leads": [{"id": "lead-1", "company_name": "Acme", "notes": research_note}],
+        "tasks": [],
+        "lead_customer_lifecycle": [{"lead_id": "lead-1", "stage": "customer", "updated_at": reviewed}],
+        "lead_customer_lifecycle_events": [],
+        "lead_review_events": [{
+            "id": "review-1", "lead_id": "lead-1", "event_type": "approved",
+            "created_at": reviewed,
+            "prediction_snapshot": {
+                "captured_at": captured, "score": 80, "score_scale": "0_to_100",
+                "score_kind": "business_fit_score",
+            },
+        }],
+        "market_pattern_review_events": [],
+        "saas_opportunity_review_events": [],
+    }
+
+    class DB:
+        def table(self, name):
+            return Query(tables[name])
+
+    report = build_decision_learning_report(DB())
+
+    assert report["crm_available"] is True
+    assert report["crm"]["counts"]["positive"] == 1
+    assert report["benchmark_available"] is True
+    assert report["benchmark"]["scorable_review_count"] == 1
+    assert report["benchmark"]["scorable_outcome_count"] == 1
+    assert report["benchmark"]["later_business_outcome"]["positive_count"] == 1
+    assert report["read_only"] is True
+    assert report["automatic_score_updates"] is False
+    assert report["automatic_model_training"] is False
+    assert report["outreach_triggered"] is False
+
+
+def test_decision_learning_report_keeps_partial_source_failures_explicit():
+    class Result:
+        data = []
+
+    class Query:
+        def select(self, *_args):
+            return self
+
+        def order(self, *_args, **_kwargs):
+            return self
+
+        def limit(self, *_args):
+            return self
+
+        def gte(self, *_args):
+            return self
+
+        def lte(self, *_args):
+            return self
+
+        def execute(self):
+            return Result()
+
+    class DB:
+        def table(self, name):
+            if name == "lead_customer_lifecycle_events":
+                raise RuntimeError("fixture source unavailable")
+            if name in {"lead_review_events", "market_pattern_review_events", "saas_opportunity_review_events"}:
+                raise RuntimeError("fixture review source unavailable")
+            return Query()
+
+    report = build_decision_learning_report(DB())
+
+    assert report["crm_available"] is False
+    assert report["crm"] is None
+    assert report["benchmark_available"] is False
+    assert report["benchmark"] is None
+    assert report["read_only"] is True
