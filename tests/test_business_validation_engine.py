@@ -90,3 +90,38 @@ def test_validation_plan_counts_invalid_interviews_without_treating_them_as_proo
     assert result["counts"]["invalid_interviews"] == 1
     assert result["counts"]["invalid_commercial_signals"] == 1
     assert result["counts"]["valid_interviews"] == 0
+
+def test_validation_plan_surfaces_contradictions_and_requires_a_fully_approved_pilot():
+    interviews = [_interview(f"company-{i}") for i in range(1, 6)]
+    interviews[0]["contradicting_evidence"] = "The issue occurs only once per year."
+    pilot = {
+        "validation_cycle_id": "cycle-1",
+        "company_id": "company-1",
+        "scope": "Automate invoice reconciliation for one team.",
+        "exclusions": "No ERP migration.",
+        "customer_owner_role": "Finance lead",
+        "stop_conditions": "Stop if reconciliation errors increase.",
+        "starts_on": "2026-12-10",
+        "ends_on": "2027-01-10",
+        "commercial_type": "paid",
+        "amount": "500",
+        "currency": "EUR",
+        "kpis": [{"name": "Processing time", "baseline": "6 hours", "target": "2 hours", "measurement_method": "Time logs"}],
+        "internal_approved": True,
+        "customer_approved": True,
+    }
+    result = build_business_validation_plan(
+        opportunity={"id": "opp-1", "market_pattern_id": "pattern-1"},
+        market_pattern={"id": "pattern-1"},
+        company_pains=[
+            {"company_id": f"company-{i}", "evidence": [{"source_url": f"https://example.com/{i}"}]}
+            for i in range(1, 4)
+        ],
+        interviews=interviews,
+        commercial_signals=[_commercial("W5")],
+        pilot_records=[pilot],
+    )
+    assert "contradictory_customer_evidence" in result["blockers"]
+    assert "pilot_not_ready" not in result["blockers"]
+    assert result["automatic_approval"] is False
+    assert result["automatic_score_updates"] is False
