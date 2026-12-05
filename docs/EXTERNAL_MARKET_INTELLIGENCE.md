@@ -1,0 +1,72 @@
+# JARVIS – Külső piaci intelligencia és folyamatos figyelés
+
+**Fejlesztési ág:** \`feat/multi-sender-email-accounts\`  
+**Adatgyűjtési ütemezés:** 6 óránként  
+**Automatizmus alapállapota:** kikapcsolva, külön engedélyezendő
+
+## Cél és fókusz
+
+A JARVIS a meglévő cégkutatási, problémahipotézis-, piaci mintázat- és SaaS-lehetőség adatok mellé külső fejleményeket gyűjt. A fókusz nem célzott versenytárskutatás, hanem az új üzleti igények, technológiák és szabályozási változások felismerése.
+
+A figyelés minden SaaS-tématerületet nyitva hagy; nem korlátozódik egyetlen iparágra vagy terméktípusra.
+
+## Források
+
+A kezdeti, kulcs nélküli és fizetős API-t nem igénylő RSS-készlet:
+
+- Globális üzleti és szoftverpiaci hírek – kisvállalati, vállalati, automatizálási és szoftveres témák.
+- Európai üzleti és digitális piaci hírek.
+- arXiv cs.AI – mesterséges intelligencia és alkalmazott kutatás.
+- arXiv cs.SE – szoftverfejlesztés és szoftvermérnökség.
+- Hacker News – technológiai fejlemények.
+- EU digitális, AI- és adatvédelmi szabályozás – Európai Bizottság, EUR-Lex és EDPB domainekre szűkített hírcsatorna.
+- Magyar szabályozás és adatvédelem – magyar, NAIH és kapcsolódó témák.
+- EU AI Act végrehajtás és útmutatók.
+
+A Google News RSS lekérdezések aggregált hírforrások; nem helyettesítik az adott jogszabály, hatósági közlemény vagy eredeti kutatási dokumentum ellenőrzését. A jelzés eredeti cikklinkjét a felület megmutatja, amikor a feed ezt szolgáltatja.
+
+## Adatfolyam
+
+1. A GitHub Actions hatóránként elindítja a gyűjtőt.
+2. A futás először a Supabase \`market_intelligence_watch\` automatizmus-kapcsolóját ellenőrzi. Hiányzó vagy tiltott állapot esetén nem gyűjt.
+3. A gyűjtő csak a kódban rögzített HTTPS feed-allowlist URL-jeit tölti le. Nem követ HTTP-átirányítást, nem kér le cikkoldalakat, és nem fogad el adatbázisból származó tetszőleges feed URL-t.
+4. Feedenként legfeljebb 100 elemet dolgoz fel, a feed válaszmérete legfeljebb 2 MB. ETag és Last-Modified feltételes kérést használ, ha a szolgáltató támogatja.
+5. A cikk URL-je normalizáltan egyedi; ismételt feed-futtatás nem hoz létre új rekordot ugyanarra az URL-re.
+6. A jelzés címét, feedből kapott összefoglalóját, eredeti URL-jét, forrását, publikálási és begyűjtési idejét, témacímkéit tárolja.
+7. Minden futás és feed-állapot naplózódik; a hibáknál csak korlátozott hibakód kerül a naplóba.
+
+A gyűjtő nem hív Gemini-t, nem használ fizetős kereső API-t, és nem küld e-mailt vagy más megkeresést.
+
+## Összevetés a JARVIS belső tudásával
+
+A külső jelzések az Opportunity Center **Külső figyelés** fülén jelennek meg. A JARVIS kulcsszó-alapú, magyarázható egyezést keres a meglévő \`business_pain_hypotheses\` rekordokkal:
+
+- megmutatja a kapcsolódó cégprobléma-hipotéziseket és cégeket;
+- megmutatja az egyező kifejezéseket;
+- külön kezeli a piaci hírt, technológiai és szabályozási jelzést;
+- nem állít ok-okozati kapcsolatot, keresletet vagy fizetési hajlandóságot.
+
+A napi vezetői briefing a legfrissebb külső jelzésekből rövid összefoglalót készít. Az Analitika fül a begyűjtött jelek, aktív feedek és futások számát is mutatja.
+
+## Biztonsági és működési korlátok
+
+- A \`market_intelligence_sources\`, \`market_intelligence_signals\` és \`market_intelligence_runs\` táblák RLS-védettek. Az Authenticated munkamenet olvashat; az írás a backend \`service_role\` kliensére korlátozott. Anon hozzáférés nincs.
+- Az automatizmus-kapcsoló kezdetben **false**. Bekapcsolása a Rendszervezérlőben, hitelesített munkamenettel és indoklással történik.
+- A GitHub Actions ütemezés csak akkor fut, ha a workflow a repository alapértelmezett ágára is bekerül; a feature branch önmagában nem aktivál ütemezett futást.
+- A futáshoz a meglévő \`SUPABASE_URL\` és \`SUPABASE_SERVICE_ROLE_KEY\` GitHub Actions secret szükséges. Gemini API-kulcs nem kell.
+- A gyűjtés nem változtat leadet, cégdossziét, piaci mintázat-státuszt vagy SaaS-pontszámot.
+- A kulcsszó-egyezés nem szemantikus AI-elemzés; zajos vagy hiányos lehet, ezért kutatási támpont.
+- Az RSS-feedek elérhetősége, tartalma és frissítési gyakorisága a külső szolgáltatótól függ. A hatórás ütemezés nem garantál folyamatos, valós idejű lefedettséget.
+- Nem történik célzott versenytárskutatás, teljes webes feltérképezés, automatikus üzleti döntés vagy outreach.
+
+## Telepítés és aktiválás
+
+1. A \`20261206100000_external_market_intelligence.sql\` migrációt először izolált/staging Supabase környezetben kell alkalmazni és ellenőrizni. Production DB-re ez a fejlesztés nem alkalmazta.
+2. A GitHub Actions repository secrets között ellenőrizni kell a meglévő Supabase URL-t és service-role secretet. A secret értéke nem kerül a repositoryba.
+3. A workflow az alapértelmezett ágra történő bekerülés után hatóránként indulhat.
+4. A Rendszervezérlő oldalon a **Külső piaci intelligencia** kapcsolót külön, indoklással kell engedélyezni.
+5. Az első sikeres futás után az Opportunity Centerben ellenőrizhető a forrásállapot, a jelzések és a kapcsolódó cégproblémák.
+
+## Tesztelési állapot
+
+A parser, URL-normalizálás, feed-allowlist, ETag, forrás-kapcsolat, duplikáció és worker-kapcsoló tesztjei bekerültek a repositoryba. A célzott tesztcsomag és a migráció izolált Supabase környezetben történő alkalmazása még hátravan. GitHub Actions futtatást nem indítottunk.
