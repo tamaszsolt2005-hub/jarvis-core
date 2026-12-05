@@ -457,6 +457,17 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
         "id,decision,pricing_signal,created_at,price_amount,price_currency",
         start_utc=current_start_utc, end_utc=now_utc)
 
+    market_signals = _read_analytics_rows(db, "market_intelligence_signals",
+        "id,source_kind,status,captured_at,published_at",
+        start_utc=current_start_utc, end_utc=now_utc,
+        date_column="captured_at", limit=5000)
+    market_sources = _read_analytics_rows(db, "market_intelligence_sources",
+        "source_key,enabled,last_status,last_fetched_at", limit=100)
+    market_runs = _read_analytics_rows(db, "market_intelligence_runs",
+        "id,status,started_at,completed_at,sources_checked,items_seen,items_inserted",
+        start_utc=current_start_utc, end_utc=now_utc,
+        date_column="started_at", limit=500)
+
     st.markdown("## Üzleti és operatív teljesítmény")
     st.caption(f"Időszak: {selected_range}. A modulok külön adatforrásból számolnak; a nem elérhető adatot nem becsüljük.")
     if accounts is None or sender_stats is None:
@@ -476,8 +487,10 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
         ("Kutatási futások", len(jobs) if jobs is not None else None, "Kutatási job rekordok"),
         ("E-mail piszkozatok", len(drafts) if drafts is not None else None, "Leadhez kötött piszkozatok"),
         ("SaaS-ajánlások", len(recs) if recs is not None else None, "Ajánlási snapshotok"),
+        ("Külső piaci jelzések", len(market_signals) if market_signals is not None else None, "RSS-ből begyűjtött hírek és technológiai/szabályozási jelek"),
+        ("Aktív piaci források", sum(row.get("enabled") is True for row in market_sources) if market_sources is not None else None, "Engedélyezett külső RSS-források"),
     ]
-    for offset in (0, 4):
+    for offset in range(0, len(metric_rows), 4):
         cols = st.columns(4, gap="medium")
         for col, (label, value, help_text) in zip(cols, metric_rows[offset:offset+4]):
             with col:
@@ -522,7 +535,8 @@ def _render_business_analytics(db: Any, current_start_utc: datetime,
         with st.container(border=True):
             st.markdown("### Modulállapotok")
             groups = [("Leadek", leads), ("Feladatok", tasks), ("Kutatási jobok", jobs),
-                      ("E-mail piszkozatok", drafts), ("SaaS-ajánlások", recs)]
+                      ("E-mail piszkozatok", drafts), ("SaaS-ajánlások", recs),
+                      ("Külső piaci jelzések", market_signals), ("Piaci gyűjtési futások", market_runs)]
             shown = False
             for title, rows in groups:
                 if rows is None:
