@@ -13,6 +13,7 @@ AUTOMATION_KEYS = frozenset({
     "daily_briefing",
     "proactive_monitor",
     "global_lead_research",
+    "market_intelligence_watch",
 })
 
 
