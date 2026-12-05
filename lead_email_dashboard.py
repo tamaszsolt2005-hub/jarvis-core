@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import streamlit as st
 
 from jarvis_visual_system import render_page_header, render_summary_metrics
+from jarvis_common import get_secret
 
 
 _FEEDBACK_LABELS = {
