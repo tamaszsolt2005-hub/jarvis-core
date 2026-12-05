@@ -231,6 +231,67 @@ div[data-testid="stFormSubmitButton"]>button:disabled,
 }
 
 
+/* Navigation hierarchy and active-page treatment. */
+[data-testid="stSidebar"] [data-testid="stButton"]{width:100%}
+[data-testid="stSidebar"] [data-testid="stButton"]>button{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:10px!important;
+  min-height:44px!important;
+  padding:0 13px!important;
+  margin:1px 0!important;
+  border-radius:9px!important;
+  font-size:.9rem!important;
+  font-weight:500!important;
+  letter-spacing:0!important;
+  transition:background .14s ease,border-color .14s ease,color .14s ease!important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"]>button[kind="primary"]{
+  color:var(--j-text)!important;
+  background:var(--j-accent-soft)!important;
+  border:1px solid color-mix(in srgb,var(--j-accent) 32%,transparent)!important;
+  box-shadow:inset 3px 0 0 var(--j-accent)!important;
+  font-weight:650!important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"]>button[kind="secondary"]{
+  border-color:transparent!important;
+}
+[data-testid="stSidebar"] [data-testid="stButton"]>button[kind="secondary"]:hover{
+  color:var(--j-text)!important;
+  background:var(--j-surface-2)!important;
+  border-color:var(--j-line)!important;
+}
+[data-testid="stSidebar"] .jarvis-nav-label{
+  margin:17px 9px 7px!important;
+  padding:0 2px!important;
+  color:var(--j-muted)!important;
+}
+[data-testid="stSidebar"] .jarvis-sidebar-brand{
+  padding:8px 9px 17px!important;
+  margin-bottom:13px!important;
+}
+[data-testid="stSidebar"] .jarvis-sidebar-logo{
+  width:38px;height:38px;border-radius:11px;
+}
+[data-testid="stSidebar"] .jarvis-sidebar-name{
+  font-size:1.02rem;letter-spacing:.13em;
+}
+[data-testid="stSidebar"] .jarvis-sidebar-subtitle{
+  font-size:.74rem;letter-spacing:.01em;
+}
+[data-testid="stSidebar"] [data-testid="stButton"]>button:focus-visible{
+  outline:2px solid var(--j-accent)!important;
+  outline-offset:2px!important;
+}
+@media(max-width:760px){
+  [data-testid="stSidebar"] [data-testid="stButton"]>button{
+    min-height:46px!important;padding:0 14px!important;
+  }
+  [data-testid="stSidebar"] .jarvis-nav-label{margin-top:14px!important}
+}
+
+
 """
 
 
