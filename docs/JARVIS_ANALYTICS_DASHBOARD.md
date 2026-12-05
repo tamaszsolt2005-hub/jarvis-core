@@ -12,6 +12,7 @@ Az Analitika oldal a JARVIS moduljainak valós, csak olvasási célú adatbázis
 - **E-mail piszkozatok:** leadhez kötött draftok állapotai a `lead_email_drafts` táblából.
 - **SaaS-ajánlások:** ajánlási snapshotok a `company_saas_recommendations` táblából.
 - **Emberi validáció:** döntések és dokumentált árazási jelzések a `company_saas_recommendation_reviews` táblából.
+- **Külső piaci intelligencia:** RSS-ből begyűjtött piaci hírek, technológiai kutatások és szabályozási jelzések a `market_intelligence_signals` táblából; az aktív források és gyűjtési futások külön KPI-ként és státuszmegoszlásként jelennek meg.
 
 ## Időszak és értelmezés
 
@@ -46,3 +47,5 @@ Az Analitika oldal külön, csak olvasási panelen jeleníti meg a meglévő CRM
 - A hiányzó adatforrás külön jelzést kap; nem számoljuk nullának.
 
 **Korlátok:** ez jelenleg offline visszacsatolás és benchmark, nem online modelltréning. Nem írja át a lead score-t, nem változtatja meg a kutatási súlyokat, nem hoz automatikus üzleti döntést és nem indít outreach-et. A pontozási módosítás később is külön emberi döntést igényel.
+
+A külső piaci jelzések az időszak szerint a rögzítés dátumából számolódnak. A jelzés darabszáma nem piaci keresletet vagy bevételt jelent; a forrás RSS-elemeket és kutatási feedeket mutat. A külső feed-gyűjtő és a források állapota a 20261206100000_external_market_intelligence.sql migráció után jelenik meg. A teljes adatfolyam leírása: [Külső piaci intelligencia](EXTERNAL_MARKET_INTELLIGENCE.md).
