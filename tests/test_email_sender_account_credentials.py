@@ -89,11 +89,11 @@ def test_smtp_uses_selected_sender_and_account_specific_password(monkeypatch):
             "from_name": "JARVIS Three",
             "secret_prefix": "EMAIL_ACCOUNT_THREE",
             "smtp_host": "smtp.third.example",
-            "smtp_port": 465,
+            "smtp_port": 587,
         },
     )
 
     assert captured["host"] == "smtp.third.example"
-    assert captured["port"] == 465
+    assert captured["port"] == 587
     assert captured["login"] == ("third@example.test", "third-account-password")
     assert captured["from"] == "JARVIS Three <third@example.test>"
