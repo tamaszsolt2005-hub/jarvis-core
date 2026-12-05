@@ -127,7 +127,7 @@ BEGIN
 
   INSERT INTO public.email_sender_daily_stats(sender_account_id,local_day,sent_count,reserved_count)
   VALUES (v_account.id,p_local_day,0,1)
-  ON CONFLICT (sender_account_id,local_day) DO UPDATE
+  ON CONFLICT ON CONSTRAINT email_sender_daily_stats_pkey DO UPDATE
     SET reserved_count = public.email_sender_daily_stats.reserved_count + 1,
         updated_at = now();
 
