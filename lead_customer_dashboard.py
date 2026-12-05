@@ -217,16 +217,25 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
         "lead-azonosítónként egyszer számolja. Az elvesztett leadek külön kimenetként láthatók."
     )
 
-    stage_filter = st.selectbox(
-        "Folyamat szűrése",
-        options=["all", "overdue", *_STAGES.keys()],
-        format_func=lambda value: (
-            "Minden státusz" if value == "all"
-            else "Lejárt teendők" if value == "overdue"
-            else _STAGES[value]
-        ),
-        key="lead_customer_stage_filter",
-    )
+    filter_col, search_col = st.columns([1, 1.6], gap="medium")
+    with filter_col:
+        stage_filter = st.selectbox(
+            "Státusz szerinti szűrés",
+            options=["all", "overdue", *_STAGES.keys()],
+            format_func=lambda value: (
+                "Minden státusz" if value == "all"
+                else "Lejárt teendők" if value == "overdue"
+                else _STAGES[value]
+            ),
+            key="lead_customer_stage_filter",
+        )
+    with search_col:
+        lead_search = st.text_input(
+            "Cég keresése",
+            placeholder="Cégnév, weboldal vagy következő teendő…",
+            key="lead_customer_search",
+        ).strip().casefold()
+    st.caption("A keresés a jóváhagyott leadek között működik. A lejárt teendők automatikusan előre kerülnek.")
     ordered = sorted(
         approved_leads,
         key=lambda lead: (
@@ -243,10 +252,21 @@ def render_lead_customer_page(db: Any, *, auth_enabled: bool) -> None:
                 or (stage_filter == "overdue" and str(lead["id"]) in overdue_ids)
                 or str(state_by_lead.get(str(lead["id"]), {}).get("stage") or "approved_lead") == stage_filter
             )
+            and (
+                not lead_search
+                or lead_search in str(lead.get("company_name") or "").casefold()
+                or lead_search in str(lead.get("website") or "").casefold()
+                or lead_search in str(state_by_lead.get(str(lead["id"]), {}).get("next_action") or "").casefold()
+            )
         )
     ]
+    st.caption(f"{len(visible)} / {len(approved_leads)} jóváhagyott lead látható")
     if not visible:
-        st.info("Ebben a státuszban nincs jóváhagyott lead.")
+        st.info(
+            "Nincs a szűrésnek megfelelő lead. Töröld a keresést, vagy válassz másik státuszt."
+            if lead_search or stage_filter != "all"
+            else "Ebben a státuszban nincs jóváhagyott lead."
+        )
 
     for lead in visible:
         lead_id = str(lead["id"])
