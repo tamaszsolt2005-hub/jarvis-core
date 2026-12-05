@@ -216,12 +216,42 @@ def render_company_research_ops_page(db: Any, *, auth_enabled: bool) -> None:
     if state.get("note"):
         st.caption(f"Utolsó vezérlési indok: {state['note']}")
     st.caption(f"Utolsó vezérlési módosítás: {state['updated_at']}")
-    st.markdown("#### Legutóbbi kutatási jobok leadenként")
+    st.markdown("#### Legutóbbi kutatási jobok")
     jobs = state.get("recent_jobs") if isinstance(state.get("recent_jobs"), list) else []
     if jobs:
-        st.dataframe(pd.DataFrame(jobs), width="stretch", hide_index=True)
+        search_col, status_col = st.columns([1.7, 1], gap="medium")
+        with search_col:
+            job_search = st.text_input(
+                "Keresés a kutatási feladatokban",
+                placeholder="Cégnév, lead ID vagy hibakód…",
+                key="research_ops_job_search",
+            ).strip().casefold()
+        with status_col:
+            job_statuses = sorted({
+                str(row.get("status")) for row in jobs
+                if isinstance(row, dict) and row.get("status")
+            })
+            selected_status = st.selectbox(
+                "Feladat állapota",
+                ["Összes", *job_statuses],
+                key="research_ops_job_status",
+            )
+        visible_jobs = [
+            row for row in jobs if isinstance(row, dict)
+            and (selected_status == "Összes" or str(row.get("status") or "") == selected_status)
+            and (
+                not job_search
+                or job_search in " ".join(str(value) for value in row.values()).casefold()
+            )
+        ]
+        st.caption(f"{len(visible_jobs)} / {len(jobs)} kutatási feladat")
+        if visible_jobs:
+            st.dataframe(pd.DataFrame(visible_jobs), width="stretch", hide_index=True)
+        else:
+            st.info("Nincs a szűrésnek megfelelő kutatási feladat.")
     else:
         st.info("Még nincs kutatási feladat.")
+
     st.markdown("#### Vezérlési előzmények")
     events = state.get("recent_events") if isinstance(state.get("recent_events"), list) else []
     if events:
@@ -232,6 +262,22 @@ def render_company_research_ops_page(db: Any, *, auth_enabled: bool) -> None:
     st.markdown("#### Kutatási feladatok audit-eseményei")
     job_events = state.get("recent_job_events") if isinstance(state.get("recent_job_events"), list) else []
     if job_events:
-        st.dataframe(pd.DataFrame(job_events), width="stretch", hide_index=True)
+        event_search = st.text_input(
+            "Audit-esemény keresése",
+            placeholder="Lead ID, eseménytípus vagy részlet…",
+            key="research_ops_event_search",
+        ).strip().casefold()
+        visible_events = [
+            row for row in job_events if isinstance(row, dict)
+            and (
+                not event_search
+                or event_search in " ".join(str(value) for value in row.values()).casefold()
+            )
+        ]
+        st.caption(f"{len(visible_events)} / {len(job_events)} audit-esemény")
+        if visible_events:
+            st.dataframe(pd.DataFrame(visible_events), width="stretch", hide_index=True)
+        else:
+            st.info("Nincs a keresésnek megfelelő audit-esemény.")
     else:
         st.caption("Még nincs worker-audit esemény.")
