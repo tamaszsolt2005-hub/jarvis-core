@@ -1,63 +1,73 @@
 # JARVIS Business Validation Engine
 
-## Scope
+## Cél és működés
 
-The Business Validation Engine turns the existing Opportunity Engine's market patterns,
-company pain hypotheses, first-party customer interviews, commercial/WTP signals and
-pilot records into one deterministic validation plan.
+A Business Validation Engine az Opportunity Engine által felismert piaci mintázatokból és
+cégproblémákból szervezett, első kézből származó ügyfélvalidációs folyamatot készít.
+A rendszer nem tekinti a desk research-et ügyfélbizonyítéknak, és nem állítja, hogy egy
+ötlet validált pusztán AI-pontszám vagy webes említés alapján.
 
-It extends, rather than replaces:
-- `opportunity_customer_validation.py` (interview, WTP and pilot input validation);
-- `opportunity_evaluator.py` (source-backed opportunity score proposal);
-- `opportunity_evidence_audit.py` (provenance and missing-evidence audit);
-- the CRM lifecycle and decision-learning reports.
+A folyamat egy közös JARVIS-munkaterületen működik. Nincs felhasználónkénti üzleti
+adatelkülönítés, szerepkör-kezelés vagy több-bérlős modell.
 
-## What is implemented in this branch
+## Elkészült elemek
 
-- `business_validation_engine.py`: read-only validation planner with configurable
-  interview and distinct-company minimums, contradiction detection, WTP tier progression,
-  pilot readiness checks and explicit blockers/next actions.
-- `tests/test_business_validation_engine.py`: focused unit tests for missing evidence,
-  sample thresholds, WTP progression, mismatched opportunity/pattern and invalid records.
-- `20261206100000_opportunity_business_validation.sql`: persistent validation cycles,
-  anonymized customer interview notes, commercial signals and pilot records.
-- `20261206110000_align_business_validation_workspace_access.sql`: aligns storage
-  column/table names with the existing Opportunity Center validation read view and
-  permits authenticated shared-workspace INSERT operations.
-- `20261206120000_validation_cycle_market_pattern_link.sql`: direct market-pattern link.
+- `business_validation_engine.py`: determinisztikus validációs terv, interjúminta,
+  különböző cégek száma, ellentmondó bizonyíték, W0–W5 fizetési hajlandósági létra,
+  pilot-kapu, blokkolók és következő lépések.
+- `business_validation_dashboard.py`: hitelesített, közös munkaterületen működő
+  adatfelviteli és riportfelület.
+- Opportunity Center / **Ügyfélvalidáció** fül:
+  - validációs ciklus létrehozása meglévő SaaS-lehetőség és piaci mintázat alapján;
+  - anonimizált problémainterjú rögzítése meglévő CRM-céghez;
+  - W0–W5 kereskedelmi jel rögzítése a szükséges bizonyítékokkal;
+  - pilot-ajánlat rögzítése 1–3 KPI-val, dátumokkal, kizárásokkal és leállítási feltételekkel;
+  - a mentett rekordokból számolt, ciklusonkénti validációs terv, blokkolók és következő lépések.
+- `opportunity_customer_validation.py`: a meglévő interjú-, WTP- és pilot-bemeneti
+  szerződések változatlanul érvényesek; a felület mentés előtt ezeket használja.
+- A validációs rekordok append-only bizonyítékok. Nincs automatikus score-frissítés,
+  automatikus jóváhagyás, ügyfélmegkeresés vagy e-mailküldés.
+- A felület nem tárol felvételt; csak jegyzet-összefoglalót. Felvételhez külön,
+  kifejezett hozzájárulás kellene, de a jelenlegi űrlap nem tölt fel felvételt.
+- A pilot csak akkor kerülhet jóváhagyott állapotba, ha a belső és az ügyféloldali
+  írásos jóváhagyás a rögzítéskor mindkettőnél igazolt.
 
-The storage model is one shared workspace: authenticated sessions can read and insert;
-the evidence tables are append-only. No user/tenant ownership or assignment is introduced.
+## Adatbázis
 
-## Decision rules
+A migrációk sorrendben:
+1. `20261206100000_opportunity_business_validation.sql`
+2. `20261206110000_align_business_validation_workspace_access.sql`
+3. `20261206120000_validation_cycle_market_pattern_link.sql`
 
-- Desk research and AI evaluation are hypotheses, not customer validation.
-- Customer interview counts only when the record passes the existing validation contract.
-- Contradictory customer evidence is surfaced as a blocker, not silently discarded.
-- WTP is reported by the existing W0-W5 evidence ladder; positive price reaction,
-  budget/procurement, written intent and verified payment remain distinct.
-- A pilot is ready only when the existing pilot gate's dates, KPIs, scope, stop conditions
-  and both approvals pass.
-- A plan is not a market-size or revenue forecast.
-- No automatic opportunity score changes, approval, outreach, email sending or provider calls.
+A négy adatstruktúra:
+- `opportunity_validation_cycles`
+- `opportunity_customer_interviews`
+- `opportunity_commercial_signals`
+- `opportunity_pilot_proposals`
 
-## Current integration boundary / activation checklist
+Az authenticated munkamenet olvashat és új rekordot szúrhat be a közös munkaterületbe.
+Az anon szerepkör nem kap hozzáférést. A bizonyítékrekordok frissítése/törlése tiltott.
+A szolgáltatói jogosultság kizárólag szerveroldali marad.
 
-The Opportunity Center already contains an **Ügyfélvalidáció** read-only tab. It reads
-these four tables and intentionally does not write temporary/session-only evidence.
-The migrations above align its expected schema. The deterministic planner is a separate
-pure module and is ready to be called by that view or a future authenticated workflow.
+## Értelmezési szabályok
 
-Before enabling data entry in a live workspace:
-1. Apply the three migrations in order in the isolated local Supabase environment.
-2. Verify table columns, RLS, authenticated SELECT/INSERT and service_role access.
-3. Add/verify authenticated UI forms for creating cycles, interviews, WTP signals and
-   pilot proposals; the current Opportunity Center tab is still read-only.
-4. Wire bounded reads from the four tables into `build_business_validation_plan` and
-   render its blockers/next steps.
-5. Run the new focused tests and relevant existing Opportunity/CRM tests locally.
-6. Only after local verification, separately approve any hosted/production migration.
+- Az interjú csak akkor számít, ha megfelel a validációs szerződésnek.
+- Az ellentmondó ügyféljelzések blokkolóként jelennek meg.
+- W2: konkrét árra adott reakció; W3: tervezett/jóváhagyott keret és beszerzési lépés;
+  W4: írásos vásárlási szándék; W5: fizetési és megrendelési bizonyíték.
+- A pilot-kapu 1–3 mérhető KPI-t, időtartamot, scope-ot, kizárásokat,
+  leállítási feltételeket és mindkét fél jóváhagyását követeli meg.
+- A `validated` állapot csak a rögzített bizonyítékokra és a beállított mintaküszöbökre
+  vonatkozik; nem piacméret- vagy bevételi előrejelzés.
+- A riport az aktuálisan olvasható, korlátozott rekordkészletből készül; nem helyettesít
+  külső piackutatást vagy jogi/pénzügyi ellenőrzést.
 
-No migration has been applied to a hosted or production database. No external provider,
-real customer contact, email send, CI workflow, PR merge or deployment was performed.
-The new focused tests have not yet been executed in this development environment.
+## Ellenőrzési állapot és hátralévő aktiválás
+
+A kód és a felület a fejlesztési ágon össze van kötve, de ebben a körben nem történt
+helyi futtatás vagy adatbázis-migráció. A következő, számítógépen elvégezhető lépés
+az izolált helyi Supabase-en a három migráció sorrendi alkalmazása, majd a fókuszált
+Python-tesztek és az Opportunity Center helyi megnyitása.
+
+Nem történt hosted/production adatbázis-módosítás, külső provider-hívás,
+valós ügyfélmegkeresés, e-mailküldés, CI workflow futtatás, PR merge vagy deploy.
