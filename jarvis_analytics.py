@@ -395,6 +395,144 @@ def _chart_layout(fig: go.Figure, height: int = 300) -> go.Figure:
     return fig
 
 
+
+
+def _read_analytics_rows(db: Any, table: str, columns: str, *,
+                         start_utc: datetime | None = None,
+                         end_utc: datetime | None = None,
+                         date_column: str = "created_at",
+                         limit: int = 5000) -> list[dict[str, Any]] | None:
+    """Bounded, read-only optional source; unavailable modules never break the page."""
+    try:
+        query = db.table(table).select(columns)
+        if start_utc is not None:
+            query = query.gte(date_column, start_utc.isoformat())
+        if end_utc is not None:
+            query = query.lte(date_column, end_utc.isoformat())
+        rows = getattr(query.limit(limit).execute(), "data", None)
+        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else None
+    except Exception:
+        return None
+
+
+def _render_business_analytics(db: Any, current_start_utc: datetime,
+                               now_utc: datetime, selected_range: str) -> None:
+    """Cross-module operating overview; every number comes from a named DB source."""
+    accounts = _read_analytics_rows(db, "email_sender_accounts",
+        "id,sender_email,provider,daily_limit,enabled", limit=500)
+    sender_stats = _read_analytics_rows(db, "email_sender_daily_stats",
+        "sender_account_id,local_day,sent_count,reserved_count",
+        start_utc=current_start_utc, end_utc=now_utc,
+        date_column="local_day", limit=5000)
+    leads = _read_analytics_rows(db, "leads", "id,status,created_at",
+        start_utc=current_start_utc, end_utc=now_utc)
+    tasks = _read_analytics_rows(db, "tasks", "id,status,priority,due_at,created_at,completed_at",
+        start_utc=current_start_utc, end_utc=now_utc)
+    jobs = _read_analytics_rows(db, "company_research_jobs",
+        "job_id,status,created_at,updated_at,attempt_count",
+        start_utc=current_start_utc, end_utc=now_utc)
+    drafts = _read_analytics_rows(db, "lead_email_drafts",
+        "id,status,generated_at,approved_at", start_utc=current_start_utc,
+        end_utc=now_utc, date_column="generated_at")
+    recs = _read_analytics_rows(db, "company_saas_recommendations",
+        "id,status,created_at", start_utc=current_start_utc, end_utc=now_utc)
+    reviews = _read_analytics_rows(db, "company_saas_recommendation_reviews",
+        "id,decision,pricing_signal,created_at,price_amount,price_currency",
+        start_utc=current_start_utc, end_utc=now_utc)
+
+    st.markdown("## Üzleti és operatív teljesítmény")
+    st.caption(f"Időszak: {selected_range}. A modulok külön adatforrásból számolnak; a nem elérhető adatot nem becsüljük.")
+    if accounts is None or sender_stats is None:
+        sent = reserved = active_senders = None
+    else:
+        ids = {str(x.get("id")) for x in accounts}
+        sent = sum(int(x.get("sent_count") or 0) for x in sender_stats if str(x.get("sender_account_id")) in ids)
+        reserved = sum(int(x.get("reserved_count") or 0) for x in sender_stats if str(x.get("sender_account_id")) in ids)
+        active_senders = sum(x.get("enabled") is True for x in accounts)
+
+    metric_rows = [
+        ("Kiküldött e-mailek", sent, "Feladói napi számlálók összege"),
+        ("Függő e-mail foglalások", reserved, "Le nem zárt küldési foglalások"),
+        ("Aktív feladók", active_senders, "Engedélyezett feladói fiókok"),
+        ("Új leadek", len(leads) if leads is not None else None, "A kiválasztott időszakban létrehozva"),
+        ("Feladatok", len(tasks) if tasks is not None else None, "A kiválasztott időszakban létrehozva"),
+        ("Kutatási futások", len(jobs) if jobs is not None else None, "Kutatási job rekordok"),
+        ("E-mail piszkozatok", len(drafts) if drafts is not None else None, "Leadhez kötött piszkozatok"),
+        ("SaaS-ajánlások", len(recs) if recs is not None else None, "Ajánlási snapshotok"),
+    ]
+    for offset in (0, 4):
+        cols = st.columns(4, gap="medium")
+        for col, (label, value, help_text) in zip(cols, metric_rows[offset:offset+4]):
+            with col:
+                st.metric(label, "N/A" if value is None else f"{value:,}".replace(",", " "), help=help_text)
+
+    left, right = st.columns([1.2, 1], gap="medium")
+    with left:
+        with st.container(border=True):
+            st.markdown("### Feladói fiókok – napi teljesítmény")
+            if accounts is None or sender_stats is None:
+                _empty_chart("A feladói statisztika ebben a környezetben nem érhető el.")
+            elif not accounts:
+                _empty_chart("Még nincs konfigurált feladói fiók.")
+            else:
+                totals: dict[str, dict[str, int]] = {}
+                for row in sender_stats:
+                    item = totals.setdefault(str(row.get("sender_account_id")), {"sent": 0, "reserved": 0})
+                    item["sent"] += int(row.get("sent_count") or 0)
+                    item["reserved"] += int(row.get("reserved_count") or 0)
+                html = ["<table class='jarvis-analytics-table'><thead><tr><th>Feladó</th><th>Szolgáltató</th><th>Kiküldve</th><th>Függő</th><th>Napi limit</th><th>Állapot</th></tr></thead><tbody>"]
+                for account in accounts:
+                    item = totals.get(str(account.get("id")), {"sent": 0, "reserved": 0})
+                    html.append(
+                        f"<tr><td>{escape(str(account.get('sender_email') or '—'))}</td>"
+                        f"<td>{escape(str(account.get('provider') or '—').upper())}</td>"
+                        f"<td>{item['sent']}</td><td>{item['reserved']}</td>"
+                        f"<td>{int(account.get('daily_limit') or 0)}</td>"
+                        f"<td>{'Aktív' if account.get('enabled') else 'Kikapcsolva'}</td></tr>"
+                    )
+                html.append("</tbody></table>")
+                st.markdown("".join(html), unsafe_allow_html=True)
+                st.caption(f"Összesített küldés: {sent or 0}; függő foglalás: {reserved or 0}. Időzóna: Europe/Budapest.")
+
+    with right:
+        with st.container(border=True):
+            st.markdown("### Modulállapotok")
+            groups = [("Leadek", leads), ("Feladatok", tasks), ("Kutatási jobok", jobs),
+                      ("E-mail piszkozatok", drafts), ("SaaS-ajánlások", recs)]
+            shown = False
+            for title, rows in groups:
+                if rows is None:
+                    continue
+                shown = True
+                counts: dict[str, int] = {}
+                for row in rows:
+                    key = str(row.get("status") or "nincs státusz")
+                    counts[key] = counts.get(key, 0) + 1
+                st.markdown(f"**{title}**")
+                st.caption(" · ".join(f"{escape(k)}: {v}" for k, v in sorted(counts.items())))
+            if not shown:
+                _empty_chart("Az üzleti modulok adatai nem olvashatók.")
+
+    with st.container(border=True):
+        st.markdown("### Emberi értékelés és üzleti validáció")
+        if reviews is None:
+            _empty_chart("Az ajánlások emberi értékelése nem érhető el.")
+        elif not reviews:
+            _empty_chart("A kiválasztott időszakban nincs rögzített értékelés.")
+        else:
+            decisions: dict[str, int] = {}
+            pricing: dict[str, int] = {}
+            for row in reviews:
+                d = str(row.get("decision") or "ismeretlen")
+                p = str(row.get("pricing_signal") or "unverified")
+                decisions[d] = decisions.get(d, 0) + 1
+                pricing[p] = pricing.get(p, 0) + 1
+            st.markdown("**Döntések:** " + " · ".join(f"{escape(k)}: {v}" for k, v in sorted(decisions.items())))
+            st.markdown("**Árazási jelzések:** " + " · ".join(f"{escape(k)}: {v}" for k, v in sorted(pricing.items())))
+            verified = sum(row.get("pricing_signal") in {"budget_confirmed", "price_accepted", "paid_pilot", "paid_customer"} for row in reviews)
+            st.metric("Dokumentált erős árazási jelzés", verified)
+            st.caption("Ez ember által rögzített jelzés, nem automatikusan igazolt bevétel vagy fizető ügyfélszám.")
+
 def render_analytics(db: Any) -> None:
     """Render a truthful analytics page from the private public.logs table."""
     
@@ -445,6 +583,8 @@ def render_analytics(db: Any) -> None:
         st.error("Az analitikai naplók most nem tölthetők be.")
         st.caption(f"Hibatípus: {type(exc).__name__}. A meglévő adatokhoz nem történt módosítás.")
         return
+
+    _render_business_analytics(db, current_start_utc, now_utc, selected_range)
 
     frame = pd.DataFrame(records, columns=["module", "level", "message", "created_at"])
     if not frame.empty:
