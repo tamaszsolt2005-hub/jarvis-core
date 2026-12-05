@@ -101,3 +101,16 @@ def test_dashboard_uses_question_based_output_token_budget():
     assert "estimate_response_tokens(prompt)" in source
     assert "max_output_tokens=response_token_budget" in source
     assert "egyszerű kérdésre 1–3 mondatban" in source
+
+
+
+def test_opportunity_center_integrates_external_market_intelligence_read_only():
+    source = DASHBOARD.read_text(encoding="utf-8")
+    page = _function_node(source, "render_opportunity_center_page")
+    page_source = ast.get_source_segment(source, page)
+    assert "market_intelligence_signals" in page_source
+    assert "market_intelligence_sources" in page_source
+    assert "market_intelligence_runs" in page_source
+    assert "match_external_signals_to_pains" in page_source
+    assert "Külső figyelés" in page_source
+    assert "kulcsszó-egyezésen alapuló kutatási támpont" in page_source
