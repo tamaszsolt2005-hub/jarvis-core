@@ -25,9 +25,7 @@ def _rows(db: Any, table: str, columns: str, limit: int) -> list[dict[str, Any]]
 
 
 def _insert(db: Any, table: str, payload: dict[str, Any]) -> None:
-    response = db.table(table).insert(payload).execute()
-    if getattr(response, "data", None) is None:
-        raise RuntimeError(f"{table}_insert_failed")
+    db.table(table).insert(payload).execute()
 
 
 def _company_options(lead_names: dict[str, str]) -> tuple[list[str], dict[str, str]]:
