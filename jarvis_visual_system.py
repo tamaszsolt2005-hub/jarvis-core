@@ -779,8 +779,14 @@ def render_page_header(title: str, subtitle: str = "", eyebrow: str = "", stream
 
 
 def render_nav_label(label: str) -> None:
-    """Oldalsávi csoportcímke a navigáció logikai tagolásához."""
-    st.markdown(f'<div class="jarvis-nav-label">{escape(str(label)[:40])}</div>', unsafe_allow_html=True)
+    """Accessible group heading for the workspace navigation."""
+    safe_label = escape(str(label or "").strip()[:40])
+    if not safe_label:
+        return
+    st.markdown(
+        f'<div class="jarvis-nav-label" role="heading" aria-level="2">{safe_label}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def status_pill(text: str, tone: str = "info") -> str:
