@@ -2928,7 +2928,10 @@ def retrieve_context(db: Any, question: str) -> tuple[str, list[str]]:
             )
             preferred_market_kind = (
                 "regulation" if any(term in q for term in ("szabályoz", "jogszab", "ai act", "gdpr", "compliance"))
-                else "technology" if any(term in q for term in ("technológ", "technology", "ai", "szoftver", "software"))
+                else "technology" if (
+                    any(term in q for term in ("technológ", "technology", "mesterséges intelligencia", "ai act", "szoftver", "software"))
+                    or " ai " in f" {q} "
+                )
                 else "market_news" if any(term in q for term in ("piac", "market", "kereslet", "iparág"))
                 else None
             )
