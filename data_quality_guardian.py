@@ -484,7 +484,37 @@ def render_data_quality_guardian_page(db: Any) -> None:
         st.warning("A vizsgálat legalább egy táblánál elérte a rekordszám-korlátot; az eredmény nem teljes körű.")
     if report["findings"]:
         st.warning(f"{len(report['findings'])} adatminőségi jelzés található.")
-        st.dataframe(report["findings"], hide_index=True, width="stretch")
+        findings = report["findings"]
+        filter_col, search_col = st.columns([1, 1.7], gap="medium")
+        with filter_col:
+            severities = sorted({
+                str(item.get("severity") or "")
+                for item in findings if item.get("severity")
+            })
+            selected_severity = st.selectbox(
+                "Súlyosság",
+                ["Összes", *severities],
+                key="data_quality_severity_filter",
+            )
+        with search_col:
+            finding_search = st.text_input(
+                "Jelzések keresése",
+                placeholder="Cím, kategória, rekordazonosító vagy részlet…",
+                key="data_quality_finding_search",
+            ).strip().casefold()
+        visible_findings = [
+            item for item in findings
+            if (selected_severity == "Összes" or item.get("severity") == selected_severity)
+            and (
+                not finding_search
+                or finding_search in " ".join(str(value) for value in item.values()).casefold()
+            )
+        ]
+        st.caption(f"{len(visible_findings)} / {len(findings)} jelzés megjelenítve")
+        if visible_findings:
+            st.dataframe(visible_findings, hide_index=True, width="stretch")
+        else:
+            st.info("Nincs a szűrésnek megfelelő adatminőségi jelzés.")
     else:
         st.success("A vizsgált adatokban nem találtam eltérést.")
     with st.expander("Tábla-hozzáférés és vizsgálati lefedettség"):
